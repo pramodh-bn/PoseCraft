@@ -173,7 +173,7 @@ Notes that apply across tasks:
 
 - [ ] 12. Deployment to GitHub Pages (Stage 1, Requirement 17)
   - Task 12 keeps its number so that existing task ids stay unchanged. It sits before checkpoint 8 in the file, and checkpoint 8 depends on it in the dependency graph.
-  - [ ] 12.1 Make runtime paths base-aware
+  - [x] 12.1 Make runtime paths base-aware
     - `vite.config.ts`: set `base: process.env.BASE_PATH ?? '/'`; do not list `export.html` under `build.rollupOptions.input`, so `vite build` bundles `index.html` only
     - `package.json`: add the script `"build": "vite build"` if it is missing
     - `src/extract/modelCheck.ts`: build `MODEL_PATH` and `WASM_PATH` from `import.meta.env.BASE_URL` (`${BASE}mediapipe/model/pose_landmarker.task` and `${BASE}mediapipe/wasm`), so the model-missing check also resolves under any base
