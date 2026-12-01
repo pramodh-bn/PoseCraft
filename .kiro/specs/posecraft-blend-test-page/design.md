@@ -14,7 +14,7 @@ This ordering is structural, not just sequential: the blend math lives in a pure
 The requirements document calls out six behaviours as the definition of the blend (see its "Blend behaviour" section); this design implements each as follows:
 
 1. **Bone lengths.** Every Bone keeps a fixed `Reference_Length`, equal to the median `Bone_Length` over Clip A's `Detected_Frame`s only (interpolated, held and `Unfilled_Frame`s are excluded from the median, using the per-frame `sources` flag on `Clip`) — see Components and Interfaces, `referenceLength`. For real extracted clips, whose bone lengths vary from frame to frame, every `Blend_Frame` uses this median `Reference_Length`, not the `Bone_Length` of the matching source frame. Generated test clips have one fixed `Bone_Length` per Bone, so for them the median equals that length.
-2. **Hip position.** The hip position follows the velocity-integrating `Root_Trajectory` rule (Requirement 9), never copied from Clip A alone — see `src/blend/rootTrajectory.ts`.
+2. **Hip position.** The hip position follows the re-centred `Root_Trajectory` rule (Requirement 9), never copied from Clip A alone: a blended hip velocity is integrated, then the result is shifted by the `Recentring_Offset` scaled by the `Blend_Weight`, so that after the window the hip equals the matching Clip B hip position. The hips keep moving through the transition, with no jump and no freeze, and the blend figure shows no constant offset from the B view — see `src/blend/rootTrajectory.ts`.
 3. **Opposite and near-opposite directions.** The Blender rotates each Bone about a `Rotation_Axis` carried as per-Bone state from the previous output frame, and never averages the two directions — see "Rotation axis selection" below.
 4. **Skeleton.** Includes the derived pelvis, spine, neck, and the heels and toes — see `src/blend/skeleton.ts`.
 5. **Transition length bounds.** `MIN_TRANSITION_LENGTH = 3`, `MAX_TRANSITION_LENGTH = 90` — see `src/blend/constants.ts`, shared by the Blender, `cutPointSearch.ts` and the UI.
@@ -45,6 +45,14 @@ The requirements document calls out six behaviours as the definition of the blen
    ```
 
    (The same formula, with `C = 3`, is used by Property 17.)
+
+   The hip position (`Root_Trajectory`, world and screen) has its own bound, the `Root_Smoothness_Bound` (Requirement 14.4):
+
+   ```
+   Root_Smoothness_Bound = Input_Motion_hip + |D| * Max_Weight_Step
+   ```
+
+   where `Input_Motion_hip` is the largest per-frame hip displacement over the Clip A and Clip B frames used, `D` is the `Recentring_Offset` of that space, and `Max_Weight_Step <= 1.5 / Transition_Length` for smoothstep. The extra term exists because re-centring moves the hip by `D * (weight(i) - weight(i-1))` on top of the integrated velocity. The bound for non-root joints is unchanged.
 
    `C = 3`. The ease-in-out curve is smoothstep, `3t^2 - 2t^3`, whose steepest slope is 1.5 times its average slope, so one frame can cover up to 1.5 times its even share of the sweep; the remaining factor of 2 gives headroom for the chord distance a rotating bone's joint travels. This matches the glossary entry in the requirements. `C` is a single named constant, so if Property 17's worst case (a bone flipping to the opposite direction over the minimum `Transition_Length` of 3 frames) shows it is still too tight, only that constant changes, not the formula shape.
 
@@ -321,22 +329,25 @@ export const MAX_TRANSITION_LENGTH = 90; // Requirement 10.8
 ### `src/blend/rootTrajectory.ts`
 
 ```ts
-// Root_Trajectory: hip position (world and screen) across the Output_Timeline,
-// built from per-frame hip velocity rather than copied from clip A (Requirement 9.6-9.10).
+// Root_Trajectory: hip position R(i) (world and screen) across the Output_Timeline,
+// built from per-frame hip velocity and re-centred onto Clip B, rather than copied
+// from clip A (Requirement 9.6-9.10).
 export function buildRootTrajectory(
   clipA: Clip, clipB: Clip, settings: TransitionSettings
 ): { world: Vec3[]; screen: Vec2[] };
 ```
 
-Algorithm, applied identically to the world-space and screen-space hip position (Requirement 9.10):
+Algorithm, applied identically to the world-space and screen-space hip position, each space with its own `Recentring_Offset` (Requirement 9.10). Let `w(i) = weightAt(i)`, which is `easeInOut((i - Transition_Start) / Transition_Length)` inside the window, 0 before and 1 after.
 
-1. For `i` before `Transition_Start`: position = clip A hip position at frame `i` (Requirement 9.7).
-2. For `i` inside the `Transition_Window`: velocity = `lerp(velocityA(i), velocityB(mapped(i)), Blend_Weight(i))`; position = `previousPosition + velocity` (Requirement 9.8).
-3. For `i` after the `Transition_Window`: velocity = `velocityB(mapped(i))`; position = `previousPosition + velocity` (Requirement 9.9).
+1. **Integrate P(i).** The `Integrated_Hip_Position` `P(i)` is `hipA(i)` for `i < Transition_Start`. For `i >= Transition_Start`, `P(i) = P(i-1) + v(i)`, where `v(i) = lerp(velocityA(i), velocityB(mapped(i)), w(i))` inside the `Transition_Window` and `v(i) = velocityB(mapped(i))` after it (Requirement 9.8, 9.9). `velocityA(i) = hipA(i) - hipA(i-1)` (zero at `i=0`), `velocityB` likewise for Clip B, and `mapped(i)` is the frame-mapping function below.
+2. **Compute the Recentring_Offset.** `D = P(k) - hipB(mapped(k))` with `k = Transition_Start + Transition_Length`, the first output frame after the window. After the window the velocities are Clip B's, so `P(i) - hipB(mapped(i))` is the same for every `i >= k`, and `D` is that constant (Requirement 9.10, glossary Recentring_Offset). If `k` is beyond the last output frame, there is no frame after the window and `D` is not needed.
+3. **Re-centre.** `R(i) = P(i)` for `i < Transition_Start` (Requirement 9.7); `R(i) = P(i) - D * w(i)` for `i` inside the window (Requirement 9.8); `R(i) = hipB(mapped(i))` for `i >= k` (Requirement 9.9, 9.14). The last is exactly `P(i) - D * 1`, so one expression `R(i) = P(i) - D * w(i)` covers all three ranges.
 
 The position is built from velocities and not copied from Clip A alone (Requirement 9.6).
 
-where `velocityA(i) = hipA(i) - hipA(i-1)` (zero at `i=0`) and `velocityB` likewise for clip B, and `mapped(i)` is the frame-mapping function below. Because velocities (not positions) are blended and then accumulated, the position is continuous by construction: it is always `previousPosition + (a value between the two input velocities)`, which is Requirement 9.11 (bounded by the larger of the two per-frame displacements, since `Blend_Weight` stays in `[0,1]`).
+**Continuity.** `R(i) - R(i-1) = v(i) - D * (w(i) - w(i-1))` for `i >= Transition_Start`. Outside the window `w` is constant at 0 or 1 (apart from the first frame of the window, where `w` rises from 0), so the second term is 0 there and the displacement is that of an input clip. Inside the window the first term is a convex combination of the two input per-frame displacements, so its length is at most the larger of the two, and the second term has length at most `|D| * Max_Weight_Step`, where `Max_Weight_Step` is the largest increase of `w` between consecutive frames. For smoothstep, whose steepest slope is 1.5 times the average slope, `Max_Weight_Step <= 1.5 / Transition_Length`. So every per-frame hip displacement is at most `max(|velocityA|, |velocityB|) + |D| * 1.5 / Transition_Length`, which is the `Root_Smoothness_Bound` (Requirement 9.11, 14.4). The hips neither jump nor freeze at either window edge, and keep moving through the window. At the last window frame `w` reaches 1 with `w` increasing by at most `Max_Weight_Step`, so there is no jump into the post-window frames either.
+
+**Identity.** When Clip A and Clip B are the same clip with matching cut points, `velocityA(i) = velocityB(mapped(i))` for all `i`, so `P(i) = hipA(i)` and `D = 0`. Then `R(i) = hipA(i)` and the identity property holds (Requirement 9.12, Property 16).
 
 ### `src/ui/projection.ts`
 
@@ -369,7 +380,29 @@ export function computeDrawingScale(
 export function projectJoint(
   joint: Vec3, pelvis: Vec3, hipScreen: Vec2, scale: number, area: DrawingArea
 ): Vec2;
+
+// Follow_Camera (Requirement 7.16-7.18). Returns the pixel position at which the
+// pelvis is drawn, i.e. the `hipScreen * area` origin that projectJoint uses.
+//   followCamera on  (default): { x: area.widthPx / 2, y: area.heightPx * 0.5 }  (7.17)
+//   followCamera off:           { x: hipScreen.x * area.widthPx, y: hipScreen.y * area.heightPx }  (7.7, 7.11, 7.18)
+export function figureAnchor(hipScreen: Vec2, area: DrawingArea, followCamera: boolean): Vec2;
+
+// Keep_Inside_Margin: 2 percent of the Drawing_Area width and height (Requirement 7.20).
+export const KEEP_INSIDE_MARGIN_FRACTION = 0.02;
+
+// View-layer keep-inside (Requirement 7.20), already in projection.ts as `keepInside`.
+// If the figure's bounding box is larger than the area minus the margins, shrinks all
+// points about `anchor` just enough to fit; then translates all points by the smallest
+// shift that puts every joint at least the margin from each edge. Points already inside
+// are returned unchanged. Margins are per axis: marginX = 0.02 * area.widthPx,
+// marginY = 0.02 * area.heightPx. This replaces the current fixed 4 px
+// `KEEP_INSIDE_MARGIN_PX` default.
+export function keepInside<K extends string>(
+  points: Record<K, Vec2>, anchor: Vec2, area: DrawingArea
+): Record<K, Vec2>;
 ```
+
+With Follow_Camera on, the caller passes `projectJoint` the hip position `(0.5, 0.5)` so that the same function yields the centred anchor. The Follow_Camera option changes only where the figure is anchored, not its scale or its pose. `keepInside` runs after projection in both modes, so a figure whose hip is near an edge (Follow_Camera off) or whose limbs extend past the area (either mode) is shifted, and if needed shrunk, until every joint is inside the Keep_Inside_Margin. It is a display-only step: it never changes a `Blend_Frame`, so the blend math and Properties 22 and 23 (which test `projectJoint` before keep-inside) are unaffected.
 
 `computeDrawingScale` finds the scale at which the Skeleton height from an ankle to the head — the `boneLengths` summed along the pelvis→spine→neck→head chain plus the longer of the two leg chains (hip→knee→ankle) — fills 60% of `area.heightPx` (Requirement 7.13):
 
@@ -396,6 +429,8 @@ export function viewFrameIndexB(i: number, clipB: Clip, s: TransitionSettings): 
 ```
 
 The hold applies only to the display of a view. It never changes the Blender's mapping inside the Transition_Window, which the Fit_Constraint keeps inside both clips (Requirement 7.9).
+
+**Follow_Camera wiring (`src/ui/canvasView.ts` and the page).** The page has a Follow_Camera checkbox, checked on load (Requirement 7.16). Its state is one boolean held by the page and passed to the draw function of all three views. When the user changes it, the page redraws the A view, the B view and the blend view at the current playback position (Requirement 7.19); it does not touch playback state or the Blender. Each draw computes `anchor = figureAnchor(hipScreen, area, followCamera)`, projects the pose around that anchor, then applies `keepInside` (Requirement 7.20) in both modes.
 
 ### `src/blend/blender.ts`
 
@@ -586,7 +621,7 @@ All arbitraries are seeded through fast-check's own seeding (Requirement 11.7).
 
 PBT applies to `src/blend/`, `src/extract/`'s pure functions (smoothing, gap-filling, cut-point search, skeleton derivation, blending, root trajectory), and `src/ui/projection.ts` — all are pure given their inputs. It does not apply to Stage 1's UI wiring, canvas drawing, playback controls, MediaPipe wiring, or toolchain/config requirements (Requirements 1, 2, 3.1/3.3/3.4, 4.1/4.3/4.6/4.7, 6.6 as a single constant check, 7.1–7.9, 10.5/10.6/10.14/10.15, 15), which are covered by example-based or structural checks or are out of scope for automated testing, per the Testing Strategy below.
 
-**Property reflection notes**: Several prework items collapse into one property each: the frame-mapping branches (9.1/9.2) into Property 13; the root-trajectory branches (9.7–9.9, parameterized over world and screen) into Property 15; the before/after boundary direction checks (13.3/13.4) into Property 14; the axis sign-continuity and opposite/Near_Opposite consistency checks (8.4/8.5/14.5/14.6) into Property 6; the two non-finite-input requirements (8.13/14.10, worded identically) into Property 19; the skeleton-completeness checks (6.4/6.5) into Property 2; the Fit_Constraint-violation checks (9.4/13.7) and the transition-length-bound check (9.13) into Property 13; the weight-0 and weight-1 direction checks (8.14, 8.15, 13.8) into Property 24, added last so earlier numbers do not shift; and all "run with N iterations / report seed and counterexample" configuration clauses (12.2/12.4/12.8/12.9/13.2/13.5/13.6/14.2/14.8) are satisfied by test configuration, not separate properties.
+**Property reflection notes**: Several prework items collapse into one property each: the frame-mapping branches (9.1/9.2) into Property 13; the root-trajectory branches (9.7–9.9, parameterized over world and screen) into Property 15; the before/after boundary direction checks (13.3/13.4) into Property 14; the axis sign-continuity and opposite/Near_Opposite consistency checks (8.4/8.5/14.5/14.6) into Property 6; the two non-finite-input requirements (8.13/14.10, worded identically) into Property 19; the skeleton-completeness checks (6.4/6.5) into Property 2; the Fit_Constraint-violation checks (9.4/13.7) and the transition-length-bound check (9.13) into Property 13; the weight-0 and weight-1 direction checks (8.14, 8.15, 13.8) into Property 24, and the after-window hip-equals-Clip-B check (9.9, 9.14) into Property 25, each added last so earlier numbers do not shift; and all "run with N iterations / report seed and counterexample" configuration clauses (12.2/12.4/12.8/12.9/13.2/13.5/13.6/14.2/14.8) are satisfied by test configuration, not separate properties.
 
 ### Property 1: Derived joints are exact midpoints
 
@@ -674,19 +709,19 @@ For all generated clip pairs and Transition_Settings satisfying the Fit_Constrai
 
 ### Property 15: The Root_Trajectory follows the velocity-blend rule and stays bounded
 
-For all generated clip pairs and Transition_Settings satisfying the Fit_Constraint, in both world space and screen space: the hip position at output frame `i` before Transition_Start equals the Clip A hip position at frame `i`; the hip velocity at `i` inside the Transition_Window equals the Clip A hip velocity at `i` blended toward the Clip B hip velocity at the mapped frame with the Blend_Weight at `i`, and the hip position equals the previous output hip position plus that velocity; the hip velocity at `i` after the Transition_Window equals the Clip B hip velocity at the mapped frame, and the hip position equals the previous output hip position plus that velocity; and the hip displacement between any two consecutive output frames is at most the larger of the Clip A and Clip B per-frame hip displacement at the matching frames.
+For all generated clip pairs and Transition_Settings satisfying the Fit_Constraint, in both world space and screen space: the hip position at output frame `i` before Transition_Start equals the Clip A hip position at frame `i`; the Integrated_Hip_Position `P(i)` is the previous `P` plus the hip velocity, where the velocity at `i` inside the Transition_Window is the Clip A hip velocity at `i` blended toward the Clip B hip velocity at the mapped frame with the Blend_Weight at `i`, and after the window is the Clip B hip velocity at the mapped frame; the Recentring_Offset `D` equals `P` at the first output frame after the window minus the Clip B hip position at the matching frame, computed separately for each space; the output hip position `R(i)` equals `P(i)` before the window and `P(i) - D * Blend_Weight(i)` inside the window; and the hip displacement between any two consecutive output frames is at most the larger of the Clip A and Clip B per-frame hip displacement at the matching frames plus `|D|` times the Max_Weight_Step (at most `1.5 / Transition_Length` for the smoothstep curve).
 
 **Validates: Requirements 9.6, 9.7, 9.8, 9.9, 9.10, 9.11**
 
 ### Property 16: Blending a clip with itself reproduces that clip
 
-For all generated clips (each Bone has one fixed `Bone_Length` across all frames, as the Pose_Generator produces; for real clips with varying lengths the Blender uses the median Reference_Length, so identity is not claimed for them), when the Blender receives the clip as both Clip A and Clip B with matching cut points, every joint coordinate and the Root_Trajectory (world and screen) of every Blend_Frame are within Identity_Tolerance of the matching Clip A frame.
+For all generated clips (each Bone has one fixed `Bone_Length` across all frames, as the Pose_Generator produces; for real clips with varying lengths the Blender uses the median Reference_Length, so identity is not claimed for them), when the Blender receives the clip as both Clip A and Clip B with matching cut points, every joint coordinate and the Root_Trajectory (world and screen) of every Blend_Frame are within Identity_Tolerance of the matching Clip A frame, and the Recentring_Offset of each space is zero (within Identity_Tolerance).
 
 **Validates: Requirements 13.1, 9.12**
 
 ### Property 17: No sudden joint jump
 
-For all generated clip pairs whose Input_Motion is at most a stated maximum, including pairs with a large Pose_Difference and the minimum Transition_Length, no joint of the Blend_Frames — and no Root_Trajectory sample, in world or screen space — moves between consecutive output frames by more than the Smoothness_Bound defined as `Input_Motion + C * Pose_Difference / Transition_Length` with `C = 3`; this is checked for consecutive frame pairs before, inside, across both boundaries of, and after the Transition_Window.
+For all generated clip pairs whose Input_Motion is at most a stated maximum, including pairs with a large Pose_Difference and the minimum Transition_Length, no joint of the Blend_Frames moves between consecutive output frames by more than the Smoothness_Bound defined as `Input_Motion + C * Pose_Difference / Transition_Length` with `C = 3`, and no Root_Trajectory sample, in world or screen space, moves between consecutive output frames by more than the Root_Smoothness_Bound defined as the hip Input_Motion plus `|D| * Max_Weight_Step` (with `D` the Recentring_Offset of that space and `Max_Weight_Step` at most `1.5 / Transition_Length`); this is checked for consecutive frame pairs before, inside, across both boundaries of, and after the Transition_Window.
 
 **Validates: Requirements 14.1, 14.2, 14.3, 14.4**
 
@@ -732,6 +767,12 @@ For all bones that are regular, exactly opposite or Near_Opposite, including bon
 
 **Validates: Requirements 8.14, 8.15, 13.8**
 
+### Property 25: After the Transition_Window the hip position equals Clip B's
+
+For all generated clip pairs and Transition_Settings satisfying the Fit_Constraint, in both screen space and world space, the output hip position `R(i)` at every output frame `i` after the Transition_Window is within Identity_Tolerance of the Clip B hip position at frame `B_Start + (i - Transition_Start)`.
+
+**Validates: Requirements 9.9, 9.14**
+
 ## Error Handling
 
 | Condition | Handling |
@@ -757,13 +798,14 @@ For all bones that are regular, exactly opposite or Near_Opposite, including bon
 - Unfilled-boundary warnings for manual settings (`unfilledBoundaryWarnings`, Requirement 10.18) and the "no valid transition found" message when `findCutPoint` returns `null` (Requirement 10.17) are example tests.
 - UI structure checks (file inputs exist, controls exist) and single-scenario behaviors (missing model file message, Fetch_Command failure message, decode-failure message, Pose_Landmarker init-failure message, clip-discard-on-reselect, all-null-clip error, clip-shorter-than-minimum error, restore-control reset, clamp-and-message display, proposed-settings unit conversion) are each one concrete example test (Requirements 1.5, 1.6, 3.2, 3.5, 3.6, 4.4, 4.6, 5.8, 10.5, 10.6, 10.12, 10.14, 10.15).
 - Playback state-machine behavior (play advances frame index at the Sample_Rate, pause holds it, scrub sets it directly, playback stops at the last Output_Timeline frame, the Transition_Window is marked while the position is inside it, a view holds its clip's last frame once exhausted) is tested against the state object directly, not pixel output on the canvas (Requirement 7.2–7.9). Canvas drawing itself is not unit-tested; it is verified by watching the page, which is this whole stage's purpose.
+- - Follow_Camera anchor placement (`figureAnchor`: centre and 50 percent height when on, `Hip_Screen_Position` times the Drawing_Area when off, on by default, redraw of all three views on toggle) and `keepInside` (every joint at least 2 percent of the Drawing_Area width and height from each edge, in both modes; unchanged when already inside; shrink only when a shift cannot fit) are covered by example tests (Requirements 7.16 to 7.20).
 - The Drawing_Scale and joint-projection math (`src/ui/projection.ts`) are pure functions and are covered by Properties 22–23 in Stage 2, not by Stage 1 example tests, even though they support the canvas drawing Requirement 7 describes.
 - Privacy requirements (Requirement 2) are verified by code review (no `fetch`/`XMLHttpRequest`/WebSocket call anywhere touches video or landmark data, object URLs are used for video `src`) rather than an automated test, since the property under test is an absence across the whole codebase.
 - Stage 1 is complete and usable without Stage 2 ever running (Requirement 15.6); nothing in Stage 1's test setup or the running page depends on `test/` passing or even existing.
 
 **Stage 2 (the tests, optional) — property-based tests, written after Stage 1 works**, fast-check via Vitest, `vitest run`, no watch mode (Requirement 15.1):
 
-- Each of the 24 correctness properties above is implemented as exactly one property-based test using `fc.assert(fc.property(...))`, with `numRuns: 100` or more (Requirement 12.2, 13.2).
+- Each of the 25 correctness properties above is implemented as exactly one property-based test using `fc.assert(fc.property(...))`, with `numRuns: 100` or more (Requirement 12.2, 13.2).
 - Each test is tagged with a comment referencing its design property: **Feature: posecraft-blend-test-page, Property {number}: {property text}**.
 - `fc.assert` reports the seed and shrunk counterexample on failure by default (Requirement 12.9); assertion messages inside each property additionally name the bone/joint, frame index, expected value and actual value (Requirement 12.8, 13.5/13.6, 14.8).
 - Property 5's determinism check (same seed → same clips) is a direct equality assertion over two generator calls with the same fast-check seed, not a `fc.assert` property.

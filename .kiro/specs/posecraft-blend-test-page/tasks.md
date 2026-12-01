@@ -75,6 +75,15 @@ Notes that apply across tasks:
     - Keep a per-Bone append-only axis table indexed by offset into the Transition_Window, filled forward from the previous frame's axis, so scrubbing to any frame returns the same Blend_Frame as playing in order
     - _Requirements: 8.1, 8.2, 8.3, 8.7, 8.10, 8.11, 8.13, 9.1, 9.2, 9.3, 9.4, 9.5, 9.13_
 
+  - [x] 4.3 Re-centre the Root_Trajectory
+    - Update `src/blend/rootTrajectory.ts` so `buildRootTrajectory(clipA, clipB, settings)` follows the re-centred rule, applied separately to the world-space and the screen-space hip position, each with its own Recentring_Offset
+    - Compute the Integrated_Hip_Position `P(i)` as before (Clip A hip before Transition_Start; previous `P` plus the blended velocity inside the window; previous `P` plus the mapped Clip B velocity after it)
+    - Compute `D = P(k) - hipB(mapped(k))` with `k = Transition_Start + Transition_Length`, the first output frame after the window; if `k` is beyond the last output frame, `D` is not needed
+    - Output `R(i) = P(i)` before the window, `R(i) = P(i) - D * Blend_Weight(i)` inside the window, and `R(i) = hipB(mapped(i))` after it (the single expression `P(i) - D * w(i)` covers all three ranges), so the hips equal Clip B's after the window, keep moving through the window, and show no constant offset from the B view
+    - Keep identity behaviour: when Clip A and Clip B are the same clip with matching cut points, `D = 0` and `R(i) = hipA(i)` within Identity_Tolerance
+    - Confirm `Blender.blendFrame` still takes the root from `buildRootTrajectory` with no signature change
+    - _Requirements: 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.14_
+
 - [x] 5. Transition search and manual settings
   - [x] 5.1 Implement Cut_Point_Search and the Fit_Constraint check
     - `cutPointSearch.ts`: import `MIN_TRANSITION_LENGTH` and `MAX_TRANSITION_LENGTH` from `src/blend/constants.ts` (do not redefine them); export `SEARCH_WINDOW_SECONDS` (2), `DEFAULT_TRANSITION_LENGTH` (30), `satisfiesFitConstraint`, `poseDistance`, `speedDistance`, `findCutPoint`
@@ -106,6 +115,13 @@ Notes that apply across tasks:
     - `canvasView.ts`: draw stick figures for A, B and the blend, with Drawing_Areas using the aspect ratio of video A, video B and video A respectively, mark Unfilled_Frames, mark the Transition_Window on the scrub control
     - _Requirements: 5.7, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.15_
 
+  - [ ] 6.3 Follow_Camera and keep-inside margin
+    - `src/ui/projection.ts`: add `figureAnchor(hipScreen, area, followCamera)` returning `{ x: area.widthPx / 2, y: area.heightPx * 0.5 }` when Follow_Camera is on and `{ x: hipScreen.x * area.widthPx, y: hipScreen.y * area.heightPx }` when off; with Follow_Camera on, `projectJoint` gets the hip position `(0.5, 0.5)` so the same function yields the centred anchor
+    - `src/ui/projection.ts`: add `KEEP_INSIDE_MARGIN_FRACTION = 0.02` and change `keepInside(points, anchor, area)` to use per-axis margins `0.02 * area.widthPx` and `0.02 * area.heightPx`, replacing the fixed 4 px `KEEP_INSIDE_MARGIN_PX` default; shrink about the anchor only when the figure's bounding box is larger than the area minus the margins, then translate by the smallest shift that puts every joint at least the margin from each edge; points already inside are returned unchanged
+    - `src/ui/canvasView.ts`: each draw computes `anchor = figureAnchor(hipScreen, area, followCamera)`, projects around it, then applies `keepInside` in both modes (display only, never changes a Blend_Frame); the draw function takes the `followCamera` boolean
+    - `src/ui/blendPage.ts`: add a Follow_Camera checkbox, checked on load; hold its state as one boolean passed to the draw function of the A view, B view and blend view; on change redraw all three views at the current playback position without touching playback state or the Blender
+    - _Requirements: 7.7, 7.11, 7.16, 7.17, 7.18, 7.19, 7.20_
+
 - [x] 7. Page wiring (`src/main.ts`)
   - [x] 7.1 Wire loading, extraction and status display
     - Two file inputs (A and B) using local object URLs only; accept different durations and portrait video
@@ -113,7 +129,7 @@ Notes that apply across tasks:
     - Show errors for: undecodable file (naming file and clip), missing model, Pose_Landmarker init failure, clip with no Detected_Frame, clip shorter than MIN_TRANSITION_LENGTH; do not enable blending in the last two cases
     - _Requirements: 2.3, 2.4, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.3, 4.4, 4.6, 5.6, 5.8, 10.14_
 
-  - [-] 7.2 Wire blending, transition controls and playback
+  - [x] 7.2 Wire blending, transition controls and playback
     - When both clips finish, run `findCutPoint`, display Transition_Start and Transition_Length in seconds and frames, and display B_Start
     - When `findCutPoint` returns `null`, display the message "no valid transition found" and keep the manual controls available
     - Show the warnings from `unfilledBoundaryWarnings` for the current settings, for proposed and manual settings alike, without restricting them
@@ -188,15 +204,18 @@ Notes that apply across tasks:
 
   - [ ]* 9.16 Write property test for the Root_Trajectory
     - **Property 15: The Root_Trajectory follows the velocity-blend rule and stays bounded**
+    - In world and screen space: `R(i)` equals Clip A's hip before the window; `P(i)` integrates the blended velocity inside the window and Clip B's velocity after it; `D = P(k) - hipB(mapped(k))` per space; `R(i) = P(i) - D * Blend_Weight(i)` inside the window; per-frame hip displacement is at most the larger input displacement plus `|D| * Max_Weight_Step` (at most `1.5 / Transition_Length`)
     - **Validates: Requirements 9.6, 9.7, 9.8, 9.9, 9.10, 9.11**
 
   - [ ]* 9.17 Write property test for identity blending
     - **Property 16: Blending a clip with itself reproduces that clip**
+    - Use clips with one fixed Bone_Length per Bone; check every joint coordinate and the Root_Trajectory (world and screen) within Identity_Tolerance, and that the Recentring_Offset of each space is zero within Identity_Tolerance
     - **Validates: Requirements 13.1, 9.12**
 
   - [ ]* 9.18 Write property test for the smoothness bound
     - **Property 17: No sudden joint jump**
-    - Use `Smoothness_Bound = Input_Motion + C * Pose_Difference / Transition_Length` with `C = 3` (smoothstep has maximum slope 1.5, plus headroom), including large Pose_Difference with MIN_TRANSITION_LENGTH, for joints and the Root_Trajectory in world and screen space
+    - Use `Smoothness_Bound = Input_Motion + C * Pose_Difference / Transition_Length` with `C = 3` (smoothstep has maximum slope 1.5, plus headroom) for joints, including large Pose_Difference with MIN_TRANSITION_LENGTH
+    - For the Root_Trajectory in world and screen space use `Root_Smoothness_Bound = Input_Motion_hip + |D| * Max_Weight_Step`, with `D` the Recentring_Offset of that space and `Max_Weight_Step` at most `1.5 / Transition_Length`; check consecutive frame pairs before, inside, across both boundaries of, and after the Transition_Window
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.4**
 
   - [ ]* 9.19 Write property test for opposite-direction midpoint
@@ -233,7 +252,13 @@ Notes that apply across tasks:
     - These tests are optional, like the property tests, and the page is complete without them
     - Scrubbing to frame k after jumping around returns the same Blend_Frame as playing to k in order, including for opposite-direction bones
     - Playback state machine (play, pause, scrub, stop at last frame) tested against the state object, per-view frame mapping holds (`viewFrameIndexA`, `viewFrameIndexB`), `fetchModel.mjs` failure exit status, missing-model message
-    - _Requirements: 1.5, 1.6, 7.3, 7.4, 7.5, 7.6, 7.9, 7.15, 8.7, 15.1_
+    - Follow_Camera and keep-inside: `figureAnchor` returns the Drawing_Area centre horizontally and 50 percent of its height when on, and the `Hip_Screen_Position` times the Drawing_Area when off; Follow_Camera is on by default; toggling it redraws all three views at the current playback position; `keepInside` leaves every joint at least 2 percent of the Drawing_Area width and height from each edge in both modes, returns points unchanged when already inside, and shrinks only when a shift cannot fit
+    - _Requirements: 1.5, 1.6, 7.3, 7.4, 7.5, 7.6, 7.9, 7.15, 7.16, 7.17, 7.18, 7.19, 7.20, 8.7, 15.1_
+
+  - [ ]* 9.27 Write property test for hip position after the window
+    - **Property 25: After the Transition_Window the hip position equals Clip B's**
+    - In both screen and world space, `R(i)` for every output frame `i` after the window is within Identity_Tolerance of the Clip B hip position at `B_Start + (i - Transition_Start)`
+    - **Validates: Requirements 9.9, 9.14**
 
 - [ ] 10. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass with `npm test`, ask the user if questions arise.
@@ -242,7 +267,7 @@ Notes that apply across tasks:
 
 - Tasks marked with `*` are optional and can be skipped; the page in tasks 1 to 8 is complete without them, and this includes the example-based and state-machine tests in 9.25
 - Each task references specific requirements for traceability
-- Property tests validate the design's correctness properties 1 to 24, one property per sub-task
+- Property tests validate the design's correctness properties 1 to 25, one property per sub-task
 - Requirement 15.6 holds because no Stage 1 task depends on `test/`
 
 ## Task Dependency Graph
@@ -254,14 +279,15 @@ Notes that apply across tasks:
     { "id": 1, "tasks": ["1.2", "2.1"] },
     { "id": 2, "tasks": ["2.2", "3.1", "3.2"] },
     { "id": 3, "tasks": ["3.3", "3.4", "4.1", "5.1", "6.1"] },
-    { "id": 4, "tasks": ["4.2", "5.2"] },
+    { "id": 4, "tasks": ["4.2", "4.3", "5.2"] },
     { "id": 5, "tasks": ["6.2"] },
-    { "id": 6, "tasks": ["7.1"] },
-    { "id": 7, "tasks": ["7.2"] },
-    { "id": 8, "tasks": ["8"] },
-    { "id": 9, "tasks": ["9.1"] },
-    { "id": 10, "tasks": ["9.2", "9.3", "9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10", "9.11", "9.12", "9.13", "9.14", "9.15", "9.16", "9.17", "9.18", "9.19", "9.20", "9.21", "9.22", "9.23", "9.24", "9.25", "9.26"] },
-    { "id": 11, "tasks": ["10"] }
+    { "id": 6, "tasks": ["6.3"] },
+    { "id": 7, "tasks": ["7.1"] },
+    { "id": 8, "tasks": ["7.2"] },
+    { "id": 9, "tasks": ["8"] },
+    { "id": 10, "tasks": ["9.1"] },
+    { "id": 11, "tasks": ["9.2", "9.3", "9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10", "9.11", "9.12", "9.13", "9.14", "9.15", "9.16", "9.17", "9.18", "9.19", "9.20", "9.21", "9.22", "9.23", "9.24", "9.25", "9.26", "9.27"] },
+    { "id": 12, "tasks": ["10"] }
   ]
 }
 ```

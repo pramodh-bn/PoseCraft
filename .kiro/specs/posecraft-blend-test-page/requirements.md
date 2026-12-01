@@ -16,7 +16,7 @@ Requirements 8 and 9 define the blend math. The optional tests in Stage 2 verify
 The blend behaviour is defined only by this document, as follows:
 
 1. **Bone lengths.** Every Bone keeps a fixed Reference_Length, taken as the median Bone_Length over the detected frames of Clip A.
-2. **Hip position.** The hip position follows the Root_Trajectory rule in Requirement 9, which integrates a blended hip velocity. The hip position does not come from Clip A alone.
+2. **Hip position.** The hip position follows the Root_Trajectory rule in Requirement 9. The Blender integrates a blended hip velocity, then shifts the result by the Recentring_Offset scaled by the Blend_Weight over the Transition_Window, so that after the window the hip position equals the matching Clip B hip position. The hips keep moving through the transition, with no jump and no freeze, and the blend figure shows no constant offset from the B view. The hip position does not come from Clip A alone.
 3. **Opposite and nearly opposite directions.** The Blender rotates each Bone about a Rotation_Axis chosen from the previous output frame, and never averages the two directions (Requirement 8).
 4. **Skeleton.** The Skeleton includes the pelvis derived from the hip landmarks, the spine, the neck, the heels and the toes (Requirement 6).
 5. **Transition length bounds.** MIN_TRANSITION_LENGTH is 3 frames and MAX_TRANSITION_LENGTH is 90 frames (Requirement 10).
@@ -56,7 +56,12 @@ The blend behaviour is defined only by this document, as follows:
 - **Blend_Weight**: The value in the closed range 0 to 1 produced by passing the linear progress through the ease-in-out curve.
 - **Rotation_Axis**: The unit vector about which the Blender rotates a Bone_Direction from the Clip A direction to the Clip B direction.
 - **Near_Opposite**: The condition that the angle between the Clip A and Clip B directions of a Bone is at least pi minus NEAR_OPPOSITE_MARGIN radians, where NEAR_OPPOSITE_MARGIN is 0.01.
-- **Root_Trajectory**: The sequence of hip positions of the Blend_Frames, on screen and in world space.
+- **Root_Trajectory**: The sequence R(i) of hip positions of the Blend_Frames, on screen and in world space. R(i) equals the Integrated_Hip_Position P(i) before the Transition_Window, equals P(i) minus the Recentring_Offset times the Blend_Weight inside the Transition_Window, and equals the matching Clip B hip position after the Transition_Window.
+- **Integrated_Hip_Position**: The sequence P(i) of hip positions obtained by taking the Clip A hip position for output frames before Transition_Start and then adding to the previous position the blended hip velocity inside the Transition_Window and the Clip B hip velocity after it. P(i) is computed separately for the on-screen and the world-space hip position.
+- **Recentring_Offset**: The vector D equal to P(i) minus the Clip B hip position at the matching frame, for any output frame i at or after Transition_Start plus Transition_Length. D is constant over those frames because the hip velocities there are those of Clip B. D is computed separately for the on-screen and the world-space hip position, and equals zero when Clip A and Clip B are the same clip with matching cut points.
+- **Max_Weight_Step**: The largest increase of the Blend_Weight between two consecutive output frames of the Transition_Window. For the smoothstep ease-in-out curve, Max_Weight_Step is at most 1.5 divided by Transition_Length.
+- **Follow_Camera**: The view option that, while on, draws each figure with its pelvis at the horizontal centre of the Drawing_Area and at a fixed vertical position, in all three views.
+- **Keep_Inside_Margin**: The margin of 2 percent of the Drawing_Area width and height that every joint of a drawn figure keeps from the edges of the Drawing_Area.
 - **Cut_Point_Search**: The search that proposes Transition_Settings by comparing pose and movement speed near the end of Clip A and the start of Clip B.
 - **Search_Window**: The last 2 seconds of Clip A and the first 2 seconds of Clip B.
 - **Output_Timeline**: The sequence of output frames of the blend, indexed from 0.
@@ -66,6 +71,7 @@ The blend behaviour is defined only by this document, as follows:
 - **Identity_Tolerance**: The maximum absolute difference per joint coordinate between a Blend_Frame and the matching Clip A frame, set to 1e-6 metres.
 - **Direction_Tolerance**: The maximum angle between a Blend_Frame Bone_Direction and the matching Clip B Bone_Direction, set to 1e-6 radians.
 - **Input_Motion**: The value M, the maximum per-frame displacement of any joint (or of the hip position, for the Root_Trajectory) over the Clip A frames and the Clip B frames used by the blend.
+- **Root_Smoothness_Bound**: The maximum allowed per-frame displacement of the hip position of a Blend_Frame, equal to the Input_Motion of the hip position plus the length of the Recentring_Offset times Max_Weight_Step. It applies separately to the on-screen and the world-space hip position. The Smoothness_Bound for non-root joints is unchanged.
 - **Pose_Difference**: The value P, the maximum over all joints and all Transition_Window frames of the distance between the joint position in the matching Clip A frame and in the matching Clip B frame, with both poses built from the Reference_Lengths and expressed relative to the pelvis.
 - **Smoothness_Bound**: The maximum allowed per-frame joint displacement of a Blend_Frame, equal to Input_Motion plus C times Pose_Difference divided by Transition_Length, where C is 3, because the steepest slope of the ease-in-out curve is above its average slope (1.5 times for the standard smoothstep curve), so a single frame can cover more than its even share of the sweep, and 3 leaves headroom for that and for the extra distance a rotating Bone's joint travels.
 - **Property_Test_Suite**: The optional automated property-based tests of Stage 2.
@@ -168,15 +174,20 @@ The blend behaviour is defined only by this document, as follows:
 4. WHEN the user presses pause, THE Test_Page SHALL hold all three views at the current frame.
 5. WHEN the user moves the scrub control, THE Test_Page SHALL show the matching frame in all three views.
 6. WHEN playback reaches the last frame of the Output_Timeline, THE Test_Page SHALL pause.
-7. THE Test_Page SHALL draw each stick figure at its Hip_Screen_Position for the matching frame, so that on-screen hip movement is visible.
+7. WHILE Follow_Camera is off, THE Test_Page SHALL draw each stick figure at its Hip_Screen_Position for the matching frame, so that on-screen hip movement is visible.
 8. WHILE the playback position lies inside the Transition_Window, THE Test_Page SHALL mark the Transition_Window on the scrub control.
 9. WHILE the mapped frame index of a clip lies beyond the last frame of that clip, THE Test_Page SHALL draw the last frame of that clip in the matching view, and WHILE the mapped frame index of Clip B lies below 0, THE Test_Page SHALL draw the first frame of Clip B in the B view (see criterion 15).
 10. THE Test_Page SHALL give the Drawing_Area of the A view the aspect ratio of video A, the Drawing_Area of the B view the aspect ratio of video B, and the Drawing_Area of the blend view the aspect ratio of video A.
-11. THE Test_Page SHALL convert each joint to canvas pixels by adding the Drawing_Scale times the joint's World_Landmarks offset from the pelvis to the pixel position of the Hip_Screen_Position, where the pixel position equals the normalised Hip_Screen_Position times the width and height of the Drawing_Area.
+11. WHILE Follow_Camera is off, THE Test_Page SHALL convert each joint to canvas pixels by adding the Drawing_Scale times the joint's World_Landmarks offset from the pelvis to the pixel position of the Hip_Screen_Position, where the pixel position equals the normalised Hip_Screen_Position times the width and height of the Drawing_Area.
 12. THE Test_Page SHALL apply one Drawing_Scale to both the horizontal and the vertical axis of a view, so that a stick figure keeps its proportions in a Drawing_Area of any aspect ratio.
 13. THE Test_Page SHALL use one Drawing_Scale for all frames of a view, equal to the value at which the Skeleton height from the ankle to the head fills 60 percent of the Drawing_Area height, where the A view and the blend view compute the height from the Reference_Lengths, and the B view computes it from the median Bone_Length of each Bone over the Detected_Frames of Clip B, computed in the same way as the Reference_Length.
 14. THE Test_Page SHALL map the vertical axis of the World_Landmarks to the vertical axis of the canvas with the same orientation as the Pose_Landmarker output (downward positive).
 15. FOR each output frame i, THE Test_Page SHALL show in the A view Clip A frame i, holding the last frame of Clip A once i is beyond it; SHALL show in the B view Clip B frame B_Start plus (i minus Transition_Start), holding the first frame of Clip B while that index is below 0 and the last frame of Clip B once that index is beyond the end; and SHALL show in the blend view Blend_Frame i.
+16. THE Test_Page SHALL provide a Follow_Camera option, and SHALL set it to on when the page loads.
+17. WHILE Follow_Camera is on, THE Test_Page SHALL convert each joint to canvas pixels by adding the Drawing_Scale times the joint's World_Landmarks offset from the pelvis to a pelvis pixel position at the horizontal centre of the Drawing_Area and at a vertical position fixed at 50 percent of the Drawing_Area height, in each of the A view, the B view and the blend view, so that hip travel does not move a figure toward an edge.
+18. WHILE Follow_Camera is off, THE Test_Page SHALL draw each figure as stated in criteria 7 and 11.
+19. WHEN the user changes the Follow_Camera option, THE Test_Page SHALL redraw all three views at the current playback position.
+20. WHEN a figure is drawn with Follow_Camera on or off, THE Test_Page SHALL shift the drawn figure, and WHEN a shift alone cannot place every joint inside the Drawing_Area, SHALL also shrink the figure, so that every joint of the figure lies inside the Drawing_Area at no less than the Keep_Inside_Margin from each edge.
 
 ### Requirement 8: Blend by bone direction (Stage 1)
 
@@ -212,13 +223,14 @@ The blend behaviour is defined only by this document, as follows:
 4. IF the Transition_Settings violate the Fit_Constraint, THEN THE Blender SHALL throw an error that names the violated condition, so that no Clip A frame or Clip B frame is held or repeated inside the Transition_Window.
 5. THE Blender SHALL set the output length to Transition_Start plus the number of Clip B frames from B_Start to the end of Clip B.
 6. THE Blender SHALL compute the Root_Trajectory from a hip velocity, and SHALL NOT take the hip position from Clip A alone.
-7. WHILE output frame index i lies before Transition_Start, THE Blender SHALL set the hip position to the Clip A hip position for frame i.
-8. WHILE output frame index i lies inside the Transition_Window, THE Blender SHALL set the hip velocity to the Clip A hip velocity blended toward the Clip B hip velocity with the Blend_Weight, and SHALL set the hip position to the previous output hip position plus that velocity.
-9. WHILE output frame index i lies after the Transition_Window, THE Blender SHALL set the hip velocity to the Clip B hip velocity for the mapped frame, and SHALL set the hip position to the previous output hip position plus that velocity.
-10. THE Blender SHALL apply the Root_Trajectory rule to both the on-screen hip position and the world-space hip position.
-11. THE Blender SHALL keep the hip position of consecutive output frames within the larger of the Clip A and Clip B per-frame hip displacement at the matching frames, so that the hips neither jump nor freeze at the start or end of the Transition_Window.
-12. WHEN Clip A and Clip B are the same clip with matching cut points, THE Blender SHALL produce a Root_Trajectory equal to the hip trajectory of that clip within Identity_Tolerance.
+7. WHILE output frame index i lies before Transition_Start, THE Blender SHALL set the hip position R(i) to the Clip A hip position for frame i, which equals the Integrated_Hip_Position P(i).
+8. WHILE output frame index i lies inside the Transition_Window, THE Blender SHALL set the hip velocity to the Clip A hip velocity blended toward the Clip B hip velocity with the Blend_Weight, SHALL set P(i) to the previous P plus that velocity, and SHALL set the hip position R(i) to P(i) minus the Recentring_Offset times the Blend_Weight of frame i.
+9. WHILE output frame index i lies after the Transition_Window, THE Blender SHALL set the hip velocity to the Clip B hip velocity for the mapped frame, SHALL set P(i) to the previous P plus that velocity, and SHALL set the hip position R(i) equal to the Clip B hip position at frame B_Start plus (i minus Transition_Start).
+10. THE Blender SHALL apply the Root_Trajectory rule, including the Recentring_Offset, to both the on-screen hip position and the world-space hip position, with a separate Recentring_Offset for each.
+11. THE Blender SHALL keep the displacement of the hip position between consecutive output frames within the larger of the Clip A and Clip B per-frame hip displacement at the matching frames plus the length of the Recentring_Offset times Max_Weight_Step, which is at most the length of the Recentring_Offset times 1.5 divided by Transition_Length for the smoothstep curve, so that the hips neither jump nor freeze at the start or end of the Transition_Window, and so that the hips keep moving through the Transition_Window.
+12. WHEN Clip A and Clip B are the same clip with matching cut points, THE Blender SHALL produce a Root_Trajectory equal to the hip trajectory of that clip within Identity_Tolerance, because the Recentring_Offset is zero.
 13. IF Transition_Length is below MIN_TRANSITION_LENGTH or above MAX_TRANSITION_LENGTH, THEN THE Blender SHALL throw an error that names the violated bound.
+14. WHILE output frame index i lies after the Transition_Window, THE Blender SHALL give the hip position R(i) a distance from the matching Clip B hip position of at most Identity_Tolerance, for both the on-screen and the world-space hip position.
 
 ### Requirement 10: Transition search and manual adjustment (Stage 1)
 
@@ -302,7 +314,7 @@ The blend behaviour is defined only by this document, as follows:
 1. FOR ALL generated Clip pairs whose Input_Motion is at most a stated maximum, THE Property_Test_Suite SHALL verify that no joint of the Blend_Frames moves between consecutive output frames by more than the Smoothness_Bound, which includes the Pose_Difference divided by the Transition_Length.
 2. THE Property_Test_Suite SHALL include Clip pairs with a large Pose_Difference and a small Transition_Length, and verify the Smoothness_Bound for them.
 3. THE Property_Test_Suite SHALL check consecutive frame pairs before, inside, across the boundaries of, and after the Transition_Window.
-4. THE Property_Test_Suite SHALL verify the Smoothness_Bound for the Root_Trajectory on screen and in world space.
+4. THE Property_Test_Suite SHALL verify the Root_Smoothness_Bound, which includes the re-centring term of the Recentring_Offset times Max_Weight_Step, for the Root_Trajectory on screen and in world space, and SHALL verify that the hip position after the Transition_Window equals the matching Clip B hip position within Identity_Tolerance.
 5. FOR ALL generated Clip pairs in which a Bone is opposite or Near_Opposite in Clip A and Clip B across the Transition_Window, THE Property_Test_Suite SHALL verify that the Rotation_Axis of that Bone in each frame of the Transition_Window has a positive dot product with the Rotation_Axis of the previous frame.
 6. FOR ALL generated Clip pairs in which a Bone has exactly opposite directions and the Clip A direction of that Bone is constant across the Transition_Window, THE Property_Test_Suite SHALL verify that the Rotation_Axis of that Bone is the same in every frame of the Transition_Window. WHEN the Clip A direction of that Bone moves across the Transition_Window, criterion 5 (positive dot product with the Rotation_Axis of the previous frame) applies instead.
 7. FOR ALL generated Clip pairs in which a Bone has opposite directions, THE Property_Test_Suite SHALL verify that the blended Bone_Direction at the middle of the Transition_Window is a unit vector perpendicular to the Rotation_Axis.
