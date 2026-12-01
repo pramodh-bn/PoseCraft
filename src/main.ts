@@ -1,3 +1,4 @@
+import './styles.css';
 import type { Clip } from './blend/types';
 import { MIN_TRANSITION_LENGTH } from './blend/constants';
 import { checkModel } from './extract/modelCheck';

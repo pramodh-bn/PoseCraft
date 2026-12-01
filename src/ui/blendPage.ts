@@ -32,34 +32,42 @@ import {
 export interface VideoSize { width: number; height: number }
 export interface VideoSizes { a: VideoSize | null; b: VideoSize | null }
 
-const MAX_VIEW_W = 320;
-const MAX_VIEW_H = 320;
+const MAX_VIEW_W = 450;
+const MAX_VIEW_H = 640;
 
 const MARKUP = `
-<h2>Blend</h2>
-<div style="display:flex;gap:12px;flex-wrap:wrap">
-  <div><div>A</div><canvas id="cv-a"></canvas></div>
-  <div><div>B</div><canvas id="cv-b"></canvas></div>
-  <div><div>Blend</div><canvas id="cv-blend"></canvas></div>
+<div class="views">
+  <div class="view"><div class="view-label">Clip A</div><canvas id="cv-a"></canvas></div>
+  <div class="view"><div class="view-label">Clip B</div><canvas id="cv-b"></canvas></div>
+  <div class="view"><div class="view-label">Blend</div><canvas id="cv-blend"></canvas></div>
 </div>
-<div>
-  <button id="btn-play" type="button">Play</button>
-  <button id="btn-pause" type="button">Pause</button>
-  <span id="frame-readout"></span>
-</div>
-<input id="scrub" type="range" min="0" max="0" value="0" step="1" style="width:100%" />
-<div id="proposed"></div>
-<div id="transition-controls">
-  <label>Transition_Start (frames) <input id="in-start" type="number" step="1" /></label>
-  <label>Transition_Length (frames) <input id="in-length" type="number" step="1" /></label>
-  <label>B_Start (frames) <input id="in-bstart" type="number" step="1" /></label>
-  <button id="btn-restore" type="button">Restore proposed</button>
-</div>
-<div id="settings-readout"></div>
-<div id="clamp-message"></div>
-<div id="blend-error" role="alert"></div>
-<div id="boundary-warnings"></div>
+<section class="panel">
+  <h2>Playback</h2>
+  <div class="playback-row">
+    <button id="btn-play" type="button">Play</button>
+    <button id="btn-pause" type="button">Pause</button>
+    <span id="frame-readout"></span>
+  </div>
+  <input id="scrub" type="range" min="0" max="0" value="0" step="1" />
+  <div class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</div>
+  <h2>Transition settings</h2>
+  <div id="proposed" class="status"></div>
+  <div id="transition-controls" class="settings-grid">
+    <label>Transition_Start (frames) <input id="in-start" type="number" step="1" /></label>
+    <label>Transition_Length (frames) <input id="in-length" type="number" step="1" /></label>
+    <label>B_Start (frames) <input id="in-bstart" type="number" step="1" /></label>
+    <button id="btn-restore" type="button">Restore proposed</button>
+  </div>
+  <div id="settings-readout" class="readout"></div>
+  <div id="clamp-message" class="clamp"></div>
+  <div id="blend-error" class="error" role="alert"></div>
+  <div id="boundary-warnings"></div>
+</section>
 `;
+
+function dpr(): number {
+  return Math.max(1, window.devicePixelRatio || 1);
+}
 
 function fmt(frames: number): string {
   return `${(frames / PLAYBACK_FPS).toFixed(2)} s (${frames} frames)`;
@@ -112,8 +120,13 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     areaA = s.a ? drawingAreaFor(s.a.width, s.a.height, MAX_VIEW_W, MAX_VIEW_H) : { widthPx: MAX_VIEW_W, heightPx: MAX_VIEW_H };
     areaB = s.b ? drawingAreaFor(s.b.width, s.b.height, MAX_VIEW_W, MAX_VIEW_H) : { widthPx: MAX_VIEW_W, heightPx: MAX_VIEW_H };
     for (const [cv, area] of [[cvA, areaA], [cvB, areaB], [cvBlend, areaA]] as const) {
-      cv.width = Math.max(1, Math.round(area.widthPx));
-      cv.height = Math.max(1, Math.round(area.heightPx));
+      // CSS size equals the Drawing_Area; backing store is scaled by devicePixelRatio.
+      const cssW = Math.max(1, Math.round(area.widthPx));
+      const cssH = Math.max(1, Math.round(area.heightPx));
+      cv.style.width = `${cssW}px`;
+      cv.style.height = `${cssH}px`;
+      cv.width = Math.round(cssW * dpr());
+      cv.height = Math.round(cssH * dpr());
     }
   }
 
@@ -168,6 +181,7 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     const ctxA = cvA.getContext('2d')!;
     const ctxB = cvB.getContext('2d')!;
     const ctxBl = cvBlend.getContext('2d')!;
+    for (const c of [ctxA, ctxB, ctxBl]) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
     drawStickFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', `A frame ${ia}`);
     drawStickFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', `B frame ${ib}`);
     if (blender) {
@@ -184,7 +198,7 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
         drawStickFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, `Blend frame ${i}`);
       }
     } else {
-      ctxBl.clearRect(0, 0, cvBlend.width, cvBlend.height);
+      ctxBl.clearRect(0, 0, areaA.widthPx, areaA.heightPx);
     }
     q('frame-readout').textContent = ` frame ${i} / ${Math.max(playback.length - 1, 0)} ${playback.playing ? '(playing)' : '(paused)'}`;
     scrubEl.value = String(i);

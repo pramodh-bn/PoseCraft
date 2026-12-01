@@ -6,21 +6,28 @@
     <title>PoseCraft Blend Test Page</title>
   </head>
   <body>
-    <h1>PoseCraft Blend Test Page</h1>
-    <div id="global-status"></div>
-    <section id="clip-a">
-      <h2>Clip A</h2>
-      <input id="file-a" type="file" accept="video/*" />
-      <div id="status-a"></div>
-      <div id="error-a" role="alert"></div>
-    </section>
-    <section id="clip-b">
-      <h2>Clip B</h2>
-      <input id="file-b" type="file" accept="video/*" />
-      <div id="status-b"></div>
-      <div id="error-b" role="alert"></div>
-    </section>
-    <div id="app"></div>
+    <main class="page">
+      <h1>PoseCraft Blend Test Page</h1>
+      <section class="panel" id="load-panel">
+        <h2>Load clips</h2>
+        <div class="load-grid">
+          <section id="clip-a" class="clip-slot">
+            <h3>Clip A</h3>
+            <input id="file-a" type="file" accept="video/*" />
+            <div id="status-a" class="status"></div>
+            <div id="error-a" class="error" role="alert"></div>
+          </section>
+          <section id="clip-b" class="clip-slot">
+            <h3>Clip B</h3>
+            <input id="file-b" type="file" accept="video/*" />
+            <div id="status-b" class="status"></div>
+            <div id="error-b" class="error" role="alert"></div>
+          </section>
+        </div>
+        <div id="global-status" class="error"></div>
+      </section>
+      <div id="app"></div>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
