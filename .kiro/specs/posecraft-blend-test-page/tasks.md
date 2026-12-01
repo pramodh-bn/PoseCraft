@@ -113,7 +113,7 @@ Notes that apply across tasks:
     - Show errors for: undecodable file (naming file and clip), missing model, Pose_Landmarker init failure, clip with no Detected_Frame, clip shorter than MIN_TRANSITION_LENGTH; do not enable blending in the last two cases
     - _Requirements: 2.3, 2.4, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.3, 4.4, 4.6, 5.6, 5.8, 10.14_
 
-  - [x] 7.2 Wire blending, transition controls and playback
+  - [-] 7.2 Wire blending, transition controls and playback
     - When both clips finish, run `findCutPoint`, display Transition_Start and Transition_Length in seconds and frames, and display B_Start
     - When `findCutPoint` returns `null`, display the message "no valid transition found" and keep the manual controls available
     - Show the warnings from `unfilledBoundaryWarnings` for the current settings, for proposed and manual settings alike, without restricting them
