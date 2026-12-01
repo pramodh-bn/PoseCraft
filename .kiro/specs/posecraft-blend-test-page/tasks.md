@@ -2,7 +2,7 @@
 
 ## Overview
 
-The plan builds the viewable page first (Stage 1, tasks 1 to 8 and 11; task 11 adds the sample dancers and the export command and keeps its number so that existing ids stay unchanged) and ends at a checkpoint where the user can load two videos and watch the blend. All property-based tests (Stage 2) are optional sub-tasks of task 9 and come after the page works. The language is TypeScript, bundled with Vite, tested with Vitest and fast-check, as stated in the design. The plan is self-contained and does not depend on any other spec.
+The plan builds the viewable page first (Stage 1, tasks 1 to 8, 11 and 12; task 11 adds the sample dancers and the export command, and task 12 adds deployment to GitHub Pages; both keep their numbers so that existing ids stay unchanged) and ends at a checkpoint where the user can load two videos and watch the blend. All property-based tests (Stage 2) are optional sub-tasks of task 9 and come after the page works. The language is TypeScript, bundled with Vite, tested with Vitest and fast-check, as stated in the design. The plan is self-contained and does not depend on any other spec.
 
 Notes that apply across tasks:
 - `src/blend/` stays pure (no DOM, no MediaPipe, no `fetch`), so the optional tests can import it directly.
@@ -171,6 +171,32 @@ Notes that apply across tasks:
     - If no Chrome or Edge executable is available, or the run fails, do not fake the files: report the exact error and leave the task incomplete for the user to run the command with `CHROME_PATH` set
     - _Requirements: 16.13, 16.15, 16.20, 16.21, 16.22_
 
+- [ ] 12. Deployment to GitHub Pages (Stage 1, Requirement 17)
+  - Task 12 keeps its number so that existing task ids stay unchanged. It sits before checkpoint 8 in the file, and checkpoint 8 depends on it in the dependency graph.
+  - [ ] 12.1 Make runtime paths base-aware
+    - `vite.config.ts`: set `base: process.env.BASE_PATH ?? '/'`; do not list `export.html` under `build.rollupOptions.input`, so `vite build` bundles `index.html` only
+    - `package.json`: add the script `"build": "vite build"` if it is missing
+    - `src/extract/modelCheck.ts`: build `MODEL_PATH` and `WASM_PATH` from `import.meta.env.BASE_URL` (`${BASE}mediapipe/model/pose_landmarker.task` and `${BASE}mediapipe/wasm`), so the model-missing check also resolves under any base
+    - `src/main.ts`: build the sample URLs as `` `${import.meta.env.BASE_URL}samples/${name}` `` instead of `/samples/${name}`
+    - Search `src/`, `index.html` and `scripts/` (excluding `export.html`, which is dev-only) for any other absolute root-relative runtime path such as `/mediapipe` or `/samples` and switch it to `import.meta.env.BASE_URL`
+    - Verify: run `BASE_PATH=/PoseCraft/ npm run build` (on PowerShell set `$env:BASE_PATH='/PoseCraft/'` first), confirm `dist/` contains no `export.html`, and confirm that `dist/index.html` and the built JS contain no root-relative runtime path (`"/mediapipe`, `"/samples`, `'/mediapipe`, `'/samples`) that lacks the `/PoseCraft/` prefix; confirm a plain `npm run build` and `npm start` still work with base `/`
+    - _Requirements: 17.6, 17.7, 17.8_
+
+  - [ ] 12.2 Add the Deploy_Workflow
+    - Create `.github/workflows/deploy.yml` as given in the design's Deployment subsection: triggers `push` on `main` and `workflow_dispatch`; `permissions` of `contents: read`, `pages: write`, `id-token: write`; `concurrency` group `pages` with `cancel-in-progress: false`
+    - Job `build` with `if: github.ref == 'refs/heads/main'` on `ubuntu-latest`: `actions/checkout@v4`, `actions/setup-node@v4` (Node 20, `cache: npm`), `npm ci`, `npm run fetch-model`, `npm run build` with `BASE_PATH: /PoseCraft/`, `actions/upload-pages-artifact@v3` with `path: dist`; each step is a separate step so that a failing `fetch-model` fails the job before the build and no deployment is published
+    - Job `deploy` with `needs: build`, `environment` `github-pages` with the page URL output, and `actions/deploy-pages@v4` (step id `deployment`)
+    - Confirm `.gitignore` lists `public/mediapipe/model/` and `public/mediapipe/wasm/` so the model file stays out of git; the workflow does not change repository settings (the owner enables Settings > Pages > Source = GitHub Actions once)
+    - Check that the YAML parses (for example with a local YAML parse); do not run the workflow
+    - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.9, 17.10, 17.11, 17.12, 17.13_
+
+  - [ ] 12.3 Open the pull requests
+    - Commit the work of tasks 12.1 and 12.2 on the current feature branch and push it; do not push to `main` or `dev` directly
+    - Open a pull request feature branch -> `dev` and then a pull request `dev` -> `main` with the `gh` CLI if it is installed and authenticated; otherwise print the two GitHub compare URLs (`https://github.com/<owner>/PoseCraft/compare/dev...<feature-branch>` and `https://github.com/<owner>/PoseCraft/compare/main...dev`, with the owner taken from `git remote get-url origin`) for the user to open
+    - Do not merge either pull request; merging `dev` into `main` is what triggers the first deployment and is left to the user
+    - If the `dev` branch does not exist on the remote, report that and stop rather than creating it without asking
+    - _Requirements: 17.14, 17.15_
+
 - [ ] 8. Checkpoint - the page works
   - Run `npm install`, `npm run fetch-model` and `npm start`, then load `clips/a.mp4` and `clips/b.mp4` and watch A, B and the blend. Press "Try with sample dancers" and check that the same views and controls work from the two sample files. Ensure the build compiles, ask the user if questions arise.
 
@@ -330,10 +356,13 @@ Notes that apply across tasks:
     { "id": 9, "tasks": ["11.1"] },
     { "id": 10, "tasks": ["11.2", "11.3"] },
     { "id": 11, "tasks": ["11.4"] },
-    { "id": 12, "tasks": ["8"] },
-    { "id": 13, "tasks": ["9.1"] },
-    { "id": 14, "tasks": ["9.2", "9.3", "9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10", "9.11", "9.12", "9.13", "9.14", "9.15", "9.16", "9.17", "9.18", "9.19", "9.20", "9.21", "9.22", "9.23", "9.24", "9.25", "9.26", "9.27", "9.28", "9.29"] },
-    { "id": 15, "tasks": ["10"] }
+    { "id": 12, "tasks": ["12.1"] },
+    { "id": 13, "tasks": ["12.2"] },
+    { "id": 14, "tasks": ["12.3"] },
+    { "id": 15, "tasks": ["8"] },
+    { "id": 16, "tasks": ["9.1"] },
+    { "id": 17, "tasks": ["9.2", "9.3", "9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10", "9.11", "9.12", "9.13", "9.14", "9.15", "9.16", "9.17", "9.18", "9.19", "9.20", "9.21", "9.22", "9.23", "9.24", "9.25", "9.26", "9.27", "9.28", "9.29"] },
+    { "id": 18, "tasks": ["10"] }
   ]
 }
 ```

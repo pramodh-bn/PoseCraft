@@ -150,6 +150,94 @@ flowchart TB
 - **Test runner**: Vitest (`npm test` → `vitest run`, no watch mode, Requirement 15.1).
 - **Property-based testing library**: fast-check.
 
+#### Deployment (Requirement 17)
+
+The site is published to GitHub Pages at `https://<owner>.github.io/PoseCraft/` by the Deploy_Workflow, `.github/workflows/deploy.yml`.
+
+**Preconditions (not done by the workflow).** The repository owner enables Settings > Pages > Source = GitHub Actions once. The workflow does not change repository settings (Requirement 17.13).
+
+**Branch flow.** Work goes feature branch -> `dev` -> `main`, each step by pull request. The workflow triggers on `push` to `main` and on `workflow_dispatch`, and no other branch triggers it (Requirements 17.1, 17.2, 17.14, 17.15). `workflow_dispatch` is restricted to deploying `main` with a job condition `if: github.ref == 'refs/heads/main'`, so a manual run from another branch does not publish.
+
+**Workflow structure.** Two jobs, `build` and `deploy`, with `deploy` depending on `build` through `needs`:
+
+```yaml
+name: Deploy to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run fetch-model
+      - run: npm run build
+        env:
+          BASE_PATH: /PoseCraft/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+```
+
+Steps in order (Requirements 17.3, 17.5, 17.7):
+
+1. **Checkout** the repository.
+2. **Setup Node** with `actions/setup-node` and `cache: npm`, so the npm download cache is restored between runs.
+3. **`npm ci`** installs the exact versions from `package-lock.json`.
+4. **`npm run fetch-model`** downloads the model and the WebAssembly files into `public/mediapipe/` before the build, so Vite copies them into `dist/`. The model file stays out of git (Requirement 17.4; `public/mediapipe/model/` and the downloaded WASM files are listed in `.gitignore`). `scripts/fetchModel.mjs` already exits non-zero on a failed download and prints the URL and error (Requirement 1.6). GitHub Actions stops a job at the first failing step, so a failed download fails the `build` job before `npm run build`, the `deploy` job never starts, and the previous deployment stays online (Requirement 17.5).
+5. **`npm run build`** runs with `BASE_PATH=/PoseCraft/`.
+6. **`actions/upload-pages-artifact`** uploads `dist/`.
+7. **`actions/deploy-pages`** publishes the artifact. The job needs the permissions `pages: write` (to deploy) and `id-token: write` (so the action can verify that the deployment comes from this workflow), plus `contents: read` for checkout.
+
+The `concurrency` group `pages` with `cancel-in-progress: false` lets a running deployment finish and queues the next one, so two pushes in quick succession never publish out of order or abort a deployment halfway.
+
+**Base path handling (Requirements 17.6 to 17.8).** The site lives under a sub-path on GitHub Pages, so no runtime URL may start with a bare `/`.
+
+- `vite.config.ts` sets `base: process.env.BASE_PATH ?? '/'`. Locally the variable is unset, so `npm start` and `npm run export-samples` serve from `/` as before. Vite then rewrites the asset URLs in the built `index.html` and exposes the value to the code as `import.meta.env.BASE_URL`, which always ends with `/`.
+- `src/extract/modelCheck.ts` builds its paths from that value:
+
+  ```ts
+  const BASE = import.meta.env.BASE_URL; // '/' locally, '/PoseCraft/' on Pages
+  export const MODEL_PATH = `${BASE}mediapipe/model/pose_landmarker.task`;
+  export const WASM_PATH = `${BASE}mediapipe/wasm`;
+  ```
+
+  The model-missing check (Requirement 1.5) requests `MODEL_PATH`, so it also resolves under any base. `poseExtractor.ts` already imports both constants and needs no change.
+- `src/main.ts` builds the sample URL as `` `${import.meta.env.BASE_URL}samples/${name}` `` instead of `` `/samples/${name}` `` (Requirement 16.2 is unchanged: a same-origin GET of one of the two sample files).
+- No other source file contains an absolute `/mediapipe` or `/samples` path. A grep for those two prefixes is part of the review of this change.
+
+**Same-origin, no backend (Requirements 17.9 to 17.11).** The model, the WebAssembly files and the sample JSON files are all copied from `public/` into `dist/`, so the deployed page requests them from its own origin. The deployed site is static files only. The Test_Page code is unchanged apart from the paths above, so no request carries video or landmark data (Requirement 2.2).
+
+**`export.html` is not part of the build (Requirement 17.12).** `export.html` and `src/export.ts` serve only the Export_Command through the Vite dev server. `vite.config.ts` does not list `export.html` under `build.rollupOptions.input`, so `vite build` bundles `index.html` only and `dist/` contains no export page. The Export_Command is unaffected, because the dev server serves `export.html` from the project root regardless of the build configuration.
+
+**Verification.** A local run of `BASE_PATH=/PoseCraft/ npm run build` followed by `npx vite preview` serves the site at `/PoseCraft/`. Opening it checks that the model check passes, the Sample_Button loads both samples, and `dist/` has no `export.html`. These are manual checks. The workflow itself is not unit-tested, because it is infrastructure configuration (see "When NOT to use property-based testing").
+
 ## Components and Interfaces
 
 ### `src/blend/skeleton.ts`

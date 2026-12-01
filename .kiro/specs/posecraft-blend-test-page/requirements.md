@@ -6,7 +6,7 @@ The PoseCraft blend test page is a static, browser-only web page. Its single pur
 
 The requirements are ordered by the stated order of work. The viewable page comes first and the tests come second.
 
-- **Stage 1 (Requirements 1 to 10 and 16):** the page. Stage 1 is complete when the user can load two videos or the two sample dancers, see A, B and the blend, and adjust the transition. Requirement 16 sits at the end of the document so that existing requirement numbers stay stable.
+- **Stage 1 (Requirements 1 to 10, 16 and 17):** the page. Stage 1 is complete when the user can load two videos or the two sample dancers, see A, B and the blend, and adjust the transition. Requirements 16 and 17 sit at the end of the document so that existing requirement numbers stay stable. Requirement 17 publishes the page to GitHub Pages.
 - **Stage 2 (Requirements 11 to 15):** the automated property tests. Stage 2 is optional for now. The page is complete and usable without Stage 2, and no Stage 1 requirement depends on a Stage 2 result.
 
 Requirements 8 and 9 define the blend math. The optional tests in Stage 2 verify that math.
@@ -83,6 +83,8 @@ The blend behaviour is defined only by this document, as follows:
 - **Sample_Button**: The button labelled "Try with sample dancers" on the Test_Page.
 - **Export_Command**: The single shell command `npm run export-samples -- <videoA> <videoB>` that extracts two local videos with the Pose_Extractor and writes the two Sample_Clip_Files.
 - **Export_Browser**: A locally installed Chromium-based browser (Google Chrome or Microsoft Edge) that the Export_Command drives through puppeteer-core.
+- **Deploy_Workflow**: The GitHub Actions workflow in `.github/workflows/deploy.yml` that builds the static site and deploys it to GitHub Pages.
+- **Base_Path**: The URL path prefix under which the Test_Page is served. It is `/` for local use and `/PoseCraft/` on GitHub Pages. The build reads it from the environment variable `BASE_PATH`, and the Test_Page code reads it at runtime from `import.meta.env.BASE_URL`.
 
 ## Requirements
 
@@ -369,3 +371,25 @@ The blend behaviour is defined only by this document, as follows:
 21. THE Export_Command SHALL be run once by the developer, and the Sample_Clip_Files it produces SHALL be committed to the repository, so that the Sample_Button works without the source videos.
 22. WHERE the source videos are the user's own clips in the git-ignored `clips` directory, THE Export_Command SHALL accept those paths and SHALL write Sample_Clip_Files that satisfy criteria 5 and 20.
 23. FOR ALL valid Sample_Clip_Files, reading a file and writing it back SHALL produce an equivalent Sample_Clip_File (round-trip property of the Sample_Clip_File reader and writer).
+
+### Requirement 17: Deployment to GitHub Pages (Stage 1)
+
+**User Story:** As a developer, I want the page built and published to GitHub Pages automatically from the main branch, so that anyone can open the blend test page without installing anything.
+
+#### Acceptance Criteria
+
+1. WHEN a commit is pushed to the `main` branch, THE Deploy_Workflow SHALL build the static site and deploy it to GitHub Pages.
+2. WHEN a user starts the Deploy_Workflow manually through `workflow_dispatch`, THE Deploy_Workflow SHALL build the static site and deploy it to GitHub Pages.
+3. THE Deploy_Workflow SHALL install dependencies with `npm ci`, then run `npm run fetch-model` so that the model file and the WebAssembly files are present in `public/mediapipe`, and then run `npm run build`, in that order.
+4. THE Test_Page repository SHALL NOT contain the Pose_Landmarker model file in git.
+5. IF `npm run fetch-model` fails, THEN THE Deploy_Workflow SHALL fail before the build step and SHALL print the failing URL and the error, so that no deployment is published.
+6. THE Test_Page build SHALL read the Base_Path from the environment variable `BASE_PATH` and SHALL use `/` when the variable is not set, so that `npm start` behaves as before.
+7. THE Deploy_Workflow SHALL run the build with `BASE_PATH` set to `/PoseCraft/`.
+8. THE Test_Page SHALL build the model path, the WebAssembly path, the Sample_Clip_File paths and the model-missing check path from the Base_Path, so that all of them resolve under any Base_Path.
+9. THE Test_Page deployed on GitHub Pages SHALL need no backend process.
+10. THE Test_Page deployed on GitHub Pages SHALL send no network request that carries video data or landmark data, as stated in Requirement 2.2.
+11. THE Test_Page deployed on GitHub Pages SHALL serve the model file, the WebAssembly files and the Sample_Clip_Files from the same origin as the page.
+12. THE Deploy_Workflow SHALL leave `export.html` out of the built site, because `export.html` is a development-only page for the Export_Command.
+13. WHERE the repository owner has set the GitHub Pages source to GitHub Actions in the repository settings, THE Deploy_Workflow SHALL be able to publish the site; THE Deploy_Workflow SHALL NOT change that repository setting, because enabling it is a precondition that the repository owner fulfils.
+14. THE project SHALL merge work from a feature branch into the `dev` branch and from the `dev` branch into the `main` branch, in each case by pull request.
+15. THE Deploy_Workflow SHALL deploy only the `main` branch.
