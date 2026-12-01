@@ -178,7 +178,7 @@ const SAMPLE_FILES: Record<ClipSlot, string> = { A: 'a.json', B: 'b.json' };
 async function loadSample(slot: ClipSlot): Promise<void> {
   const stale = beginSlot(slot);
   const name = SAMPLE_FILES[slot];
-  const url = `/samples/${name}`;
+  const url = `${import.meta.env.BASE_URL}samples/${name}`;
   const hint = `Run: ${EXPORT_COMMAND_HINT}`;
   setStatus(slot, `Clip ${slot}: loading sample ${name}...`);
   try {

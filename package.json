@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "vite",
+    "build": "vite build",
     "test": "vitest run",
     "fetch-model": "node scripts/fetchModel.mjs",
     "export-samples": "node scripts/exportSamples.mjs"
