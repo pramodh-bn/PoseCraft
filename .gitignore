@@ -1,0 +1,19 @@
+# dependencies and build output
+node_modules/
+dist/
+
+# MediaPipe model and WebAssembly files downloaded by `npm run fetch-model`
+public/mediapipe/
+
+# your dance videos, which stay private
+clips/
+
+# local environment and logs
+.env
+.env.*
+*.log
+.DS_Store
+node_modules
+dist
+public/mediapipe/model/
+public/mediapipe/wasm/
