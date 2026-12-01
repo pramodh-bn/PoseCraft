@@ -2,7 +2,7 @@ import { SKELETON_BONES } from '../blend/skeleton';
 import type { JointName } from '../blend/skeleton';
 import type { PoseFrame, TransitionSettings } from '../blend/types';
 import type { Vec2 } from '../blend/geometry';
-import { computeDrawingScale, projectJoint } from './projection';
+import { computeDrawingScale, keepInside, projectJoint } from './projection';
 import type { BoneLengths, DrawingArea } from './projection';
 
 const BONE_COLOR = '#222';
@@ -54,7 +54,8 @@ export function drawStickFigure(
   ctx.fillStyle = BACKGROUND;
   ctx.fillRect(0, 0, area.widthPx, area.heightPx);
 
-  const p = projectPose(pose, scale, area);
+  const raw = projectPose(pose, scale, area);
+  const p = keepInside(raw, raw.pelvis, area);
   ctx.lineWidth = 3;
   ctx.lineCap = 'round';
   ctx.strokeStyle = unfilled ? UNFILLED_COLOR : BONE_COLOR;

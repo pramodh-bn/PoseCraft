@@ -59,6 +59,55 @@ export function computeDrawingScale(boneLengths: BoneLengths, area: DrawingArea)
   return (SKELETON_HEIGHT_FILL * area.heightPx) / height;
 }
 
+export const KEEP_INSIDE_MARGIN_PX = 4;
+
+/**
+ * View-layer keep-inside: if the points' bounding box is larger than the area (minus margin),
+ * shrinks them about `anchor` just enough to fit; then translates all points by the smallest
+ * shift that places them inside [margin, size - margin] on each axis. Points already inside
+ * are returned unchanged.
+ */
+export function keepInside<K extends string>(
+  points: Record<K, Vec2>,
+  anchor: Vec2,
+  area: DrawingArea,
+  margin = KEEP_INSIDE_MARGIN_PX,
+): Record<K, Vec2> {
+  const keys = Object.keys(points) as K[];
+  if (keys.length === 0) return points;
+  const bounds = (pts: Record<K, Vec2>) => {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const k of keys) {
+      const { x, y } = pts[k];
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    return { minX, minY, maxX, maxY };
+  };
+  let b = bounds(points);
+  const availW = Math.max(area.widthPx - 2 * margin, 1);
+  const availH = Math.max(area.heightPx - 2 * margin, 1);
+  const f = Math.min(1, availW / Math.max(b.maxX - b.minX, 1e-9), availH / Math.max(b.maxY - b.minY, 1e-9));
+  let pts = points;
+  if (f < 1) {
+    pts = {} as Record<K, Vec2>;
+    for (const k of keys) {
+      pts[k] = { x: anchor.x + (points[k].x - anchor.x) * f, y: anchor.y + (points[k].y - anchor.y) * f };
+    }
+    b = bounds(pts);
+  }
+  const shift = (min: number, max: number, size: number): number =>
+    min < margin ? margin - min : max > size - margin ? size - margin - max : 0;
+  const dx = shift(b.minX, b.maxX, area.widthPx);
+  const dy = shift(b.minY, b.maxY, area.heightPx);
+  if (f >= 1 && dx === 0 && dy === 0) return points;
+  const out = {} as Record<K, Vec2>;
+  for (const k of keys) out[k] = { x: pts[k].x + dx, y: pts[k].y + dy };
+  return out;
+}
+
 /**
  * Projects a joint to canvas pixels: normalised hip position times the area size, plus the
  * pelvis-relative offset times the scale. No vertical flip (Requirements 7.11, 7.14).
