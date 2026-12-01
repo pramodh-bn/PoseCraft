@@ -1,0 +1,2 @@
+export const MIN_TRANSITION_LENGTH = 3;
+export const MAX_TRANSITION_LENGTH = 90;
