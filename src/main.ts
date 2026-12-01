@@ -4,6 +4,7 @@ import { checkModel } from './extract/modelCheck';
 import { createPoseLandmarker, Pose_Extractor } from './extract/poseExtractor';
 import { fillGaps, smoothClip } from './extract/smoothing';
 import { clipTooShortErrors } from './ui/transitionSettings';
+import { createBlendPage, type VideoSizes } from './ui/blendPage';
 
 export type ClipSlot = 'A' | 'B';
 
@@ -16,6 +17,9 @@ export interface PageState {
 }
 
 export const state: PageState = { clipA: null, clipB: null, blendingEnabled: false };
+
+/** Pixel size of each loaded video, used for the Drawing_Areas (Requirement 7.10). */
+export const videoSizes: VideoSizes = { a: null, b: null };
 
 type BothReadyHook = (clipA: Clip, clipB: Clip) => void;
 type ClipsClearedHook = () => void;
@@ -107,6 +111,8 @@ async function handleFile(slot: ClipSlot, file: File): Promise<void> {
       return;
     }
     if (stale()) return;
+    const size = { width: video.videoWidth, height: video.videoHeight };
+    if (slot === 'A') videoSizes.a = size; else videoSizes.b = size;
 
     let landmarker;
     try {
@@ -163,6 +169,10 @@ function bindInput(slot: ClipSlot): void {
     if (file) void handleFile(slot, file);
   });
 }
+
+const blendPage = createBlendPage(el('app'), () => videoSizes);
+setBothReadyHook((a, b) => blendPage.show(a, b));
+setClipsClearedHook(() => blendPage.clear());
 
 bindInput('A');
 bindInput('B');
