@@ -182,7 +182,7 @@ Notes that apply across tasks:
     - Verify: run `BASE_PATH=/PoseCraft/ npm run build` (on PowerShell set `$env:BASE_PATH='/PoseCraft/'` first), confirm `dist/` contains no `export.html`, and confirm that `dist/index.html` and the built JS contain no root-relative runtime path (`"/mediapipe`, `"/samples`, `'/mediapipe`, `'/samples`) that lacks the `/PoseCraft/` prefix; confirm a plain `npm run build` and `npm start` still work with base `/`
     - _Requirements: 17.6, 17.7, 17.8_
 
-  - [ ] 12.2 Add the Deploy_Workflow
+  - [x] 12.2 Add the Deploy_Workflow
     - Create `.github/workflows/deploy.yml` as given in the design's Deployment subsection: triggers `push` on `main` and `workflow_dispatch`; `permissions` of `contents: read`, `pages: write`, `id-token: write`; `concurrency` group `pages` with `cancel-in-progress: false`
     - Job `build` with `if: github.ref == 'refs/heads/main'` on `ubuntu-latest`: `actions/checkout@v4`, `actions/setup-node@v4` (Node 20, `cache: npm`), `npm ci`, `npm run fetch-model`, `npm run build` with `BASE_PATH: /PoseCraft/`, `actions/upload-pages-artifact@v3` with `path: dist`; each step is a separate step so that a failing `fetch-model` fails the job before the build and no deployment is published
     - Job `deploy` with `needs: build`, `environment` `github-pages` with the page URL output, and `actions/deploy-pages@v4` (step id `deployment`)
