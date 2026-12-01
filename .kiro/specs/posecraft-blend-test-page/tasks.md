@@ -25,7 +25,7 @@ Notes that apply across tasks:
     - Add a startup check in `src/extract/modelCheck.ts` that requests the local model path and returns a message naming the missing file and `npm run fetch-model` when it is absent
     - _Requirements: 1.3, 1.4, 1.5, 1.6, 2.1, 2.2_
 
-- [ ] 2. Blend primitives (pure, `src/blend/`)
+- [x] 2. Blend primitives (pure, `src/blend/`)
   - [x] 2.1 Define types, skeleton, geometry and easing
     - `skeleton.ts`: `JointName`, `Bone`, `SKELETON_BONES` (parent before child, rooted at pelvis, including spine, neck, heels and toes), `ROOT_JOINT`
     - `geometry.ts`: `Vec2`, `Vec3`, vector helpers, `boneLength`, `boneDirection`
@@ -34,19 +34,19 @@ Notes that apply across tasks:
     - `types.ts`: `FrameSource` (`'detected' | 'interpolated' | 'unfilled'`), `PoseFrame`, `Clip` (`frames: PoseFrame[]` plus a parallel `sources: FrameSource[]` of the same length) and `TransitionSettings` (`transitionStart`, `transitionLength`, `bStart`); no separate `BlendOptions` type
     - _Requirements: 6.4, 6.5, 6.6, 8.2, 8.11, 8.12, 10.8_
 
-  - [ ] 2.2 Implement rotation axis selection and direction rotation
+  - [x] 2.2 Implement rotation axis selection and direction rotation
     - `chooseRotationAxis(a, b, previousAxis)`: regular case uses the normalised cross product, negated when its dot product with the previous axis is negative; opposite, Near_Opposite (margin 0.01) or cross length at most 1e-6 reuses the previous axis made perpendicular to `a`; no previous axis uses the cross product of `a` with the coordinate axis of smallest absolute component
     - `rotateDirection(a, b, t, axis)`, in this order: (1) angle below 1e-6 returns `normalize(b)` for any `t` and axis; (2) `t === 0` returns exactly `normalize(a)` by early return; (3) `t === 1` returns exactly `normalize(b)` by early return; (4) regular bones rotate `a` about the supplied axis by `angle(a, b) * t`; (5) opposite and Near_Opposite bones use the sweep `e = rotate(a, axis, pi * t)` followed by the residual correction `rotate(e, r, residual * t)`, where `r = normalize(cross(-a, b))` and `residual = angle(-a, b)`, skipping the correction when `cross(-a, b)` has length at most 1e-6, so the direction ends exactly on B
     - Never average, add or linearly interpolate `a` and `b`; the residual correction does not change the Rotation_Axis chosen by `chooseRotationAxis`
     - _Requirements: 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.14, 8.15_
 
 - [ ] 3. Pose extraction, smoothing and gap filling (`src/extract/`)
-  - [ ] 3.1 Implement MediaPipe landmark to Skeleton mapping
+  - [x] 3.1 Implement MediaPipe landmark to Skeleton mapping
     - `mediapipeJoints.ts`: direct landmark indices, `derivePelvis`, `deriveNeck`, `deriveSpine`, head from the nose landmark, `hipScreenPosition`, `buildPoseFrame`
     - Joint positions come from World_Landmarks and the Hip_Screen_Position from Image_Landmarks; heels and toes included
     - _Requirements: 4.5, 6.1, 6.2, 6.3, 6.4, 6.5, 6.7, 6.8_
 
-  - [ ] 3.2 Implement one-euro smoothing
+  - [x] 3.2 Implement one-euro smoothing
     - `smoothing.ts`: `OneEuroFilter`, `DEFAULT_ONE_EURO` (`minCutoff` 1.0, `beta` 0.3, `dCutoff` 1.0) and `smoothClip`, applied per coordinate to detected frames at the 30 fps Sample_Rate
     - _Requirements: 4.2, 5.1_
 

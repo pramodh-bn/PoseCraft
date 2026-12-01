@@ -62,6 +62,16 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155659677
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155839307
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155905008
       }
     ],
     "3.1 Implement MediaPipe landmark to Skeleton mapping": [
@@ -74,6 +84,11 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155660474
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155835868
       }
     ],
     "3.2 Implement one-euro smoothing": [
@@ -86,6 +101,16 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155660803
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155839378
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155904409
       }
     ],
     "3.3 Implement gap filling": [
@@ -177,6 +202,13 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155657005
+      }
+    ],
+    "2. Blend primitives (pure, `src/blend/`)": [
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155905060
       }
     ]
   }
