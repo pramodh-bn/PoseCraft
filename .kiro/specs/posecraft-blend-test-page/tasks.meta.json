@@ -1,0 +1,183 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create the Vite + TypeScript project": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155455566
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155462980
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155540745
+      }
+    ],
+    "1.2 Implement the Fetch_Command and local asset serving": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155455830
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155543031
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155656948
+      }
+    ],
+    "2.1 Define types, skeleton, geometry and easing": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155455919
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155543519
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155657448
+      }
+    ],
+    "2.2 Implement rotation axis selection and direction rotation": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155455989
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155659677
+      }
+    ],
+    "3.1 Implement MediaPipe landmark to Skeleton mapping": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456101
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155660474
+      }
+    ],
+    "3.2 Implement one-euro smoothing": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456190
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155660803
+      }
+    ],
+    "3.3 Implement gap filling": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456247
+      }
+    ],
+    "3.4 Implement the Pose_Extractor": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456322
+      }
+    ],
+    "4.1 Implement the Root_Trajectory": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456417
+      }
+    ],
+    "4.2 Implement the Blender": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456512
+      }
+    ],
+    "5.1 Implement Cut_Point_Search and the Fit_Constraint check": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456606
+      }
+    ],
+    "5.2 Implement manual setting clamping": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456683
+      }
+    ],
+    "6.1 Implement projection math": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456756
+      }
+    ],
+    "6.2 Implement playback state and canvas drawing": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456823
+      }
+    ],
+    "7.1 Wire loading, extraction and status display": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456893
+      }
+    ],
+    "7.2 Wire blending, transition controls and playback": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456977
+      }
+    ],
+    "8. Checkpoint - the page works": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155457069
+      }
+    ],
+    "10. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155457220
+      }
+    ],
+    "1. Project scaffolding and local model setup": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155657005
+      }
+    ]
+  }
+}
