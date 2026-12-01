@@ -118,6 +118,16 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155456247
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155913817
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155997651
       }
     ],
     "3.4 Implement the Pose_Extractor": [
@@ -125,6 +135,16 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155456322
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155913944
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155997844
       }
     ],
     "4.1 Implement the Root_Trajectory": [
@@ -132,6 +152,16 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155456417
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155914033
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155998005
       }
     ],
     "4.2 Implement the Blender": [
@@ -146,6 +176,16 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155456606
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155914262
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155998558
       }
     ],
     "5.2 Implement manual setting clamping": [
@@ -160,6 +200,16 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155456756
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155914598
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155999328
       }
     ],
     "6.2 Implement playback state and canvas drawing": [
@@ -209,6 +259,13 @@
         "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155905060
+      }
+    ],
+    "3. Pose extraction, smoothing and gap filling (`src/extract/`)": [
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155997917
       }
     ]
   }

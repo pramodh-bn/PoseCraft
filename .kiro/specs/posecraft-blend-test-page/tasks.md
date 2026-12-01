@@ -40,7 +40,7 @@ Notes that apply across tasks:
     - Never average, add or linearly interpolate `a` and `b`; the residual correction does not change the Rotation_Axis chosen by `chooseRotationAxis`
     - _Requirements: 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.14, 8.15_
 
-- [ ] 3. Pose extraction, smoothing and gap filling (`src/extract/`)
+- [x] 3. Pose extraction, smoothing and gap filling (`src/extract/`)
   - [x] 3.1 Implement MediaPipe landmark to Skeleton mapping
     - `mediapipeJoints.ts`: direct landmark indices, `derivePelvis`, `deriveNeck`, `deriveSpine`, head from the nose landmark, `hipScreenPosition`, `buildPoseFrame`
     - Joint positions come from World_Landmarks and the Hip_Screen_Position from Image_Landmarks; heels and toes included
@@ -50,20 +50,20 @@ Notes that apply across tasks:
     - `smoothing.ts`: `OneEuroFilter`, `DEFAULT_ONE_EURO` (`minCutoff` 1.0, `beta` 0.3, `dCutoff` 1.0) and `smoothClip`, applied per coordinate to detected frames at the 30 fps Sample_Rate
     - _Requirements: 4.2, 5.1_
 
-  - [ ] 3.3 Implement gap filling
+  - [x] 3.3 Implement gap filling
     - Add `fillGaps` to `smoothing.ts`: Short_Gap (5 frames or fewer) is linearly interpolated; Long_Gap frames become Unfilled_Frames carrying a Placeholder_Pose copied from the nearest Detected_Frame before the gap; leading and trailing missing frames hold the nearest Detected_Frame and count as unfilled
     - Return one `FilledFrame` per sampled frame with its source flag, plus `stats` (`missing`, `filled`, `unfilled`, where missing equals filled plus unfilled)
     - Report a clip with no Detected_Frame so the caller can show an error and disable blending
     - Provide the per-frame `source` and `unfilled` flags that become `Clip.sources` and drive the unfilled marker
     - _Requirements: 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8_
 
-  - [ ] 3.4 Implement the Pose_Extractor
+  - [x] 3.4 Implement the Pose_Extractor
     - `poseExtractor.ts`: create the Pose_Landmarker in video mode from the local model and wasm paths, sample each video at 30 fps, call `onProgress` with processed and total frames, yield to the event loop between samples, return raw frames with `null` for Missing_Frames
     - Surface the Pose_Landmarker initialisation error message
     - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.6, 4.7, 3.2_
 
 - [ ] 4. Blender and hip trajectory (`src/blend/`)
-  - [ ] 4.1 Implement the Root_Trajectory
+  - [x] 4.1 Implement the Root_Trajectory
     - `rootTrajectory.ts`: `buildRootTrajectory` for world and screen hip positions; position equals Clip A hip before Transition_Start; inside the Transition_Window velocity is Clip A velocity blended toward Clip B velocity with the Blend_Weight and the position is the previous position plus the velocity; after the window velocity is the mapped Clip B velocity, accumulated the same way
     - _Requirements: 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12_
 
@@ -76,7 +76,7 @@ Notes that apply across tasks:
     - _Requirements: 8.1, 8.2, 8.3, 8.7, 8.10, 8.11, 8.13, 9.1, 9.2, 9.3, 9.4, 9.5, 9.13_
 
 - [ ] 5. Transition search and manual settings
-  - [ ] 5.1 Implement Cut_Point_Search and the Fit_Constraint check
+  - [x] 5.1 Implement Cut_Point_Search and the Fit_Constraint check
     - `cutPointSearch.ts`: import `MIN_TRANSITION_LENGTH` and `MAX_TRANSITION_LENGTH` from `src/blend/constants.ts` (do not redefine them); export `SEARCH_WINDOW_SECONDS` (2), `DEFAULT_TRANSITION_LENGTH` (30), `satisfiesFitConstraint`, `poseDistance`, `speedDistance`, `findCutPoint`
     - `findCutPoint(clipA, clipB)` returns `TransitionSettings | null`; score pairs in the Search_Window (whole clip if shorter) as pose distance plus speed distance, both pelvis-relative; never score a pair where `min(MAX_TRANSITION_LENGTH, A frames - a, B frames - b)` is below `MIN_TRANSITION_LENGTH`
     - Skip any candidate for which Clip A frame `a`, Clip A frame `a + length - 1`, Clip B frame `b` or Clip B frame `b + length - 1` has source `'unfilled'` (read `Clip.sources`); add a helper `boundaryFramesFilled`
@@ -93,7 +93,7 @@ Notes that apply across tasks:
     - _Requirements: 10.6, 10.9, 10.10, 10.11, 10.12, 10.13, 10.14, 10.15, 10.18_
 
 - [ ] 6. Projection and stick-figure playback (`src/ui/`)
-  - [ ] 6.1 Implement projection math
+  - [x] 6.1 Implement projection math
     - `projection.ts`: `BoneLengths` (a record keyed by string), `boneKey(bone)` returning `${parent}>${child}`, and `medianBoneLengths(clip)` giving the median Bone_Length per Bone over the clip's `'detected'` frames (using `Clip.sources`, computed the same way as Reference_Length)
     - `computeDrawingScale(boneLengths: BoneLengths, area)`: the ankle-to-head height from those lengths fills 60 percent of the Drawing_Area height, one scale for both axes and all frames of a view; the A view and the blend view pass Clip A's Reference_Lengths, the B view passes `medianBoneLengths(clipB)`
     - `projectJoint` (normalised hip position times area size plus scaled pelvis-relative offset, no vertical flip)
