@@ -92,14 +92,14 @@ Notes that apply across tasks:
     - Add `unfilledBoundaryWarnings(settings, clipA, clipB): string[]`, returning one warning naming the clip and frame index for each of the four boundary frames (A `start`, A `start + length - 1`, B `bStart`, B `bStart + length - 1`) whose source is `'unfilled'`; it only warns and never restricts or alters the settings
     - _Requirements: 10.6, 10.9, 10.10, 10.11, 10.12, 10.13, 10.14, 10.15, 10.18_
 
-- [ ] 6. Projection and stick-figure playback (`src/ui/`)
+- [x] 6. Projection and stick-figure playback (`src/ui/`)
   - [x] 6.1 Implement projection math
     - `projection.ts`: `BoneLengths` (a record keyed by string), `boneKey(bone)` returning `${parent}>${child}`, and `medianBoneLengths(clip)` giving the median Bone_Length per Bone over the clip's `'detected'` frames (using `Clip.sources`, computed the same way as Reference_Length)
     - `computeDrawingScale(boneLengths: BoneLengths, area)`: the ankle-to-head height from those lengths fills 60 percent of the Drawing_Area height, one scale for both axes and all frames of a view; the A view and the blend view pass Clip A's Reference_Lengths, the B view passes `medianBoneLengths(clipB)`
     - `projectJoint` (normalised hip position times area size plus scaled pelvis-relative offset, no vertical flip)
     - _Requirements: 7.7, 7.10, 7.11, 7.12, 7.13, 7.14_
 
-  - [ ] 6.2 Implement playback state and canvas drawing
+  - [x] 6.2 Implement playback state and canvas drawing
     - `playback.ts`: state for play, pause, scrub and frame index, advancing at 30 fps, pausing at the last Output_Timeline frame
     - `playback.ts` per-view frame mapping for output frame `i`: `viewFrameIndexA(i, clipA)` returns `min(i, clipA.frames.length - 1)` (holds the last A frame); `viewFrameIndexB(i, clipB, settings)` returns `clamp(bStart + i - transitionStart, 0, clipB.frames.length - 1)` (holds the first B frame while the index is below 0 and the last once beyond the end); the blend view shows Blend_Frame `i`
     - The holds apply to display only and never change the Blender's mapping inside the Transition_Window
@@ -107,7 +107,7 @@ Notes that apply across tasks:
     - _Requirements: 5.7, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.15_
 
 - [ ] 7. Page wiring (`src/main.ts`)
-  - [ ] 7.1 Wire loading, extraction and status display
+  - [x] 7.1 Wire loading, extraction and status display
     - Two file inputs (A and B) using local object URLs only; accept different durations and portrait video
     - Run the model check, then extraction, smoothing and gap filling per clip; discard the previous Clip when a new file is selected; show frames processed and total, and Missing, filled and unfilled counts per clip
     - Show errors for: undecodable file (naming file and clip), missing model, Pose_Landmarker init failure, clip with no Detected_Frame, clip shorter than MIN_TRANSITION_LENGTH; do not enable blending in the last two cases

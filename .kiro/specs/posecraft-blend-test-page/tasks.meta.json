@@ -237,6 +237,16 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155456823
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156088122
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156146494
       }
     ],
     "7.1 Wire loading, extraction and status display": [
@@ -244,6 +254,16 @@
         "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796155456893
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156148948
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156200434
       }
     ],
     "7.2 Wire blending, transition controls and playback": [
@@ -300,6 +320,13 @@
         "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796156081218
+      }
+    ],
+    "6. Projection and stick-figure playback (`src/ui/`)": [
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156146586
       }
     ]
   }
