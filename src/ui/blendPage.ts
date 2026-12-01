@@ -43,6 +43,7 @@ const MARKUP = `
 </div>
 <section class="panel">
   <h2>Playback</h2>
+  <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
   <div class="playback-row">
     <button id="btn-play" type="button">Play</button>
     <button id="btn-pause" type="button">Pause</button>
@@ -114,6 +115,7 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
   let rafId = 0;
   let lastT = 0;
   let dirty = true;
+  let followCamera = true;
 
   function sizeCanvases(): void {
     const s = getSizes();
@@ -182,8 +184,8 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     const ctxB = cvB.getContext('2d')!;
     const ctxBl = cvBlend.getContext('2d')!;
     for (const c of [ctxA, ctxB, ctxBl]) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
-    drawStickFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', `A frame ${ia}`);
-    drawStickFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', `B frame ${ib}`);
+    drawStickFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', followCamera, `A frame ${ia}`);
+    drawStickFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', followCamera, `B frame ${ib}`);
     if (blender) {
       const { transitionStart: st, transitionLength: tl } = settings;
       let frame: PoseFrame | null = null;
@@ -195,7 +197,7 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
       if (frame) {
         const aUnf = i < st + tl && clipA.sources[Math.min(i, clipA.frames.length - 1)] === 'unfilled';
         const bUnf = i >= st && clipB.sources[ib] === 'unfilled';
-        drawStickFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, `Blend frame ${i}`);
+        drawStickFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, followCamera, `Blend frame ${i}`);
       }
     } else {
       ctxBl.clearRect(0, 0, areaA.widthPx, areaA.heightPx);
@@ -227,6 +229,10 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
   (Object.keys(inputs) as SettingControl[]).forEach((k) =>
     inputs[k].addEventListener('change', () => applyControl(k)),
   );
+  q<HTMLInputElement>('chk-follow').addEventListener('change', (e) => {
+    followCamera = (e.target as HTMLInputElement).checked;
+    dirty = true;
+  });
   q('btn-play').addEventListener('click', () => { playback = play(playback); dirty = true; });
   q('btn-pause').addEventListener('click', () => { playback = pause(playback); dirty = true; });
   scrubEl.addEventListener('input', () => { playback = scrub(playback, scrubEl.valueAsNumber); dirty = true; });

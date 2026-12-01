@@ -2,7 +2,7 @@ import { SKELETON_BONES } from '../blend/skeleton';
 import type { JointName } from '../blend/skeleton';
 import type { PoseFrame, TransitionSettings } from '../blend/types';
 import type { Vec2 } from '../blend/geometry';
-import { computeDrawingScale, keepInside, projectJoint } from './projection';
+import { computeDrawingScale, figureAnchor, keepInside, projectJoint } from './projection';
 import type { BoneLengths, DrawingArea } from './projection';
 
 const BONE_COLOR = '#222';
@@ -22,16 +22,22 @@ export function drawingAreaFor(
   return { widthPx: videoWidth * k, heightPx: videoHeight * k };
 }
 
-/** Projects every joint of a pose to canvas pixels (Requirement 7.11). */
+/**
+ * Projects every joint of a pose to canvas pixels (Requirement 7.11). With Follow_Camera on the pelvis
+ * is anchored at the Drawing_Area centre (Requirement 7.17), else at the Hip_Screen_Position (7.18).
+ */
 export function projectPose(
   pose: PoseFrame,
   scale: number,
   area: DrawingArea,
+  followCamera = false,
 ): Record<JointName, Vec2> {
   const pelvis = pose.joints.pelvis;
+  const anchor = figureAnchor(pose.hipScreen, area, followCamera);
+  const hip: Vec2 = { x: anchor.x / area.widthPx, y: anchor.y / area.heightPx };
   const out = {} as Record<JointName, Vec2>;
   for (const name of Object.keys(pose.joints) as JointName[]) {
-    out[name] = projectJoint(pose.joints[name], pelvis, pose.hipScreen, scale, area);
+    out[name] = projectJoint(pose.joints[name], pelvis, hip, scale, area);
   }
   return out;
 }
@@ -48,13 +54,14 @@ export function drawStickFigure(
   area: DrawingArea,
   scale: number,
   unfilled: boolean,
+  followCamera: boolean,
   label?: string,
 ): void {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.fillStyle = BACKGROUND;
   ctx.fillRect(0, 0, area.widthPx, area.heightPx);
 
-  const raw = projectPose(pose, scale, area);
+  const raw = projectPose(pose, scale, area, followCamera);
   const p = keepInside(raw, raw.pelvis, area);
   ctx.lineWidth = 3;
   ctx.lineCap = 'round';

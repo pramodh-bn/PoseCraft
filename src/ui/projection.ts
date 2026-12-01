@@ -59,20 +59,33 @@ export function computeDrawingScale(boneLengths: BoneLengths, area: DrawingArea)
   return (SKELETON_HEIGHT_FILL * area.heightPx) / height;
 }
 
-export const KEEP_INSIDE_MARGIN_PX = 4;
+/** Keep_Inside_Margin: 2 percent of the Drawing_Area width and height (Requirement 7.20). */
+export const KEEP_INSIDE_MARGIN_FRACTION = 0.02;
+
+/**
+ * Pixel position at which the pelvis is drawn (Requirements 7.11, 7.17, 7.18): the centre of the
+ * Drawing_Area with Follow_Camera on, else the Hip_Screen_Position times the Drawing_Area.
+ */
+export function figureAnchor(hipScreen: Vec2, area: DrawingArea, followCamera: boolean): Vec2 {
+  return followCamera
+    ? { x: area.widthPx / 2, y: area.heightPx * 0.5 }
+    : { x: hipScreen.x * area.widthPx, y: hipScreen.y * area.heightPx };
+}
 
 /**
  * View-layer keep-inside: if the points' bounding box is larger than the area (minus margin),
  * shrinks them about `anchor` just enough to fit; then translates all points by the smallest
- * shift that places them inside [margin, size - margin] on each axis. Points already inside
+ * shift that places them inside [margin, size - margin] on each axis, where the margin is
+ * KEEP_INSIDE_MARGIN_FRACTION of the area width / height. Points already inside
  * are returned unchanged.
  */
 export function keepInside<K extends string>(
   points: Record<K, Vec2>,
   anchor: Vec2,
   area: DrawingArea,
-  margin = KEEP_INSIDE_MARGIN_PX,
 ): Record<K, Vec2> {
+  const marginX = KEEP_INSIDE_MARGIN_FRACTION * area.widthPx;
+  const marginY = KEEP_INSIDE_MARGIN_FRACTION * area.heightPx;
   const keys = Object.keys(points) as K[];
   if (keys.length === 0) return points;
   const bounds = (pts: Record<K, Vec2>) => {
@@ -87,8 +100,8 @@ export function keepInside<K extends string>(
     return { minX, minY, maxX, maxY };
   };
   let b = bounds(points);
-  const availW = Math.max(area.widthPx - 2 * margin, 1);
-  const availH = Math.max(area.heightPx - 2 * margin, 1);
+  const availW = Math.max(area.widthPx - 2 * marginX, 1);
+  const availH = Math.max(area.heightPx - 2 * marginY, 1);
   const f = Math.min(1, availW / Math.max(b.maxX - b.minX, 1e-9), availH / Math.max(b.maxY - b.minY, 1e-9));
   let pts = points;
   if (f < 1) {
@@ -98,10 +111,10 @@ export function keepInside<K extends string>(
     }
     b = bounds(pts);
   }
-  const shift = (min: number, max: number, size: number): number =>
+  const shift = (min: number, max: number, size: number, margin: number): number =>
     min < margin ? margin - min : max > size - margin ? size - margin - max : 0;
-  const dx = shift(b.minX, b.maxX, area.widthPx);
-  const dy = shift(b.minY, b.maxY, area.heightPx);
+  const dx = shift(b.minX, b.maxX, area.widthPx, marginX);
+  const dy = shift(b.minY, b.maxY, area.heightPx, marginY);
   if (f >= 1 && dx === 0 && dy === 0) return points;
   const out = {} as Record<K, Vec2>;
   for (const k of keys) out[k] = { x: pts[k].x + dx, y: pts[k].y + dy };
