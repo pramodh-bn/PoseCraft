@@ -1,0 +1,507 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create the Vite + TypeScript project": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155455566
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155462980
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155540745
+      }
+    ],
+    "1.2 Implement the Fetch_Command and local asset serving": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155455830
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155543031
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155656948
+      }
+    ],
+    "2.1 Define types, skeleton, geometry and easing": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155455919
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155543519
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155657448
+      }
+    ],
+    "2.2 Implement rotation axis selection and direction rotation": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155455989
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155659677
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155839307
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155905008
+      }
+    ],
+    "3.1 Implement MediaPipe landmark to Skeleton mapping": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456101
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155660474
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155835868
+      }
+    ],
+    "3.2 Implement one-euro smoothing": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456190
+      },
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155660803
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155839378
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155904409
+      }
+    ],
+    "3.3 Implement gap filling": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456247
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155913817
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155997651
+      }
+    ],
+    "3.4 Implement the Pose_Extractor": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456322
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155913944
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155997844
+      }
+    ],
+    "4.1 Implement the Root_Trajectory": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456417
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155914033
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155998005
+      }
+    ],
+    "4.2 Implement the Blender": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456512
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156006979
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156080437
+      }
+    ],
+    "5.1 Implement Cut_Point_Search and the Fit_Constraint check": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456606
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155914262
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155998558
+      }
+    ],
+    "5.2 Implement manual setting clamping": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456683
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156007429
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156081055
+      }
+    ],
+    "6.1 Implement projection math": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456756
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155914598
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155999328
+      }
+    ],
+    "6.2 Implement playback state and canvas drawing": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456823
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156088122
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156146494
+      }
+    ],
+    "7.1 Wire loading, extraction and status display": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456893
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156148948
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156200434
+      }
+    ],
+    "7.2 Wire blending, transition controls and playback": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155456977
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156204927
+      },
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156304104
+      },
+      {
+        "executionId": "f82cb3f5-f6d5-41d2-ae6c-9e61e644a808",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796157582837
+      },
+      {
+        "executionId": "f82cb3f5-f6d5-41d2-ae6c-9e61e644a808",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796157635542
+      },
+      {
+        "executionId": "95a5caae-e5d4-4992-8bf2-387f4f0dae30",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796158154792
+      },
+      {
+        "executionId": "95a5caae-e5d4-4992-8bf2-387f4f0dae30",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796158244315
+      }
+    ],
+    "8. Checkpoint - the page works": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155457069
+      }
+    ],
+    "10. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155457220
+      }
+    ],
+    "1. Project scaffolding and local model setup": [
+      {
+        "executionId": "0e5e0344-24fe-4556-bb03-a5d1b80619d0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155657005
+      }
+    ],
+    "2. Blend primitives (pure, `src/blend/`)": [
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155905060
+      }
+    ],
+    "3. Pose extraction, smoothing and gap filling (`src/extract/`)": [
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796155997917
+      }
+    ],
+    "4. Blender and hip trajectory (`src/blend/`)": [
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156080570
+      }
+    ],
+    "5. Transition search and manual settings": [
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156081218
+      }
+    ],
+    "6. Projection and stick-figure playback (`src/ui/`)": [
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156146586
+      }
+    ],
+    "7. Page wiring (`src/main.ts`)": [
+      {
+        "executionId": "88d47767-c762-4571-bfc6-0fbbd1c6a860",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796156304198
+      }
+    ],
+    "4.3 Re-centre the Root_Trajectory": [
+      {
+        "executionId": "350c6b66-968c-4037-96ee-c6de95022294",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796158782823
+      },
+      {
+        "executionId": "350c6b66-968c-4037-96ee-c6de95022294",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796158848531
+      }
+    ],
+    "6.3 Follow_Camera and keep-inside margin": [
+      {
+        "executionId": "350c6b66-968c-4037-96ee-c6de95022294",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796158850709
+      },
+      {
+        "executionId": "39d9010e-ddbd-4897-878c-205e7989ab8f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796159038551
+      },
+      {
+        "executionId": "39d9010e-ddbd-4897-878c-205e7989ab8f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796159337205
+      }
+    ],
+    "11.1 Implement the sample clip file module and move `loadVideo`": [
+      {
+        "executionId": "700119a0-ce2b-470f-a44e-8487e087adfe",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796159817232
+      },
+      {
+        "executionId": "700119a0-ce2b-470f-a44e-8487e087adfe",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796159944445
+      }
+    ],
+    "11.2 Add the \"Try with sample dancers\" button and refactor `main.ts`": [
+      {
+        "executionId": "700119a0-ce2b-470f-a44e-8487e087adfe",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796159948068
+      },
+      {
+        "executionId": "700119a0-ce2b-470f-a44e-8487e087adfe",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796160296619
+      },
+      {
+        "executionId": "e1e1d9d3-a7ac-42ac-85f6-d6a3c4d28858",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796160799142
+      },
+      {
+        "executionId": "e1e1d9d3-a7ac-42ac-85f6-d6a3c4d28858",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796160855195
+      }
+    ],
+    "11.3 Implement the export command": [
+      {
+        "executionId": "700119a0-ce2b-470f-a44e-8487e087adfe",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796159948713
+      },
+      {
+        "executionId": "700119a0-ce2b-470f-a44e-8487e087adfe",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796160296789
+      }
+    ],
+    "11.4 Run the export once and commit the sample files": [
+      {
+        "executionId": "700119a0-ce2b-470f-a44e-8487e087adfe",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796160299987
+      },
+      {
+        "executionId": "700119a0-ce2b-470f-a44e-8487e087adfe",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796160467788
+      }
+    ],
+    "11. Sample dancers and pose export (Stage 1, Requirement 16)": [
+      {
+        "executionId": "700119a0-ce2b-470f-a44e-8487e087adfe",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796160467849
+      }
+    ],
+    "12.1 Make runtime paths base-aware": [
+      {
+        "executionId": "082e1b96-4486-4269-9547-35e4cdae937f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796161037165
+      },
+      {
+        "executionId": "082e1b96-4486-4269-9547-35e4cdae937f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796165881457
+      }
+    ],
+    "12.2 Add the Deploy_Workflow": [
+      {
+        "executionId": "082e1b96-4486-4269-9547-35e4cdae937f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796165885752
+      },
+      {
+        "executionId": "082e1b96-4486-4269-9547-35e4cdae937f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796165951938
+      }
+    ],
+    "12.3 Open the pull requests": [
+      {
+        "executionId": "082e1b96-4486-4269-9547-35e4cdae937f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796166087413
+      },
+      {
+        "executionId": "082e1b96-4486-4269-9547-35e4cdae937f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796166123179
+      }
+    ],
+    "12. Deployment to GitHub Pages (Stage 1, Requirement 17)": [
+      {
+        "executionId": "082e1b96-4486-4269-9547-35e4cdae937f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796166123264
+      }
+    ]
+  }
+}

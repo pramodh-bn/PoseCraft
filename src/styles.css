@@ -1,0 +1,141 @@
+:root {
+  color-scheme: dark;
+  --bg: #14171c;
+  --panel: #1d222a;
+  --panel-border: #2d3440;
+  --text: #e6e9ee;
+  --muted: #9aa4b2;
+  --accent: #4a90e2;
+  --error: #ff6b6b;
+  --error-bg: #3a1f22;
+  --warn: #f0b429;
+  --warn-bg: #3a3017;
+  --info: #7cc4ff;
+  --info-bg: #1b2d3f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.page { max-width: 1500px; margin: 0 auto; padding: 24px 20px 48px; }
+h1 { font-size: 1.6rem; margin: 0 0 20px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 0 0 8px; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+}
+
+.load-grid { display: flex; flex-wrap: wrap; gap: 24px; }
+.clip-slot { flex: 1 1 280px; min-width: 0; }
+.status, .readout { color: var(--muted); margin-top: 6px; font-size: 0.9rem; }
+
+input[type='file']::file-selector-button,
+button {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+input[type='file']::file-selector-button { margin-right: 10px; }
+button:hover:not(:disabled) { filter: brightness(1.1); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+input[type='number'] {
+  width: 110px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font: inherit;
+}
+
+/* Messages: empty ones take no space. */
+.error, .warning, .clamp {
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-top: 10px;
+  border-left: 4px solid;
+}
+.error { color: var(--error); background: var(--error-bg); border-color: var(--error); }
+.warning { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+.clamp { color: var(--info); background: var(--info-bg); border-color: var(--info); }
+.error:empty, .warning:empty, .clamp:empty { display: none; }
+#boundary-warnings:empty { display: none; }
+#boundary-warnings > div {
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-left: 4px solid var(--warn);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-top: 8px;
+}
+
+/* Views */
+.views { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; margin-bottom: 20px; }
+.view { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px; padding: 10px 12px 12px; }
+.view-label { font-weight: 600; margin-bottom: 8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.8rem; }
+.view canvas { display: block; max-width: 100%; border-radius: 6px; }
+
+/* Controls */
+.playback-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+#frame-readout { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+#scrub {
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 6px 0 4px;
+  border-radius: 7px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: #444;
+  cursor: pointer;
+}
+#scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 8px;
+  height: 22px;
+  border-radius: 3px;
+  background: #fff;
+  border: 1px solid #000;
+}
+#scrub::-moz-range-thumb { width: 8px; height: 22px; border-radius: 3px; background: #fff; border: 1px solid #000; }
+.scrub-legend { color: var(--muted); font-size: 0.8rem; margin-bottom: 14px; }
+.scrub-legend::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 8px;
+  margin-right: 6px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.settings-grid { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: flex-end; margin: 12px 0; }
+.settings-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; color: var(--muted); }
+#proposed { color: var(--text); }
+
+.follow-camera { display: inline-block; margin: 0 0 8px; }
+
+.sample-button { margin-top: 12px; padding: 6px 14px; cursor: pointer; }
+
+/* Sample clip loaded: hide the native "No file chosen" text, show a label instead. */
+.file-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+input[type='file'].sample-loaded { color: transparent; width: 9.5rem; }
+.sample-label { color: var(--muted); font-size: 0.9rem; }
+.sample-label:empty { display: none; }
