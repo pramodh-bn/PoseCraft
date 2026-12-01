@@ -115,7 +115,7 @@ Notes that apply across tasks:
     - `canvasView.ts`: draw stick figures for A, B and the blend, with Drawing_Areas using the aspect ratio of video A, video B and video A respectively, mark Unfilled_Frames, mark the Transition_Window on the scrub control
     - _Requirements: 5.7, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.15_
 
-  - [ ] 6.3 Follow_Camera and keep-inside margin
+  - [-] 6.3 Follow_Camera and keep-inside margin
     - `src/ui/projection.ts`: add `figureAnchor(hipScreen, area, followCamera)` returning `{ x: area.widthPx / 2, y: area.heightPx * 0.5 }` when Follow_Camera is on and `{ x: hipScreen.x * area.widthPx, y: hipScreen.y * area.heightPx }` when off; with Follow_Camera on, `projectJoint` gets the hip position `(0.5, 0.5)` so the same function yields the centred anchor
     - `src/ui/projection.ts`: add `KEEP_INSIDE_MARGIN_FRACTION = 0.02` and change `keepInside(points, anchor, area)` to use per-axis margins `0.02 * area.widthPx` and `0.02 * area.heightPx`, replacing the fixed 4 px `KEEP_INSIDE_MARGIN_PX` default; shrink about the anchor only when the figure's bounding box is larger than the area minus the margins, then translate by the smallest shift that puts every joint at least the margin from each edge; points already inside are returned unchanged
     - `src/ui/canvasView.ts`: each draw computes `anchor = figureAnchor(hipScreen, area, followCamera)`, projects around it, then applies `keepInside` in both modes (display only, never changes a Blend_Frame); the draw function takes the `followCamera` boolean
