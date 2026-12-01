@@ -106,14 +106,14 @@ Notes that apply across tasks:
     - `canvasView.ts`: draw stick figures for A, B and the blend, with Drawing_Areas using the aspect ratio of video A, video B and video A respectively, mark Unfilled_Frames, mark the Transition_Window on the scrub control
     - _Requirements: 5.7, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.15_
 
-- [ ] 7. Page wiring (`src/main.ts`)
+- [x] 7. Page wiring (`src/main.ts`)
   - [x] 7.1 Wire loading, extraction and status display
     - Two file inputs (A and B) using local object URLs only; accept different durations and portrait video
     - Run the model check, then extraction, smoothing and gap filling per clip; discard the previous Clip when a new file is selected; show frames processed and total, and Missing, filled and unfilled counts per clip
     - Show errors for: undecodable file (naming file and clip), missing model, Pose_Landmarker init failure, clip with no Detected_Frame, clip shorter than MIN_TRANSITION_LENGTH; do not enable blending in the last two cases
     - _Requirements: 2.3, 2.4, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.3, 4.4, 4.6, 5.6, 5.8, 10.14_
 
-  - [ ] 7.2 Wire blending, transition controls and playback
+  - [x] 7.2 Wire blending, transition controls and playback
     - When both clips finish, run `findCutPoint`, display Transition_Start and Transition_Length in seconds and frames, and display B_Start
     - When `findCutPoint` returns `null`, display the message "no valid transition found" and keep the manual controls available
     - Show the warnings from `unfilledBoundaryWarnings` for the current settings, for proposed and manual settings alike, without restricting them
