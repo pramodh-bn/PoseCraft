@@ -1,0 +1,77 @@
+import type { Vec2, Vec3 } from '../blend/geometry';
+import { boneLength } from '../blend/geometry';
+import { SKELETON_BONES } from '../blend/skeleton';
+import type { Bone } from '../blend/skeleton';
+import type { Clip } from '../blend/types';
+
+/** Aspect ratio of the view's source video (Requirement 7.10). */
+export interface DrawingArea {
+  widthPx: number;
+  heightPx: number;
+}
+
+/** Bone lengths keyed by `${parent}>${child}`, e.g. 'pelvis>spine'. */
+export type BoneLengths = Record<string, number>;
+
+export function boneKey(bone: Bone): string {
+  return `${bone.parent}>${bone.child}`;
+}
+
+function median(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** Median Bone_Length per Bone over the clip's 'detected' frames. A clip with none yields 0 for every bone. */
+export function medianBoneLengths(clip: Clip): BoneLengths {
+  const detected = clip.frames.filter((_, i) => clip.sources[i] === 'detected');
+  const result: BoneLengths = {};
+  for (const bone of SKELETON_BONES) {
+    result[boneKey(bone)] = median(detected.map((f) => boneLength(f, bone)));
+  }
+  return result;
+}
+
+const SKELETON_HEIGHT_FILL = 0.6;
+
+function len(l: BoneLengths, parent: Bone['parent'], child: Bone['child']): number {
+  return l[`${parent}>${child}`] ?? 0;
+}
+
+/**
+ * Pixels-per-metre scale for one view, applied to both axes: the ankle-to-head height
+ * fills 60% of the Drawing_Area height (Requirements 7.12, 7.13). Returns 0 when the
+ * skeleton height is not positive.
+ */
+export function computeDrawingScale(boneLengths: BoneLengths, area: DrawingArea): number {
+  const torso =
+    len(boneLengths, 'pelvis', 'spine') +
+    len(boneLengths, 'spine', 'neck') +
+    len(boneLengths, 'neck', 'head');
+  const leftLeg =
+    len(boneLengths, 'leftHip', 'leftKnee') + len(boneLengths, 'leftKnee', 'leftAnkle');
+  const rightLeg =
+    len(boneLengths, 'rightHip', 'rightKnee') + len(boneLengths, 'rightKnee', 'rightAnkle');
+  const height = torso + Math.max(leftLeg, rightLeg);
+  if (!(height > 0)) return 0;
+  return (SKELETON_HEIGHT_FILL * area.heightPx) / height;
+}
+
+/**
+ * Projects a joint to canvas pixels: normalised hip position times the area size, plus the
+ * pelvis-relative offset times the scale. No vertical flip (Requirements 7.11, 7.14).
+ */
+export function projectJoint(
+  joint: Vec3,
+  pelvis: Vec3,
+  hipScreen: Vec2,
+  scale: number,
+  area: DrawingArea,
+): Vec2 {
+  return {
+    x: hipScreen.x * area.widthPx + (joint.x - pelvis.x) * scale,
+    y: hipScreen.y * area.heightPx + (joint.y - pelvis.y) * scale,
+  };
+}
