@@ -3,6 +3,7 @@ import type { Clip } from './blend/types';
 import { MIN_TRANSITION_LENGTH } from './blend/constants';
 import { checkModel } from './extract/modelCheck';
 import { createPoseLandmarker, Pose_Extractor } from './extract/poseExtractor';
+import { loadVideo } from './extract/loadVideo';
 import { fillGaps, smoothClip } from './extract/smoothing';
 import { clipTooShortErrors } from './ui/transitionSettings';
 import { createBlendPage, type VideoSizes } from './ui/blendPage';
@@ -69,18 +70,6 @@ function refreshBlendingState(): void {
   } else if (wasEnabled) {
     onClipsCleared();
   }
-}
-
-function loadVideo(url: string): Promise<HTMLVideoElement> {
-  return new Promise((resolve, reject) => {
-    const video = document.createElement('video');
-    video.muted = true;
-    video.preload = 'auto';
-    video.playsInline = true;
-    video.addEventListener('loadedmetadata', () => resolve(video), { once: true });
-    video.addEventListener('error', () => reject(new Error('decode')), { once: true });
-    video.src = url;
-  });
 }
 
 async function handleFile(slot: ClipSlot, file: File): Promise<void> {
