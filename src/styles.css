@@ -133,3 +133,9 @@ input[type='number'] {
 .follow-camera { display: inline-block; margin: 0 0 8px; }
 
 .sample-button { margin-top: 12px; padding: 6px 14px; cursor: pointer; }
+
+/* Sample clip loaded: hide the native "No file chosen" text, show a label instead. */
+.file-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+input[type='file'].sample-loaded { color: transparent; width: 9.5rem; }
+.sample-label { color: var(--muted); font-size: 0.9rem; }
+.sample-label:empty { display: none; }

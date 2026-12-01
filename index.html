@@ -13,18 +13,25 @@
         <div class="load-grid">
           <section id="clip-a" class="clip-slot">
             <h3>Clip A</h3>
-            <input id="file-a" type="file" accept="video/*" />
+            <div class="file-row">
+              <input id="file-a" type="file" accept="video/*" aria-label="Clip A video file" aria-describedby="sample-label-a" />
+              <span id="sample-label-a" class="sample-label"></span>
+            </div>
             <div id="status-a" class="status"></div>
             <div id="error-a" class="error" role="alert"></div>
           </section>
           <section id="clip-b" class="clip-slot">
             <h3>Clip B</h3>
-            <input id="file-b" type="file" accept="video/*" />
+            <div class="file-row">
+              <input id="file-b" type="file" accept="video/*" aria-label="Clip B video file" aria-describedby="sample-label-b" />
+              <span id="sample-label-b" class="sample-label"></span>
+            </div>
             <div id="status-b" class="status"></div>
             <div id="error-b" class="error" role="alert"></div>
           </section>
         </div>
-        <button id="sample-button" type="button" class="sample-button">Try with sample dancers</button>`n        <div id="global-status" class="error"></div>
+        <button id="sample-button" type="button" class="sample-button">Try with sample dancers</button>
+        <div id="global-status" class="error"></div>
       </section>
       <div id="app"></div>
     </main>

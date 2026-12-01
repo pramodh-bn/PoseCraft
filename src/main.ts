@@ -51,6 +51,13 @@ function setError(slot: ClipSlot, text: string): void {
   el(`error-${slot.toLowerCase()}`).textContent = text;
 }
 
+/** Labels the slot's file input as holding a sample clip, or restores the native file name text. */
+function setSampleLabel(slot: ClipSlot, loaded: boolean): void {
+  const s = slot.toLowerCase();
+  el(`file-${s}`).classList.toggle('sample-loaded', loaded);
+  el(`sample-label-${s}`).textContent = loaded ? `Sample dancer ${slot} loaded` : '';
+}
+
 function setClip(slot: ClipSlot, clip: Clip | null): void {
   if (slot === 'A') state.clipA = clip; else state.clipB = clip;
 }
@@ -83,6 +90,7 @@ function beginSlot(slot: ClipSlot): () => boolean {
   setClip(slot, null);
   setError(slot, '');
   setStatus(slot, '');
+  setSampleLabel(slot, false);
   if (hadClip || state.blendingEnabled) {
     state.blendingEnabled = false;
     onClipsCleared();
@@ -195,6 +203,7 @@ async function loadSample(slot: ClipSlot): Promise<void> {
     try {
       const { raw, meta } = parseSampleClip(text, name);
       processRawClip(slot, raw, { width: meta.videoWidth, height: meta.videoHeight }, name);
+      if (!stale() && (slot === 'A' ? state.clipA : state.clipB)) setSampleLabel(slot, true);
     } catch (e) {
       setStatus(slot, '');
       if (e instanceof SampleClipError && e.kind === 'invalid-json') {
