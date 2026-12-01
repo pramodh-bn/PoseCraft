@@ -2,7 +2,8 @@ import './styles.css';
 import type { Clip } from './blend/types';
 import { MIN_TRANSITION_LENGTH } from './blend/constants';
 import { checkModel } from './extract/modelCheck';
-import { createPoseLandmarker, Pose_Extractor } from './extract/poseExtractor';
+import { createPoseLandmarker, Pose_Extractor, type RawClip } from './extract/poseExtractor';
+import { EXPORT_COMMAND_HINT, parseSampleClip, SampleClipError } from './extract/sampleClip';
 import { loadVideo } from './extract/loadVideo';
 import { fillGaps, smoothClip } from './extract/smoothing';
 import { clipTooShortErrors } from './ui/transitionSettings';
@@ -72,7 +73,8 @@ function refreshBlendingState(): void {
   }
 }
 
-async function handleFile(slot: ClipSlot, file: File): Promise<void> {
+/** Discards the slot's previous clip and starts a new load. Returns a staleness check. */
+function beginSlot(slot: ClipSlot): () => boolean {
   const gen = ++generation[slot];
   const stale = () => gen !== generation[slot];
 
@@ -86,6 +88,39 @@ async function handleFile(slot: ClipSlot, file: File): Promise<void> {
     onClipsCleared();
   }
   el('global-status').textContent = '';
+  return stale;
+}
+
+/** Shared by uploads and samples: smoothing, gap filling, status, and blend hooks. */
+function processRawClip(slot: ClipSlot, raw: RawClip, size: { width: number; height: number }, source: string): void {
+  if (slot === 'A') videoSizes.a = size; else videoSizes.b = size;
+
+  const { filled, stats } = fillGaps(smoothClip(raw.frames));
+  const total = raw.frames.length;
+  if (stats.missing === total) {
+    // No Detected_Frame at all (Requirement 5.8).
+    setStatus(slot, `Clip ${slot}: ${total} frames, Missing ${stats.missing}`);
+    setError(slot, `Clip ${slot}: no pose was detected in any frame ("${source}"). Blending is disabled.`);
+    return;
+  }
+
+  const clip: Clip = {
+    frames: filled.map((f) => f.pose),
+    sources: filled.map((f) => f.source),
+  };
+  setStatus(
+    slot,
+    `Clip ${slot}: ${total} / ${total} frames processed. Missing ${stats.missing}, filled ${stats.filled}, unfilled ${stats.unfilled}`,
+  );
+  if (clip.frames.length < MIN_TRANSITION_LENGTH) {
+    setError(slot, `Clip ${slot} has ${clip.frames.length} frames; at least ${MIN_TRANSITION_LENGTH} are required. Blending is disabled.`);
+  }
+  setClip(slot, clip);
+  refreshBlendingState();
+}
+
+async function handleFile(slot: ClipSlot, file: File): Promise<void> {
+  const stale = beginSlot(slot);
 
   const url = URL.createObjectURL(file);
   try {
@@ -119,29 +154,7 @@ async function handleFile(slot: ClipSlot, file: File): Promise<void> {
         if (!stale()) setStatus(slot, `Clip ${slot}: ${p.processed} / ${p.total} frames processed`);
       });
       if (stale()) return;
-
-      const { filled, stats } = fillGaps(smoothClip(raw.frames));
-      const total = raw.frames.length;
-      if (stats.missing === total) {
-        // No Detected_Frame at all (Requirement 5.8).
-        setStatus(slot, `Clip ${slot}: ${total} frames, Missing ${stats.missing}`);
-        setError(slot, `Clip ${slot}: no pose was detected in any frame ("${file.name}"). Blending is disabled.`);
-        return;
-      }
-
-      const clip: Clip = {
-        frames: filled.map((f) => f.pose),
-        sources: filled.map((f) => f.source),
-      };
-      setStatus(
-        slot,
-        `Clip ${slot}: ${total} / ${total} frames processed. Missing ${stats.missing}, filled ${stats.filled}, unfilled ${stats.unfilled}`,
-      );
-      if (clip.frames.length < MIN_TRANSITION_LENGTH) {
-        setError(slot, `Clip ${slot} has ${clip.frames.length} frames; at least ${MIN_TRANSITION_LENGTH} are required. Blending is disabled.`);
-      }
-      setClip(slot, clip);
-      refreshBlendingState();
+      processRawClip(slot, raw, size, file.name);
     } catch (e) {
       if (!stale()) setError(slot, `Clip ${slot}: extraction failed for "${file.name}": ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -152,6 +165,49 @@ async function handleFile(slot: ClipSlot, file: File): Promise<void> {
   }
 }
 
+const SAMPLE_FILES: Record<ClipSlot, string> = { A: 'a.json', B: 'b.json' };
+
+async function loadSample(slot: ClipSlot): Promise<void> {
+  const stale = beginSlot(slot);
+  const name = SAMPLE_FILES[slot];
+  const url = `/samples/${name}`;
+  const hint = `Run: ${EXPORT_COMMAND_HINT}`;
+  setStatus(slot, `Clip ${slot}: loading sample ${name}...`);
+  try {
+    let text: string;
+    try {
+      const res = await fetch(url);
+      if (stale()) return;
+      if (!res.ok) {
+        setStatus(slot, '');
+        setError(slot, `Clip ${slot}: sample file "${name}" could not be loaded (HTTP ${res.status}). ${hint}`);
+        return;
+      }
+      text = await res.text();
+    } catch {
+      if (!stale()) {
+        setStatus(slot, '');
+        setError(slot, `Clip ${slot}: sample file "${name}" could not be fetched. ${hint}`);
+      }
+      return;
+    }
+    if (stale()) return;
+    try {
+      const { raw, meta } = parseSampleClip(text, name);
+      processRawClip(slot, raw, { width: meta.videoWidth, height: meta.videoHeight }, name);
+    } catch (e) {
+      setStatus(slot, '');
+      if (e instanceof SampleClipError && e.kind === 'invalid-json') {
+        // Vite serves index.html with 200 for missing static files.
+        setError(slot, `Clip ${slot}: sample file "${name}" is missing or not valid JSON. ${hint}`);
+      } else {
+        setError(slot, e instanceof Error ? e.message : String(e));
+      }
+    }
+  } catch (e) {
+    if (!stale()) setError(slot, `Clip ${slot}: sample "${name}" failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
 function bindInput(slot: ClipSlot): void {
   const input = el(`file-${slot.toLowerCase()}`) as HTMLInputElement;
   input.addEventListener('change', () => {
@@ -166,3 +222,7 @@ setClipsClearedHook(() => blendPage.clear());
 
 bindInput('A');
 bindInput('B');
+el('sample-button').addEventListener('click', () => {
+  void loadSample('A');
+  void loadSample('B');
+});

@@ -131,3 +131,5 @@ input[type='number'] {
 #proposed { color: var(--text); }
 
 .follow-camera { display: inline-block; margin: 0 0 8px; }
+
+.sample-button { margin-top: 12px; padding: 6px 14px; cursor: pointer; }
