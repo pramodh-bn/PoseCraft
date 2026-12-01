@@ -88,3 +88,92 @@ export function smoothClip(
     };
   });
 }
+
+/** Longest run of Missing_Frames that is still a Short_Gap. */
+const MAX_SHORT_GAP = 5;
+
+export interface FilledFrame {
+  pose: PoseFrame;
+  source: 'detected' | 'interpolated' | 'unfilled';
+  unfilled: boolean;
+}
+
+function lerpPose(a: PoseFrame, b: PoseFrame, t: number): PoseFrame {
+  const joints = {} as Record<JointName, Vec3>;
+  for (const name of Object.keys(a.joints) as JointName[]) {
+    const p = a.joints[name];
+    const q = b.joints[name];
+    joints[name] = {
+      x: p.x + (q.x - p.x) * t,
+      y: p.y + (q.y - p.y) * t,
+      z: p.z + (q.z - p.z) * t,
+    };
+  }
+  return {
+    joints,
+    hipScreen: {
+      x: a.hipScreen.x + (b.hipScreen.x - a.hipScreen.x) * t,
+      y: a.hipScreen.y + (b.hipScreen.y - a.hipScreen.y) * t,
+    },
+  };
+}
+
+function copyPose(p: PoseFrame): PoseFrame {
+  return lerpPose(p, p, 0);
+}
+
+/**
+ * Fills Missing_Frames (nulls). Short_Gaps (<= 5) between two Detected_Frames
+ * are linearly interpolated; Long_Gaps get unfilled frames holding a copy of the
+ * nearest Detected_Frame before the gap; leading/trailing missing frames hold
+ * the nearest Detected_Frame and count as unfilled.
+ *
+ * If no Detected_Frame exists there is no pose to copy, so `filled` is empty and
+ * stats.unfilled === frames.length; the caller reports that as a clip error.
+ */
+export function fillGaps(frames: (PoseFrame | null)[]): {
+  filled: FilledFrame[];
+  stats: { missing: number; filled: number; unfilled: number };
+} {
+  const n = frames.length;
+  const stats = { missing: 0, filled: 0, unfilled: 0 };
+  const firstDetected = frames.findIndex((f) => f !== null);
+  if (firstDetected === -1) {
+    stats.missing = n;
+    stats.unfilled = n;
+    return { filled: [], stats };
+  }
+
+  const filled: FilledFrame[] = new Array(n);
+  let i = 0;
+  while (i < n) {
+    const frame = frames[i];
+    if (frame !== null) {
+      filled[i] = { pose: frame, source: 'detected', unfilled: false };
+      i++;
+      continue;
+    }
+    let end = i;
+    while (end < n && frames[end] === null) end++;
+    const len = end - i;
+    const before = i > 0 ? frames[i - 1] : null;
+    const after = end < n ? frames[end] : null;
+    stats.missing += len;
+
+    for (let k = 0; k < len; k++) {
+      if (before && after && len <= MAX_SHORT_GAP) {
+        filled[i + k] = {
+          pose: lerpPose(before, after, (k + 1) / (len + 1)),
+          source: 'interpolated',
+          unfilled: false,
+        };
+        stats.filled++;
+      } else {
+        filled[i + k] = { pose: copyPose((before ?? after)!), source: 'unfilled', unfilled: true };
+        stats.unfilled++;
+      }
+    }
+    i = end;
+  }
+  return { filled, stats };
+}
