@@ -148,7 +148,7 @@ Notes that apply across tasks:
     - Move `loadVideo` out of `src/main.ts` into `src/extract/loadVideo.ts` and import it from `main.ts`, with no change in behaviour
     - _Requirements: 16.4, 16.5, 16.11, 16.12, 16.20, 16.23_
 
-  - [ ] 11.2 Add the "Try with sample dancers" button and refactor `main.ts`
+  - [x] 11.2 Add the "Try with sample dancers" button and refactor `main.ts`
     - In `src/main.ts`, extract the code that follows `Pose_Extractor.extract` in `handleFile` into `processRawClip(slot, raw, size, source)`: set `videoSizes` for the slot from `size`, run `fillGaps(smoothClip(raw.frames))`, print the Missing, filled and unfilled status, report the all-missing and too-short errors, set the clip and call `refreshBlendingState()`
     - Extract the discard step of `handleFile` (bump `generation`, clear clip, error and status, call `onClipsCleared`) into `beginSlot(slot)`, which returns the `stale` check; use both helpers in the upload flow without changing its behaviour
     - Add `#sample-button` labelled "Try with sample dancers" in `index.html` next to the two file inputs, with a small style in `src/styles.css`
@@ -157,7 +157,7 @@ Notes that apply across tasks:
     - Selecting a video file after a sample load discards that slot's sample clip, and pressing the button after an upload discards the upload
     - _Requirements: 16.1, 16.2, 16.3, 16.6, 16.7, 16.8, 16.9, 16.10, 16.11, 16.12_
 
-  - [ ] 11.3 Implement the export command
+  - [x] 11.3 Implement the export command
     - Add `puppeteer-core` to `devDependencies` in `package.json` and the script `"export-samples": "node scripts/exportSamples.mjs"`; `puppeteer-core` downloads no browser
     - Create `export.html` with file inputs `#file-a` and `#file-b` and a `<pre id="progress">`, and `src/export.ts`: on a `change` event queue work on one promise chain; run `checkModel()`, `loadVideo` from `src/extract/loadVideo.ts`, create the Pose_Landmarker, run `Pose_Extractor.extract`, count `null` frames, and store `window.__export.a` or `.b` as `{ ok: true, json, frames, missing }` (json from `serializeSampleClip` with the video width and height) or `{ ok: false, error }`; a clip with no detected frame returns an error naming the clip; error text never contains the video file name or path; report progress through an exposed `reportProgress` function when present
     - Create `scripts/exportSamples.mjs` doing, in order: fewer than two positional paths prints `Usage: npm run export-samples -- <videoA> <videoB>` and exits 1; each path resolved and checked with `fs.access`, a missing one prints `Video file not found: <path>` and exits 1; Export_Browser lookup (`CHROME_PATH` first, then standard Chrome and Edge locations for Windows, macOS and Linux), printing that Chrome or Edge is needed and naming `CHROME_PATH` and exiting 1 if none is found; check that `public/mediapipe/model/pose_landmarker.task` exists, otherwise print `Pose_Landmarker model missing: run npm run fetch-model first.` and exit 1; start Vite `createServer` on `127.0.0.1` with a free port and `strictPort`; launch headless Chrome or Edge with `puppeteer-core` (flags `--autoplay-policy=no-user-gesture-required` and `--mute-audio`, no `--no-sandbox`); open `/export.html`, call `uploadFile` on `#file-a` then `#file-b`, wait for each result with `timeout: 0` and log progress; print `Clip A: <frames> frames, <missing> Missing_Frames` per clip
