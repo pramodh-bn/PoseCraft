@@ -171,7 +171,7 @@ Notes that apply across tasks:
     - If no Chrome or Edge executable is available, or the run fails, do not fake the files: report the exact error and leave the task incomplete for the user to run the command with `CHROME_PATH` set
     - _Requirements: 16.13, 16.15, 16.20, 16.21, 16.22_
 
-- [ ] 12. Deployment to GitHub Pages (Stage 1, Requirement 17)
+- [x] 12. Deployment to GitHub Pages (Stage 1, Requirement 17)
   - Task 12 keeps its number so that existing task ids stay unchanged. It sits before checkpoint 8 in the file, and checkpoint 8 depends on it in the dependency graph.
   - [x] 12.1 Make runtime paths base-aware
     - `vite.config.ts`: set `base: process.env.BASE_PATH ?? '/'`; do not list `export.html` under `build.rollupOptions.input`, so `vite build` bundles `index.html` only
@@ -190,7 +190,7 @@ Notes that apply across tasks:
     - Check that the YAML parses (for example with a local YAML parse); do not run the workflow
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.9, 17.10, 17.11, 17.12, 17.13_
 
-  - [ ] 12.3 Open the pull requests
+  - [x] 12.3 Open the pull requests
     - Commit the work of tasks 12.1 and 12.2 on the current feature branch and push it; do not push to `main` or `dev` directly
     - Open a pull request feature branch -> `dev` and then a pull request `dev` -> `main` with the `gh` CLI if it is installed and authenticated; otherwise print the two GitHub compare URLs (`https://github.com/<owner>/PoseCraft/compare/dev...<feature-branch>` and `https://github.com/<owner>/PoseCraft/compare/main...dev`, with the owner taken from `git remote get-url origin`) for the user to open
     - Do not merge either pull request; merging `dev` into `main` is what triggers the first deployment and is left to the user
