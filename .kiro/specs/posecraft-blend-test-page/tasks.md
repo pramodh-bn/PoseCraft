@@ -62,12 +62,12 @@ Notes that apply across tasks:
     - Surface the Pose_Landmarker initialisation error message
     - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.6, 4.7, 3.2_
 
-- [ ] 4. Blender and hip trajectory (`src/blend/`)
+- [x] 4. Blender and hip trajectory (`src/blend/`)
   - [x] 4.1 Implement the Root_Trajectory
     - `rootTrajectory.ts`: `buildRootTrajectory` for world and screen hip positions; position equals Clip A hip before Transition_Start; inside the Transition_Window velocity is Clip A velocity blended toward Clip B velocity with the Blend_Weight and the position is the previous position plus the velocity; after the window velocity is the mapped Clip B velocity, accumulated the same way
     - _Requirements: 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12_
 
-  - [ ] 4.2 Implement the Blender
+  - [x] 4.2 Implement the Blender
     - `blender.ts`: `constructor(clipA, clipB, settings: TransitionSettings)`; it throws `BlendError` naming clip and frame index on any non-finite coordinate, throws `FitConstraintError` naming the violated condition when `transitionStart + transitionLength > clipA.frames.length` or `bStart + transitionLength > clipB.frames.length`, and throws `TransitionLengthError` naming the violated bound when `transitionLength` is below `MIN_TRANSITION_LENGTH` or above `MAX_TRANSITION_LENGTH` (imported from `src/blend/constants.ts`)
     - `referenceLength(bone)`: median Bone_Length over Clip A Detected_Frames only, reading `clipA.sources` to ignore interpolated, held and unfilled frames
     - `mappedBFrame`, `weightAt` (0 before, 1 after, eased inside), `blendClip` with length `transitionStart + (clipB.frames.length - bStart)`
@@ -75,7 +75,7 @@ Notes that apply across tasks:
     - Keep a per-Bone append-only axis table indexed by offset into the Transition_Window, filled forward from the previous frame's axis, so scrubbing to any frame returns the same Blend_Frame as playing in order
     - _Requirements: 8.1, 8.2, 8.3, 8.7, 8.10, 8.11, 8.13, 9.1, 9.2, 9.3, 9.4, 9.5, 9.13_
 
-- [ ] 5. Transition search and manual settings
+- [x] 5. Transition search and manual settings
   - [x] 5.1 Implement Cut_Point_Search and the Fit_Constraint check
     - `cutPointSearch.ts`: import `MIN_TRANSITION_LENGTH` and `MAX_TRANSITION_LENGTH` from `src/blend/constants.ts` (do not redefine them); export `SEARCH_WINDOW_SECONDS` (2), `DEFAULT_TRANSITION_LENGTH` (30), `satisfiesFitConstraint`, `poseDistance`, `speedDistance`, `findCutPoint`
     - `findCutPoint(clipA, clipB)` returns `TransitionSettings | null`; score pairs in the Search_Window (whole clip if shorter) as pose distance plus speed distance, both pelvis-relative; never score a pair where `min(MAX_TRANSITION_LENGTH, A frames - a, B frames - b)` is below `MIN_TRANSITION_LENGTH`
@@ -85,7 +85,7 @@ Notes that apply across tasks:
     - Tier 3: if tiers 1 and 2 are empty in the Search_Window, repeat both tiers over the whole of both clips; if still empty, return `null`
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.8, 10.16, 10.17_
 
-  - [ ] 5.2 Implement manual setting clamping
+  - [x] 5.2 Implement manual setting clamping
     - `src/ui/transitionSettings.ts`: round to the nearest whole frame, then clamp Transition_Length to MIN through `min(MAX, A frames - start, B frames - bStart)`, Transition_Start to 0 through `A frames - length`, and B_Start to 0 through `B frames - length`
     - Return the applied settings and a message naming the control, requested value and applied value whenever a value changes
     - Add `restoreProposed` to reset to the proposed settings; add the check that rejects a clip with fewer than MIN_TRANSITION_LENGTH frames
