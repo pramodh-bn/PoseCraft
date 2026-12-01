@@ -138,7 +138,7 @@ Notes that apply across tasks:
     - Connect the Blender and playback state to the three canvas views
     - _Requirements: 7.5, 7.8, 8.1, 9.5, 10.1, 10.5, 10.6, 10.7, 10.12, 10.15, 10.17, 10.18_
 
-- [ ] 11. Sample dancers and pose export (Stage 1, Requirement 16)
+- [x] 11. Sample dancers and pose export (Stage 1, Requirement 16)
   - Task 11 keeps its number so that existing task ids stay unchanged. It sits before checkpoint 8 in the file, and checkpoint 8 and final checkpoint 10 depend on it in the dependency graph.
   - [x] 11.1 Implement the sample clip file module and move `loadVideo`
     - Create `src/extract/sampleClip.ts` (pure, no DOM, `fetch` or MediaPipe dependency): `SAMPLE_SCHEMA_VERSION = 1`, `SAMPLE_DECIMALS = 5`, `EXPORT_COMMAND_HINT = 'npm run export-samples -- <videoA> <videoB>'`, the types `SampleFrame`, `SampleClipFile` and `SampleMeta`, and `SampleClipError` (with `fileName` and `kind` of `'invalid-json' | 'invalid-structure' | 'unsupported-version'`)
@@ -165,7 +165,7 @@ Notes that apply across tasks:
     - The command accepts paths into the git-ignored `clips/` directory and writes no file name, path or other metadata of the source video
     - _Requirements: 16.13, 16.14, 16.15, 16.16, 16.17, 16.18, 16.19, 16.20, 16.22_
 
-  - [ ] 11.4 Run the export once and commit the sample files
+  - [x] 11.4 Run the export once and commit the sample files
     - Run `npm run export-samples -- clips/a.mp4 clips/b.mp4` against the two real clips (the model must already be fetched with `npm run fetch-model`), then confirm `public/samples/a.json` and `public/samples/b.json` exist, hold only the allowed fields, and load through the "Try with sample dancers" button
     - Commit the two JSON files; keep `clips/` in `.gitignore`
     - If no Chrome or Edge executable is available, or the run fails, do not fake the files: report the exact error and leave the task incomplete for the user to run the command with `CHROME_PATH` set
