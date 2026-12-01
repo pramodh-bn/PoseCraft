@@ -6,7 +6,7 @@ The PoseCraft blend test page is a static, browser-only web page. Its single pur
 
 The requirements are ordered by the stated order of work. The viewable page comes first and the tests come second.
 
-- **Stage 1 (Requirements 1 to 10):** the page. Stage 1 is complete when the user can load two videos, see A, B and the blend, and adjust the transition.
+- **Stage 1 (Requirements 1 to 10 and 16):** the page. Stage 1 is complete when the user can load two videos or the two sample dancers, see A, B and the blend, and adjust the transition. Requirement 16 sits at the end of the document so that existing requirement numbers stay stable.
 - **Stage 2 (Requirements 11 to 15):** the automated property tests. Stage 2 is optional for now. The page is complete and usable without Stage 2, and no Stage 1 requirement depends on a Stage 2 result.
 
 Requirements 8 and 9 define the blend math. The optional tests in Stage 2 verify that math.
@@ -78,6 +78,11 @@ The blend behaviour is defined only by this document, as follows:
 - **Pose_Generator**: The test generator that produces random valid Clips.
 - **Start_Command**: The single shell command that starts the Test_Page locally.
 - **Fetch_Command**: The single shell command `npm run fetch-model` that downloads the Pose_Landmarker model file into the local project.
+- **Sample_Clip_File**: A JSON file in the `public/samples` directory of the project (`a.json` for Clip A, `b.json` for Clip B) that holds pre-extracted pose data for one Clip. It holds a schema version, the Sample_Rate, the source video width and height, and one entry per sampled frame. Each entry holds either the joint positions of the Skeleton joints and the Hip_Screen_Position, or null for a Missing_Frame. It holds no video, image, face or other pixel data.
+- **Sample_Schema_Version**: The integer `schemaVersion` field of a Sample_Clip_File. The Test_Page supports the version 1.
+- **Sample_Button**: The button labelled "Try with sample dancers" on the Test_Page.
+- **Export_Command**: The single shell command `npm run export-samples -- <videoA> <videoB>` that extracts two local videos with the Pose_Extractor and writes the two Sample_Clip_Files.
+- **Export_Browser**: A locally installed Chromium-based browser (Google Chrome or Microsoft Edge) that the Export_Command drives through puppeteer-core.
 
 ## Requirements
 
@@ -334,3 +339,33 @@ The blend behaviour is defined only by this document, as follows:
 4. THE Property_Test_Suite SHALL complete within 30 seconds on a developer laptop.
 5. WHEN the Property_Test_Suite finishes, THE Property_Test_Suite SHALL report the number of cases run for each property.
 6. THE Test_Page SHALL start and operate without the Property_Test_Suite having been run or having passed.
+
+### Requirement 16: Sample dancers and pose export (Stage 1)
+
+**User Story:** As a developer, I want to try the page with two pre-extracted sample dancers and to produce those samples once from my own videos, so that I can judge blends without videos at hand and without committing any footage.
+
+#### Acceptance Criteria
+
+1. THE Test_Page SHALL display the Sample_Button next to the file inputs for video A and video B.
+2. WHEN the user presses the Sample_Button, THE Test_Page SHALL load Clip A from `public/samples/a.json` and Clip B from `public/samples/b.json` through a same-origin static request and through no other request.
+3. THE Test_Page SHALL upload nothing when the Sample_Button is pressed, so that Requirement 2.2 is unaffected, because no video data or landmark data is sent anywhere.
+4. THE Sample_Clip_File SHALL contain the Sample_Schema_Version, the Sample_Rate, the source video width, the source video height, and one entry per sampled frame, where each entry is either the 3D position of each Skeleton joint together with the Hip_Screen_Position, or null for a Missing_Frame.
+5. THE Sample_Clip_File SHALL contain no video data, no image data, no face landmark other than the single nose point used as the head joint, and no value that identifies the source video.
+6. WHEN the Test_Page loads a Sample_Clip_File, THE Test_Page SHALL use the source video width and height to set the aspect ratio of the Drawing_Area of the matching view as stated in Requirement 7.10.
+7. WHEN the Test_Page has loaded both Sample_Clip_Files, THE Test_Page SHALL apply the smoothing and gap handling of Requirement 5, build both Clips, run the Cut_Point_Search of Requirement 10, and provide the Blender, the transition controls and the playback of Requirements 7 to 10, in the same way as for Clips extracted from videos.
+8. WHEN the Test_Page has loaded a Sample_Clip_File, THE Test_Page SHALL display the number of Missing_Frames, the number filled and the number of Unfilled_Frames for that clip as stated in Requirement 5.6.
+9. THE Test_Page SHALL keep the video upload flow of Requirements 3 to 5 unchanged.
+10. WHEN the user selects a video file for A or B after a sample Clip has been loaded, THE Test_Page SHALL discard the sample Clip for that slot and extract the new Clip as stated in Requirement 3.6.
+11. IF a Sample_Clip_File is missing, cannot be parsed as JSON, or does not match the structure stated in criterion 4, THEN THE Test_Page SHALL display an error that names the file and states that the Export_Command needs to be run, and SHALL NOT enable blending.
+12. IF the Sample_Schema_Version of a Sample_Clip_File is not a version supported by the Test_Page, THEN THE Test_Page SHALL display an error that names the file, the found version and the supported version, and SHALL NOT enable blending.
+13. WHEN the Export_Command runs with the paths of two local videos, THE Export_Command SHALL extract both videos with the same Pose_Extractor, the same Sample_Rate and the same Pose_Landmarker model as the Test_Page, and SHALL write `public/samples/a.json` for the first video and `public/samples/b.json` for the second video.
+14. THE Export_Command SHALL run offline, using only local files and the Export_Browser driven by puppeteer-core, and SHALL download no browser.
+15. WHEN the Export_Command finishes a clip, THE Export_Command SHALL print the number of frames and the number of Missing_Frames of that clip.
+16. IF a video path given to the Export_Command does not exist, THEN THE Export_Command SHALL print a message that names the missing path and SHALL exit with a non-zero status.
+17. IF the Export_Command finds no Export_Browser, THEN THE Export_Command SHALL print a message that states that Chrome or Edge is needed and SHALL exit with a non-zero status.
+18. IF the Pose_Extractor detects no pose in a clip, THEN THE Export_Command SHALL print a message that names that clip and SHALL exit with a non-zero status without writing that clip's Sample_Clip_File.
+19. IF the Export_Command is run with fewer than two video paths, THEN THE Export_Command SHALL print its usage and SHALL exit with a non-zero status.
+20. THE Export_Command SHALL write Sample_Clip_Files that contain no file name, path, title, timestamp or other metadata of the source video.
+21. THE Export_Command SHALL be run once by the developer, and the Sample_Clip_Files it produces SHALL be committed to the repository, so that the Sample_Button works without the source videos.
+22. WHERE the source videos are the user's own clips in the git-ignored `clips` directory, THE Export_Command SHALL accept those paths and SHALL write Sample_Clip_Files that satisfy criteria 5 and 20.
+23. FOR ALL valid Sample_Clip_Files, reading a file and writing it back SHALL produce an equivalent Sample_Clip_File (round-trip property of the Sample_Clip_File reader and writer).

@@ -7,6 +7,8 @@ The Test_Page is a static, browser-only app with two parts, built and delivered 
 - **Stage 1 (the page)**: load two local videos, extract poses with MediaPipe Pose Landmarker, smooth and gap-fill them, search for a good transition point, blend A into B, and play A / B / blend as stick figures with playback controls. This is the deliverable a person actually watches to judge the blend. Stage 1 is complete and usable on its own.
 - **Stage 2 (the tests, optional)**: a property-based test suite, built after Stage 1 works, that checks the blend math Stage 1 uses — bone length, identity, frame mapping, smoothness and rotation-axis consistency. No Stage 1 requirement depends on a Stage 2 result.
 
+Stage 1 also includes the sample dancers (Requirement 16): a "Try with sample dancers" button that loads two pre-extracted pose files (`public/samples/a.json`, `public/samples/b.json`) so the blend can be judged without videos, and an export command (`npm run export-samples -- <videoA> <videoB>`) that produces those two files once from local videos. The sample files hold only joint positions, so they can be committed while `clips/` stays git-ignored.
+
 This ordering is structural, not just sequential: the blend math lives in a pure, dependency-free module (`src/blend/`) from the start, so Stage 1 can use it directly and Stage 2 can test it without any MediaPipe, video or DOM dependency.
 
 ### Key behaviours this design must get right
@@ -68,8 +70,11 @@ flowchart TB
             Canvas[Stick-figure canvas x3]
             Controls[Transition controls]
             Projection[projection.ts<br/>Drawing_Scale + hip placement]
+            SampleBtn[Try with sample dancers button]
+            Process[main.ts processRawClip<br/>shared by upload and sample flows]
         end
         subgraph extract["src/extract/"]
+            SampleClip[sampleClip.ts<br/>serializeSampleClip / parseSampleClip<br/>pure, no DOM]
             Extractor[Pose_Extractor<br/>MediaPipe video mode]
             Smooth[smoothing.ts<br/>one-euro filter, gap fill]
             CutSearch[cutPointSearch.ts<br/>Cut_Point_Search, Fit_Constraint]
@@ -90,6 +95,12 @@ flowchart TB
         PublicModel[public/mediapipe/model/<br/>served locally by Vite]
     end
 
+    subgraph exportcmd["Export command (one-time, developer)"]
+        ExportScript[scripts/exportSamples.mjs<br/>Vite createServer + puppeteer-core]
+        ExportPage[export.html + src/export.ts]
+        SampleFiles[public/samples/a.json, b.json<br/>committed]
+    end
+
     subgraph "Stage 2: the tests (test/, optional)"
         PoseGen[poseGenerator.ts]
         Props[property tests]
@@ -98,7 +109,15 @@ flowchart TB
 
     FetchModel --> PublicModel --> Extractor
 
-    FileInputs --> Extractor --> Smooth --> CutSearch
+    ExportScript --> ExportPage
+    PublicModel --> ExportPage
+    ExportPage --> Extractor
+    ExportPage --> SampleClip
+    ExportScript -->|writes| SampleFiles
+    SampleBtn -->|same-origin GET| SampleFiles
+    SampleFiles --> SampleClip --> Process
+
+    FileInputs --> Extractor --> Process --> Smooth --> CutSearch
     CutSearch --> Controls
     Smooth --> Blender
     Skeleton --> Blender
@@ -115,6 +134,7 @@ flowchart TB
     Root --> Props
     CutSearch --> Props
     Projection --> Props
+    SampleClip --> Props
     Blender --> Units
 ```
 
@@ -126,6 +146,7 @@ flowchart TB
 - **Fetch_Command**: `npm run fetch-model` runs `scripts/fetchModel.mjs`, a small Node script with no project dependencies beyond the `fetch` global, that downloads the Pose_Landmarker task file (and, if MediaPipe's WAsm assets are not bundled with `@mediapipe/tasks-vision`'s npm package, the WAsm binaries) into `public/mediapipe/model/` (Requirement 1.3). On a failed download the script prints the failing URL and the underlying error to stderr and exits with a non-zero status (Requirement 1.6).
 - **Local serving of model and WAsm files**: `public/mediapipe/` is served by Vite's static file server like any other public asset, at a stable path (e.g. `/mediapipe/model/pose_landmarker.task`), so `Pose_Extractor` initialization points `PoseLandmarker.createFromOptions` at that local path instead of a CDN URL. Because `public/` is served verbatim and untouched by the bundler, the same files the Fetch_Command downloads are the files the running page loads — there is no separate "copy into dist" step to keep in sync. This is what makes Requirement 1.4 (no network access after `npm install` and the Fetch_Command) and Requirement 2.2 (no network request carries video or landmark data — there being no network request to the model at all once fetched) true together.
 - **Missing-model detection**: at startup, before constructing `PoseLandmarker`, the Test_Page issues a local `HEAD`/`GET` to the expected model path; a failure (404 or network error, both same-origin since the path is local) is treated as Requirement 1.5's "model file missing" case and displays the file path and the Fetch_Command, without attempting Pose_Landmarker initialization.
+- **Export command**: `npm run export-samples -- <videoA> <videoB>` runs `scripts/exportSamples.mjs` (Requirement 16.13). `puppeteer-core` is added as a dev dependency; it ships no browser, so nothing is downloaded (Requirement 16.14). See "Sample export command" below.
 - **Test runner**: Vitest (`npm test` → `vitest run`, no watch mode, Requirement 15.1).
 - **Property-based testing library**: fast-check.
 
@@ -283,6 +304,168 @@ A candidate is rejected for a given length `L` if any of Clip A frame `a`, Clip 
 3. **No candidate.** If tiers 1 and 2 are both empty in the Search_Window, `findCutPoint` repeats the same two tiers over the whole of both clips (possible only if both clips have at least `MIN_TRANSITION_LENGTH` frames; a shorter clip is rejected earlier per Requirement 10.14, before `findCutPoint` is called). If that also finds nothing, it returns `null`. The Test_Page then shows "no valid transition found" and leaves the manual controls available (Requirement 10.17).
 
 Candidates that cannot fit even `MIN_TRANSITION_LENGTH` inside both clips are never scored, so `findCutPoint` never proposes settings that would hold or repeat a frame of either clip.
+
+### `src/extract/sampleClip.ts` (Requirement 16.4, 16.5, 16.11, 16.12, 16.20, 16.23)
+
+Pure functions with no DOM, `fetch` or MediaPipe dependency, so Stage 2 can property-test them. It imports only types and `SKELETON_BONES`/`ROOT_JOINT` (to derive the 20 joint names) from `src/blend`.
+
+**File format.** One JSON object per clip:
+
+```json
+{
+  "schemaVersion": 1,
+  "sampleRate": 30,
+  "videoWidth": 1080,
+  "videoHeight": 1920,
+  "frames": [
+    { "joints": { "pelvis": [0.00123, -0.0021, 0.0], "spine": [0, 0, 0], "...": [0, 0, 0] },
+      "hipScreen": [0.51234, 0.55012] },
+    null
+  ]
+}
+```
+
+`frames` has one entry per sampled frame: an object for a Detected_Frame, `null` for a Missing_Frame. `joints` has exactly the 20 Skeleton joints (`pelvis, spine, neck, head`, both shoulders/elbows/wrists, both hips/knees/ankles/heels/toes), each `[x, y, z]` in metres; `head` is the nose point. The file holds raw (unsmoothed, unfilled) frames, the same data `Pose_Extractor.extract` returns, so the page applies the same smoothing and gap handling (Requirement 5) to samples as to uploads (Requirement 16.7).
+
+```ts
+import type { JointName } from '../blend/skeleton';
+import type { RawClip } from './poseExtractor';
+
+export const SAMPLE_SCHEMA_VERSION = 1;
+export const SAMPLE_DECIMALS = 5;                 // fixed precision of every number in the file
+export const EXPORT_COMMAND_HINT = 'npm run export-samples -- <videoA> <videoB>';
+
+export interface SampleFrame {
+  joints: Record<JointName, [number, number, number]>;
+  hipScreen: [number, number];
+}
+
+export interface SampleClipFile {
+  schemaVersion: 1;
+  sampleRate: number;       // must equal the Sample_Rate (30)
+  videoWidth: number;       // positive integer, pixels
+  videoHeight: number;      // positive integer, pixels
+  frames: (SampleFrame | null)[];
+}
+
+export interface SampleMeta { videoWidth: number; videoHeight: number; sampleRate?: number; } // sampleRate defaults to 30
+
+// Thrown by parseSampleClip. Every message starts with the file name and, for
+// 'invalid-json' and 'invalid-structure', ends with the export command hint.
+export class SampleClipError extends Error {
+  constructor(
+    message: string,
+    public fileName: string,
+    public kind: 'invalid-json' | 'invalid-structure' | 'unsupported-version',
+  );
+}
+
+// Rounds a number to SAMPLE_DECIMALS decimals and turns -0 into 0 (JSON cannot keep -0).
+export function roundSample(x: number): number;
+
+// RawClip -> JSON text. Writes only the five SampleClipFile keys and, per frame, only
+// the 20 joints and hipScreen: every other property of the input (extra joints, source
+// names, timestamps) is dropped, so no metadata of the source video can reach the file
+// (Requirement 16.5, 16.20). Every number goes through roundSample. Throws a plain
+// Error if a coordinate is non-finite (the export page reports it as a failed clip).
+export function serializeSampleClip(raw: RawClip, meta: SampleMeta): string;
+
+// JSON text -> { raw, meta }, or throws SampleClipError naming `fileName`:
+//  - text is not valid JSON                      -> kind 'invalid-json'
+//  - top level is not an object, or `schemaVersion` is missing / not an integer
+//                                                -> kind 'invalid-structure'
+//  - schemaVersion is an integer but not 1       -> kind 'unsupported-version';
+//    the message names the file, the found version and the supported version (16.12)
+//  - sampleRate is not 30, videoWidth/videoHeight not positive integers, `frames` not
+//    a non-empty array, or any frame not null / an object with all 20 joints as
+//    arrays of exactly 3 finite numbers and a hipScreen of exactly 2 finite numbers
+//                                                -> kind 'invalid-structure'; the
+//    message names the file and the first offending path, e.g. frames[12].joints.leftKnee
+// Unknown extra keys are ignored on read and never written. The version check runs
+// before the structure check, so a future-version file reports the version, not a
+// structure error. Numbers are used as read, with no re-rounding.
+export function parseSampleClip(json: string, fileName: string): { raw: RawClip; meta: Required<SampleMeta> };
+```
+
+**Rounding and the round-trip guarantee.** `serializeSampleClip` rounds every coordinate and `hipScreen` value to 5 decimals (about 10 micrometres for world coordinates and 0.01 pixel on a 1000 pixel screen; far below the extractor's own noise, and the smoothing filter runs afterwards). The round-trip is therefore exact up to that precision, not bit-exact: `parseSampleClip(serializeSampleClip(raw, meta))` equals `raw` with `roundSample` applied to every number. `roundSample` is idempotent, and `JSON.stringify`/`JSON.parse` round-trip an already-rounded double exactly, so after the rounding the equality is exact. Property 26 compares against the rounded input.
+
+**Why a file of raw frames, not Clips.** The file stays independent of the smoothing constants, which are meant to be hand-tuned (see "The smoothing filter" above). Re-exporting is only needed when the extractor or model changes.
+
+### Sample dancers: page wiring (`index.html`, `src/main.ts`) (Requirement 16.1 to 16.12)
+
+`index.html` gets a button `#sample-button` labelled "Try with sample dancers" placed next to the two file inputs, and `main.ts` binds it.
+
+`main.ts` is refactored so that the upload flow and the sample flow share one step, the code that today follows `Pose_Extractor.extract` in `handleFile` (smoothing, gap filling, Missing/filled/unfilled status, the all-missing error, the too-short error, `setClip`, `refreshBlendingState`):
+
+```ts
+// Everything after raw frames exist. Synchronous, so it needs no staleness check inside;
+// callers check `stale()` immediately before calling it.
+// `source` names the origin in messages: the video file name, or 'a.json' / 'b.json'.
+function processRawClip(
+  slot: ClipSlot, raw: RawClip, size: { width: number; height: number }, source: string,
+): void;
+```
+
+`processRawClip` sets `videoSizes.a` or `videoSizes.b` from `size` (so the Drawing_Areas get the right aspect ratio, Requirement 7.10 and 16.6), then runs `fillGaps(smoothClip(raw.frames))`, prints the status line (Requirement 5.6, 16.8), reports the all-missing and too-short errors, sets the clip and calls `refreshBlendingState()`. The upload flow calls it with the decoded `video.videoWidth/videoHeight` and `file.name`; its behaviour does not change (Requirement 16.9). A shared `beginSlot(slot)` helper holds the discard step that `handleFile` does today (bump `generation`, clear clip, error, status, and call `onClipsCleared`) and returns the `stale` function; both flows call it first, so selecting a file after a sample load discards the sample clip (Requirement 16.10) and pressing the button after an upload discards the upload.
+
+The sample flow, `loadSamples()`:
+
+1. `beginSlot('A')` and `beginSlot('B')`.
+2. `fetch('/samples/a.json')` and `fetch('/samples/b.json')`, plain same-origin GETs with no body and no custom headers (Requirement 16.2, 16.3). Each file is handled independently, so a problem with one is reported against its own slot.
+3. For each file: if the response is not `ok` or the request throws, set the slot error to `Sample file "a.json" is missing (or could not be read). Run the export command: npm run export-samples -- <videoA> <videoB>`. Otherwise read the text and call `parseSampleClip(text, 'a.json')`; on `SampleClipError` show its message in that slot's error line (it already names the file, and the version when relevant, and the export command). Vite's dev server answers an unknown path with `index.html` and status 200, so a missing sample usually reaches `parseSampleClip` as non-JSON text and is reported as `invalid-json` naming the file, with the same export hint. Both routes lead to the message required by Requirement 16.11.
+4. On success: if `stale()` is false, call `processRawClip(slot, raw, { width: meta.videoWidth, height: meta.videoHeight }, 'a.json')`.
+
+Blending stays disabled while either slot has an error, because `refreshBlendingState` enables it only when both clips are set (Requirement 16.11, 16.12). The sample flow does not call `checkModel` or create a `PoseLandmarker`: no extraction runs, so the model file is not needed. Other pipeline steps (Cut_Point_Search, controls, playback) run unchanged from `refreshBlendingState` (Requirement 16.7).
+
+### Sample export command (`scripts/exportSamples.mjs`, `export.html`, `src/export.ts`) (Requirement 16.13 to 16.22)
+
+`npm run export-samples -- <videoA> <videoB>` runs `node scripts/exportSamples.mjs`. The work happens in a real browser because the Pose_Extractor needs `HTMLVideoElement` decoding and the MediaPipe WASM runtime; the script only drives it.
+
+```mermaid
+sequenceDiagram
+    participant S as exportSamples.mjs
+    participant V as Vite dev server (127.0.0.1, free port)
+    participant B as Headless Chrome/Edge
+    participant P as export.html + src/export.ts
+    S->>S: check args, video paths, find browser
+    S->>V: createServer (host 127.0.0.1, strictPort)
+    S->>B: puppeteer-core launch (executablePath, headless)
+    B->>V: GET /export.html, /src/export.ts, /mediapipe/*
+    S->>P: uploadFile(#file-a, videoA)
+    P->>P: load video, extract, serializeSampleClip, store result
+    S->>P: uploadFile(#file-b, videoB)
+    P->>P: same for B
+    S->>P: waitForFunction(window.__export.a and .b)
+    P-->>S: { json, frames, missing } or { error } per clip
+    S->>S: write public/samples/a.json and b.json (only if both succeeded)
+    S->>B: close
+    S->>V: close
+```
+
+**Script steps, in order.**
+
+1. **Arguments.** Fewer than two positional paths: print `Usage: npm run export-samples -- <videoA> <videoB>` and exit 1 (Requirement 16.19). Each path is resolved to an absolute path and checked with `fs.access`; a missing one prints `Video file not found: <path>` and exits 1 (16.16). This happens before the server or browser starts.
+2. **Browser lookup.** Order: `process.env.CHROME_PATH` (if set, it must exist, otherwise exit 1 naming the variable and the path), then the first existing path from a fixed list: Windows `%ProgramFiles%`, `%ProgramFiles(x86)%` and `%LOCALAPPDATA%` under `Google\Chrome\Application\chrome.exe` and `Microsoft\Edge\Application\msedge.exe`; macOS `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` and `/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge`; Linux `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser`, `microsoft-edge` found in `/usr/bin`, `/usr/local/bin` and `/snap/bin`. None found: print `No Chrome or Edge found. Install one, or set CHROME_PATH to its executable.` and exit 1 (16.17). Plain Chromium is accepted if found but may lack the H.264 decoder; an H.264 `.mp4` then fails to decode and the script reports that clip as undecodable.
+3. **Model check.** The script checks that `public/mediapipe/model/pose_landmarker.task` exists, and otherwise exits 1 with `Pose_Landmarker model missing: run npm run fetch-model first.` The export page repeats the check through `checkModel()` as a second line of defence.
+4. **Server.** The script finds a free port by listening on port 0 of `127.0.0.1` with `net.createServer`, closing it, and passing that port to Vite's `createServer({ server: { host: '127.0.0.1', port, strictPort: true }, clearScreen: false, logLevel: 'warn' })`, followed by `server.listen()`. The server listens on the loopback interface only, serves the project's own files (the page, the model and the WASM from `public/mediapipe/`), and exposes no route for the videos.
+5. **Browser.** `puppeteer.launch({ executablePath, headless: true, args: [...] })` from `puppeteer-core`. `--no-sandbox` is not used. The extractor creates `PoseLandmarker` without a GPU delegate, so MediaPipe runs on the CPU WASM path and no GPU flags are needed. Flags added: `--autoplay-policy=no-user-gesture-required` (so the muted decode never waits for a gesture) and `--mute-audio`. If a platform proves to need `--use-gl=angle --use-angle=swiftshader` or `--enable-unsafe-swiftshader`, they are added to this one array. No network flags are needed because the page requests only `127.0.0.1`.
+6. **Feeding the videos.** The script opens `http://127.0.0.1:<port>/export.html` and calls `ElementHandle.uploadFile(absolutePath)` on `#file-a`, then waits for clip A's result, then does the same for `#file-b`. A file input is used instead of serving the videos from a registered route: the page reads the `File` through a local object URL exactly as the normal upload flow does (Requirement 2.3), the server stays free of any route that exposes a local file, and no `Range`-request handling is needed for seeking.
+7. **Waiting.** `page.waitForFunction(() => window.__export?.[slot])` per clip with `timeout: 0` (extraction time scales with clip length, so there is no fixed bound), logging the page's progress line (`processed / total`) to the console about once a second via `page.exposeFunction('reportProgress', ...)`.
+8. **Result.** Each result is `{ ok: true, json, frames, missing }` or `{ ok: false, error }`. The script prints `Clip A: <frames> frames, <missing> Missing_Frames` per clip (Requirement 16.15). If either clip failed, it prints that error, writes nothing and exits 1. Otherwise it writes `public/samples/a.json` and `public/samples/b.json` (creating `public/samples/` if absent) through temporary files renamed into place, so a crash never leaves a half-written file, and exits 0.
+9. **Cleanup.** A `finally` block closes the browser and the Vite server on every path, including errors and Ctrl+C.
+
+**Export page.** `export.html` has two file inputs (`#file-a`, `#file-b`) and a `<pre id="progress">`, and loads `src/export.ts`. It is served only by the dev server and is not part of the production page or `npm start` navigation. `src/export.ts` reuses the existing modules:
+
+```ts
+// window.__export = { a?: ExportResult, b?: ExportResult }
+type ExportResult =
+  | { ok: true; json: string; frames: number; missing: number }
+  | { ok: false; error: string };
+```
+
+On a `change` event it queues work on one promise chain (one `PoseLandmarker` at a time): `checkModel()`, `loadVideo(objectUrl)` (moved out of `main.ts` into a small shared module, `src/extract/loadVideo.ts`, so the page and export use the same code), `createPoseLandmarker()`, `new Pose_Extractor(landmarker).extract(video, onProgress)`, then counts `null` frames. The extractor seeks to each sample time and waits for `seeked` before calling MediaPipe, because video mode needs the frame decoded; the export page therefore behaves like the normal extractor, with no playback. If every frame is `null`, the result is `{ ok: false, error: 'Clip A: no pose was detected in any frame (...)' }` and no JSON is produced (Requirement 16.18). Otherwise it calls `serializeSampleClip(raw, { videoWidth: video.videoWidth, videoHeight: video.videoHeight })` and stores `{ ok: true, json, frames, missing }`. The error text names the clip and the cause (decode failure, missing model, landmarker failure, no pose); it never includes the file path or name of the video, which keeps the metadata out of anything the script prints into files (Requirement 16.20).
+
+**Privacy of the samples (Requirement 16.5, 16.20, 16.21, 16.22).** A sample frame holds the 20 Skeleton joints (the head is the nose point) as three numbers each and the hip screen position as two. The serializer is an allow-list: it reads exactly those fields from each `PoseFrame`, so face landmarks other than the nose, the other MediaPipe landmarks, pixels, timestamps, file names and paths never reach the output. The export page and the script write nothing but `public/samples/a.json` and `public/samples/b.json` (the export page itself writes nothing; it only hands strings to the script). The two files are meant to be committed; `clips/` stays in `.gitignore`, and the command accepts paths into it (Requirement 16.22). Neither file's contents can identify the source video beyond the dancer's motion itself.
 
 ### `src/ui/transitionSettings.ts`
 
@@ -619,9 +802,9 @@ All arbitraries are seeded through fast-check's own seeding (Requirement 11.7).
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-PBT applies to `src/blend/`, `src/extract/`'s pure functions (smoothing, gap-filling, cut-point search, skeleton derivation, blending, root trajectory), and `src/ui/projection.ts` — all are pure given their inputs. It does not apply to Stage 1's UI wiring, canvas drawing, playback controls, MediaPipe wiring, or toolchain/config requirements (Requirements 1, 2, 3.1/3.3/3.4, 4.1/4.3/4.6/4.7, 6.6 as a single constant check, 7.1–7.9, 10.5/10.6/10.14/10.15, 15), which are covered by example-based or structural checks or are out of scope for automated testing, per the Testing Strategy below.
+PBT applies to `src/blend/`, `src/extract/`'s pure functions (smoothing, gap-filling, cut-point search, skeleton derivation, sample-file serialization and parsing, blending, root trajectory), and `src/ui/projection.ts` — all are pure given their inputs. It does not apply to Stage 1's UI wiring, canvas drawing, playback controls, MediaPipe wiring, the sample button flow, the export command, or toolchain/config requirements (Requirements 1, 2, 3.1/3.3/3.4, 4.1/4.3/4.6/4.7, 6.6 as a single constant check, 7.1–7.9, 10.5/10.6/10.14/10.15, 15, 16.1–16.3, 16.6–16.10, 16.13–16.19, 16.21, 16.22), which are covered by example-based or structural checks or are out of scope for automated testing, per the Testing Strategy below.
 
-**Property reflection notes**: Several prework items collapse into one property each: the frame-mapping branches (9.1/9.2) into Property 13; the root-trajectory branches (9.7–9.9, parameterized over world and screen) into Property 15; the before/after boundary direction checks (13.3/13.4) into Property 14; the axis sign-continuity and opposite/Near_Opposite consistency checks (8.4/8.5/14.5/14.6) into Property 6; the two non-finite-input requirements (8.13/14.10, worded identically) into Property 19; the skeleton-completeness checks (6.4/6.5) into Property 2; the Fit_Constraint-violation checks (9.4/13.7) and the transition-length-bound check (9.13) into Property 13; the weight-0 and weight-1 direction checks (8.14, 8.15, 13.8) into Property 24, and the after-window hip-equals-Clip-B check (9.9, 9.14) into Property 25, each added last so earlier numbers do not shift; and all "run with N iterations / report seed and counterexample" configuration clauses (12.2/12.4/12.8/12.9/13.2/13.5/13.6/14.2/14.8) are satisfied by test configuration, not separate properties.
+**Property reflection notes**: Several prework items collapse into one property each: the frame-mapping branches (9.1/9.2) into Property 13; the root-trajectory branches (9.7–9.9, parameterized over world and screen) into Property 15; the before/after boundary direction checks (13.3/13.4) into Property 14; the axis sign-continuity and opposite/Near_Opposite consistency checks (8.4/8.5/14.5/14.6) into Property 6; the two non-finite-input requirements (8.13/14.10, worded identically) into Property 19; the skeleton-completeness checks (6.4/6.5) into Property 2; the Fit_Constraint-violation checks (9.4/13.7) and the transition-length-bound check (9.13) into Property 13; the weight-0 and weight-1 direction checks (8.14, 8.15, 13.8) into Property 24, and the after-window hip-equals-Clip-B check (9.9, 9.14) into Property 25, each added last so earlier numbers do not shift; the sample-file round-trip (16.23), allowed-fields (16.4, 16.5, 16.20), structure-error (16.11) and version-error (16.12) checks into the single Property 26, since they all exercise the one serialize/parse pair; and all "run with N iterations / report seed and counterexample" configuration clauses (12.2/12.4/12.8/12.9/13.2/13.5/13.6/14.2/14.8) are satisfied by test configuration, not separate properties.
 
 ### Property 1: Derived joints are exact midpoints
 
@@ -773,6 +956,12 @@ For all generated clip pairs and Transition_Settings satisfying the Fit_Constrai
 
 **Validates: Requirements 9.9, 9.14**
 
+### Property 26: Sample clip files round-trip up to the fixed precision, contain only allowed fields, and invalid files are rejected with an error naming the file
+
+For all raw clips (any mix of Detected_Frames and Missing_Frames, finite coordinates of any magnitude the extractor can produce, including negative zero) and all video widths and heights that are positive integers, `parseSampleClip(serializeSampleClip(raw, meta), name)` returns a raw clip and metadata equal to the input with `roundSample` applied to every coordinate and every hip screen value, with the same number of frames and `null` at exactly the same positions. For the same inputs, the text produced by `serializeSampleClip` parses as JSON into an object whose only top-level keys are `schemaVersion`, `sampleRate`, `videoWidth`, `videoHeight` and `frames`, whose `schemaVersion` is 1, and whose every non-null frame has only the keys `joints` and `hipScreen`, with `joints` holding exactly the 20 Skeleton joints as arrays of three numbers and `hipScreen` an array of two numbers, even when the input frames carry extra properties (additional joints, names, timestamps). For all texts that are not valid JSON, and for all valid JSON values that violate the structure (a missing or non-integer `schemaVersion`, `sampleRate` other than 30, non-positive or non-integer width or height, `frames` empty or not an array, a frame that is neither `null` nor a complete object, a joint missing or not three finite numbers, a `hipScreen` not two finite numbers), `parseSampleClip` throws a `SampleClipError` whose message contains the file name and the export command, and which has kind `invalid-json` or `invalid-structure` respectively. For all otherwise valid files whose `schemaVersion` is an integer other than 1, it throws a `SampleClipError` of kind `unsupported-version` whose message contains the file name, the found version and the supported version 1.
+
+**Validates: Requirements 16.4, 16.5, 16.11, 16.12, 16.20, 16.23**
+
 ## Error Handling
 
 | Condition | Handling |
@@ -781,6 +970,15 @@ For all generated clip pairs and Transition_Settings satisfying the Fit_Constrai
 | Fetch_Command fails to download the model (Requirement 1.6) | `scripts/fetchModel.mjs` prints the failing URL and the underlying error to stderr and exits with a non-zero status. |
 | Pose_Landmarker fails to initialize (Requirement 4.6) | The initialization promise's rejection message is displayed verbatim in the UI. |
 | Selected file cannot be decoded as video (Requirement 3.5) | The `HTMLVideoElement` `error` event handler displays an error naming the file and which slot (A or B) failed; the previous Clip for that slot (if any) is kept, and extraction does not start. |
+| A sample file (`a.json` or `b.json`) is missing or the request fails (Requirement 16.11) | The sample flow sets that slot's error to a message naming the file and the export command `npm run export-samples -- <videoA> <videoB>`; blending stays disabled. |
+| A sample file is not valid JSON, for example the dev server's `index.html` fallback for a missing file, or does not match the structure (Requirement 16.11) | `parseSampleClip` throws `SampleClipError` (kind `invalid-json` or `invalid-structure`) whose message names the file, the first offending path where there is one, and the export command; the page shows it for that slot and keeps blending disabled. |
+| A sample file has an unsupported `schemaVersion` (Requirement 16.12) | `parseSampleClip` throws `SampleClipError` (kind `unsupported-version`) naming the file, the found version and the supported version 1; blending stays disabled. |
+| Export command: fewer than two video paths (Requirement 16.19) | Prints `Usage: npm run export-samples -- <videoA> <videoB>` and exits 1 before starting the server or browser. |
+| Export command: a video path does not exist (Requirement 16.16) | Prints `Video file not found: <path>` and exits 1 before starting the server or browser; nothing is written. |
+| Export command: no Chrome or Edge executable (Requirement 16.17) | `CHROME_PATH` unset or invalid and no standard path exists: prints that Chrome or Edge is needed and that `CHROME_PATH` can point to one (naming the invalid `CHROME_PATH` value when that was the cause) and exits 1; nothing is written. |
+| Export command: model file missing | Prints `Pose_Landmarker model missing: run npm run fetch-model first.` and exits 1; nothing is written. |
+| Export command: a clip cannot be decoded or the landmarker fails | The export page returns `{ ok: false, error }` naming the clip and the cause; the script prints it, writes nothing and exits 1. Plain Chromium without H.264 is a typical cause for `.mp4` files. |
+| Export command: no pose detected in a clip (Requirement 16.18) | The export page returns `{ ok: false, error }` naming the clip; the script prints it, writes neither file and exits 1. |
 | A clip has no detected frame at all (Requirement 5.8) | `fillGaps` returns `unfilled === frames.length`; the UI detects this, displays an error naming the clip, and disables the blend/play controls. |
 | A clip has fewer frames than `MIN_TRANSITION_LENGTH` (Requirement 10.14) | Detected before `findCutPoint` runs (since no candidate could reach `maxLengthFor(a, b) >= MIN_TRANSITION_LENGTH`); the UI displays an error naming the clip and disables blending. |
 | Requested Transition_Settings violate the Fit_Constraint ranges (Requirement 10.9–10.13) | The value is rounded to the nearest whole frame, then clamped into its documented range (Property 21); the UI displays a message naming the control, the requested value and the applied value — this is deliberately a clamp-and-message flow, not a thrown error, since the manual controls must always leave the Blender with Fit_Constraint-satisfying settings. |
@@ -795,6 +993,8 @@ For all generated clip pairs and Transition_Settings satisfying the Fit_Constrai
 
 **Stage 1 (the page) — example-based and structural tests, written after the page works and optional for now**, alongside the Stage 2 property tests. The page is built first and is complete without any of these tests. They run with Vitest (`npm test`, no watch mode):
 
+- Sample dancers flow, as example tests with `fetch` stubbed: a missing sample file (404 or network error) shows an error naming that file and the export command and leaves blending disabled; a 200 response with non-JSON text (the dev server fallback) shows the `invalid-json` message naming the file; an unsupported `schemaVersion` shows the file, found version and supported version; with two valid sample files, `videoSizes` is filled from the JSON, both clips are set, and blending is enabled; selecting an upload file after a sample load discards that slot's sample clip (Requirement 16.2, 16.6 to 16.12). The requests are checked to be same-origin GETs to `/samples/a.json` and `/samples/b.json` only.
+- Export command, as example tests of its helper functions where they are separable (argument check, browser lookup order with `CHROME_PATH` first, writing both files only when both clips succeeded) and a manual end-to-end run on the two real clips. The script is not run in `npm test`, since it needs a browser and the model file (Requirement 15.3).
 - Unfilled-boundary warnings for manual settings (`unfilledBoundaryWarnings`, Requirement 10.18) and the "no valid transition found" message when `findCutPoint` returns `null` (Requirement 10.17) are example tests.
 - UI structure checks (file inputs exist, controls exist) and single-scenario behaviors (missing model file message, Fetch_Command failure message, decode-failure message, Pose_Landmarker init-failure message, clip-discard-on-reselect, all-null-clip error, clip-shorter-than-minimum error, restore-control reset, clamp-and-message display, proposed-settings unit conversion) are each one concrete example test (Requirements 1.5, 1.6, 3.2, 3.5, 3.6, 4.4, 4.6, 5.8, 10.5, 10.6, 10.12, 10.14, 10.15).
 - Playback state-machine behavior (play advances frame index at the Sample_Rate, pause holds it, scrub sets it directly, playback stops at the last Output_Timeline frame, the Transition_Window is marked while the position is inside it, a view holds its clip's last frame once exhausted) is tested against the state object directly, not pixel output on the canvas (Requirement 7.2–7.9). Canvas drawing itself is not unit-tested; it is verified by watching the page, which is this whole stage's purpose.
@@ -805,11 +1005,12 @@ For all generated clip pairs and Transition_Settings satisfying the Fit_Constrai
 
 **Stage 2 (the tests, optional) — property-based tests, written after Stage 1 works**, fast-check via Vitest, `vitest run`, no watch mode (Requirement 15.1):
 
-- Each of the 25 correctness properties above is implemented as exactly one property-based test using `fc.assert(fc.property(...))`, with `numRuns: 100` or more (Requirement 12.2, 13.2).
+- Each of the 26 correctness properties above is implemented as exactly one property-based test using `fc.assert(fc.property(...))`, with `numRuns: 100` or more (Requirement 12.2, 13.2).
 - Each test is tagged with a comment referencing its design property: **Feature: posecraft-blend-test-page, Property {number}: {property text}**.
 - `fc.assert` reports the seed and shrunk counterexample on failure by default (Requirement 12.9); assertion messages inside each property additionally name the bone/joint, frame index, expected value and actual value (Requirement 12.8, 13.5/13.6, 14.8).
 - Property 5's determinism check (same seed → same clips) is a direct equality assertion over two generator calls with the same fast-check seed, not a `fc.assert` property.
 - Property 3 (smoothing reduces jitter) needs a controlled-noise generator: a smooth base sequence plus independent bounded random noise per frame, so the property can compare "filtered vs. raw" deltas without needing a ground-truth filter implementation to compare against.
+- Property 26 uses a raw-clip arbitrary (frames that are `null` or complete `PoseFrame`s with finite coordinates, including `-0` and values that round to the same 5-decimal number), compares the parsed result with the input after `roundSample`, and for the invalid cases mutates a valid serialized object one field at a time (fast-check `oneof` over the listed violations) before calling `parseSampleClip`.
 - No test in `test/` imports `@mediapipe/tasks-vision`, reads from `clips/`, or opens a network connection (Requirement 15.2, 15.3); all inputs are generated in-memory `PoseFrame`/`Clip` values.
 - The suite is pure in-memory math and generator sampling with no I/O, so it is expected to finish well within the 30-second budget (Requirement 15.4); Vitest's reporter prints the pass/fail and iteration count per test file, and each property test additionally logs its configured `numRuns` on success, satisfying Requirement 15.5.
 

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The plan builds the viewable page first (Stage 1, tasks 1 to 8) and ends at a checkpoint where the user can load two videos and watch the blend. All property-based tests (Stage 2) are optional sub-tasks of task 9 and come after the page works. The language is TypeScript, bundled with Vite, tested with Vitest and fast-check, as stated in the design. The plan is self-contained and does not depend on any other spec.
+The plan builds the viewable page first (Stage 1, tasks 1 to 8 and 11; task 11 adds the sample dancers and the export command and keeps its number so that existing ids stay unchanged) and ends at a checkpoint where the user can load two videos and watch the blend. All property-based tests (Stage 2) are optional sub-tasks of task 9 and come after the page works. The language is TypeScript, bundled with Vite, tested with Vitest and fast-check, as stated in the design. The plan is self-contained and does not depend on any other spec.
 
 Notes that apply across tasks:
 - `src/blend/` stays pure (no DOM, no MediaPipe, no `fetch`), so the optional tests can import it directly.
@@ -115,7 +115,7 @@ Notes that apply across tasks:
     - `canvasView.ts`: draw stick figures for A, B and the blend, with Drawing_Areas using the aspect ratio of video A, video B and video A respectively, mark Unfilled_Frames, mark the Transition_Window on the scrub control
     - _Requirements: 5.7, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.15_
 
-  - [-] 6.3 Follow_Camera and keep-inside margin
+  - [x] 6.3 Follow_Camera and keep-inside margin
     - `src/ui/projection.ts`: add `figureAnchor(hipScreen, area, followCamera)` returning `{ x: area.widthPx / 2, y: area.heightPx * 0.5 }` when Follow_Camera is on and `{ x: hipScreen.x * area.widthPx, y: hipScreen.y * area.heightPx }` when off; with Follow_Camera on, `projectJoint` gets the hip position `(0.5, 0.5)` so the same function yields the centred anchor
     - `src/ui/projection.ts`: add `KEEP_INSIDE_MARGIN_FRACTION = 0.02` and change `keepInside(points, anchor, area)` to use per-axis margins `0.02 * area.widthPx` and `0.02 * area.heightPx`, replacing the fixed 4 px `KEEP_INSIDE_MARGIN_PX` default; shrink about the anchor only when the figure's bounding box is larger than the area minus the margins, then translate by the smallest shift that puts every joint at least the margin from each edge; points already inside are returned unchanged
     - `src/ui/canvasView.ts`: each draw computes `anchor = figureAnchor(hipScreen, area, followCamera)`, projects around it, then applies `keepInside` in both modes (display only, never changes a Blend_Frame); the draw function takes the `followCamera` boolean
@@ -138,8 +138,41 @@ Notes that apply across tasks:
     - Connect the Blender and playback state to the three canvas views
     - _Requirements: 7.5, 7.8, 8.1, 9.5, 10.1, 10.5, 10.6, 10.7, 10.12, 10.15, 10.17, 10.18_
 
+- [ ] 11. Sample dancers and pose export (Stage 1, Requirement 16)
+  - Task 11 keeps its number so that existing task ids stay unchanged. It sits before checkpoint 8 in the file, and checkpoint 8 and final checkpoint 10 depend on it in the dependency graph.
+  - [x] 11.1 Implement the sample clip file module and move `loadVideo`
+    - Create `src/extract/sampleClip.ts` (pure, no DOM, `fetch` or MediaPipe dependency): `SAMPLE_SCHEMA_VERSION = 1`, `SAMPLE_DECIMALS = 5`, `EXPORT_COMMAND_HINT = 'npm run export-samples -- <videoA> <videoB>'`, the types `SampleFrame`, `SampleClipFile` and `SampleMeta`, and `SampleClipError` (with `fileName` and `kind` of `'invalid-json' | 'invalid-structure' | 'unsupported-version'`)
+    - `roundSample(x)`: round to 5 decimals and turn `-0` into `0`; idempotent
+    - `serializeSampleClip(raw, meta)`: allow-list writer that emits only `schemaVersion`, `sampleRate`, `videoWidth`, `videoHeight` and `frames`, and per non-null frame only the 20 Skeleton joints (as `[x, y, z]`) and `hipScreen` (as `[x, y]`), every number through `roundSample`; drop all other properties of the input (extra joints, names, timestamps); throw a plain `Error` on a non-finite coordinate
+    - `parseSampleClip(json, fileName)`: throw `SampleClipError` naming the file for non-JSON text (`invalid-json`), for a non-object top level or a missing or non-integer `schemaVersion` (`invalid-structure`), and for an integer `schemaVersion` other than 1 (`unsupported-version`, message names the file, the found version and the supported version 1); check the version before the rest of the structure; then require `sampleRate` 30, positive integer `videoWidth` and `videoHeight`, a non-empty `frames` array, and each frame `null` or an object with all 20 joints as arrays of exactly 3 finite numbers and a `hipScreen` of exactly 2 finite numbers, naming the first offending path (for example `frames[12].joints.leftKnee`); end `invalid-json` and `invalid-structure` messages with the export command hint; ignore unknown extra keys; return `{ raw, meta }` with numbers as read
+    - Move `loadVideo` out of `src/main.ts` into `src/extract/loadVideo.ts` and import it from `main.ts`, with no change in behaviour
+    - _Requirements: 16.4, 16.5, 16.11, 16.12, 16.20, 16.23_
+
+  - [ ] 11.2 Add the "Try with sample dancers" button and refactor `main.ts`
+    - In `src/main.ts`, extract the code that follows `Pose_Extractor.extract` in `handleFile` into `processRawClip(slot, raw, size, source)`: set `videoSizes` for the slot from `size`, run `fillGaps(smoothClip(raw.frames))`, print the Missing, filled and unfilled status, report the all-missing and too-short errors, set the clip and call `refreshBlendingState()`
+    - Extract the discard step of `handleFile` (bump `generation`, clear clip, error and status, call `onClipsCleared`) into `beginSlot(slot)`, which returns the `stale` check; use both helpers in the upload flow without changing its behaviour
+    - Add `#sample-button` labelled "Try with sample dancers" in `index.html` next to the two file inputs, with a small style in `src/styles.css`
+    - Implement `loadSamples()`: call `beginSlot` for A and B, then `fetch('/samples/a.json')` and `fetch('/samples/b.json')` as plain same-origin GET requests with no body and no custom headers, handling each file independently; on a non-`ok` response or a thrown request error set that slot's error to a message that names the file and says to run `npm run export-samples -- <videoA> <videoB>`; otherwise call `parseSampleClip(text, fileName)` and show a `SampleClipError` message in that slot's error line; on success, if not stale, call `processRawClip` with the file's `videoWidth` and `videoHeight` and the file name as source
+    - Do not call `checkModel` or create a `PoseLandmarker` in the sample flow; blending stays disabled while either slot has an error
+    - Selecting a video file after a sample load discards that slot's sample clip, and pressing the button after an upload discards the upload
+    - _Requirements: 16.1, 16.2, 16.3, 16.6, 16.7, 16.8, 16.9, 16.10, 16.11, 16.12_
+
+  - [ ] 11.3 Implement the export command
+    - Add `puppeteer-core` to `devDependencies` in `package.json` and the script `"export-samples": "node scripts/exportSamples.mjs"`; `puppeteer-core` downloads no browser
+    - Create `export.html` with file inputs `#file-a` and `#file-b` and a `<pre id="progress">`, and `src/export.ts`: on a `change` event queue work on one promise chain; run `checkModel()`, `loadVideo` from `src/extract/loadVideo.ts`, create the Pose_Landmarker, run `Pose_Extractor.extract`, count `null` frames, and store `window.__export.a` or `.b` as `{ ok: true, json, frames, missing }` (json from `serializeSampleClip` with the video width and height) or `{ ok: false, error }`; a clip with no detected frame returns an error naming the clip; error text never contains the video file name or path; report progress through an exposed `reportProgress` function when present
+    - Create `scripts/exportSamples.mjs` doing, in order: fewer than two positional paths prints `Usage: npm run export-samples -- <videoA> <videoB>` and exits 1; each path resolved and checked with `fs.access`, a missing one prints `Video file not found: <path>` and exits 1; Export_Browser lookup (`CHROME_PATH` first, then standard Chrome and Edge locations for Windows, macOS and Linux), printing that Chrome or Edge is needed and naming `CHROME_PATH` and exiting 1 if none is found; check that `public/mediapipe/model/pose_landmarker.task` exists, otherwise print `Pose_Landmarker model missing: run npm run fetch-model first.` and exit 1; start Vite `createServer` on `127.0.0.1` with a free port and `strictPort`; launch headless Chrome or Edge with `puppeteer-core` (flags `--autoplay-policy=no-user-gesture-required` and `--mute-audio`, no `--no-sandbox`); open `/export.html`, call `uploadFile` on `#file-a` then `#file-b`, wait for each result with `timeout: 0` and log progress; print `Clip A: <frames> frames, <missing> Missing_Frames` per clip
+    - If either clip failed, print its error, write nothing and exit 1; otherwise write `public/samples/a.json` and `public/samples/b.json` atomically (temporary file in the same directory, then rename), creating `public/samples/` if needed; close the browser and the server in a `finally` block on every path
+    - The command accepts paths into the git-ignored `clips/` directory and writes no file name, path or other metadata of the source video
+    - _Requirements: 16.13, 16.14, 16.15, 16.16, 16.17, 16.18, 16.19, 16.20, 16.22_
+
+  - [ ] 11.4 Run the export once and commit the sample files
+    - Run `npm run export-samples -- clips/a.mp4 clips/b.mp4` against the two real clips (the model must already be fetched with `npm run fetch-model`), then confirm `public/samples/a.json` and `public/samples/b.json` exist, hold only the allowed fields, and load through the "Try with sample dancers" button
+    - Commit the two JSON files; keep `clips/` in `.gitignore`
+    - If no Chrome or Edge executable is available, or the run fails, do not fake the files: report the exact error and leave the task incomplete for the user to run the command with `CHROME_PATH` set
+    - _Requirements: 16.13, 16.15, 16.20, 16.21, 16.22_
+
 - [ ] 8. Checkpoint - the page works
-  - Run `npm install`, `npm run fetch-model` and `npm start`, then load `clips/a.mp4` and `clips/b.mp4` and watch A, B and the blend. Ensure the build compiles, ask the user if questions arise.
+  - Run `npm install`, `npm run fetch-model` and `npm start`, then load `clips/a.mp4` and `clips/b.mp4` and watch A, B and the blend. Press "Try with sample dancers" and check that the same views and controls work from the two sample files. Ensure the build compiles, ask the user if questions arise.
 
 - [ ] 9. Optional property-based and unit tests (Stage 2)
   - [ ]* 9.1 Write the Pose_Generator in `test/poseGenerator.ts`
@@ -260,6 +293,16 @@ Notes that apply across tasks:
     - In both screen and world space, `R(i)` for every output frame `i` after the window is within Identity_Tolerance of the Clip B hip position at `B_Start + (i - Transition_Start)`
     - **Validates: Requirements 9.9, 9.14**
 
+  - [ ]* 9.28 Write property test for sample clip files
+    - **Property 26: Sample clip files round-trip up to the fixed precision, contain only allowed fields, and invalid files are rejected with an error naming the file**
+    - Use a raw-clip arbitrary (frames that are `null` or complete `PoseFrame`s with finite coordinates, including `-0` and values that round to the same 5-decimal number, and extra properties on the input frames); compare `parseSampleClip(serializeSampleClip(raw, meta), name)` with the input after `roundSample`; check the top-level and per-frame keys of the written JSON; mutate a valid serialized object one field at a time for the invalid-structure cases, and check the `invalid-json` and `unsupported-version` kinds and messages
+    - **Validates: Requirements 16.4, 16.5, 16.11, 16.12, 16.20, 16.23**
+
+  - [ ]* 9.29 Write example tests for the sample button flow and the export helpers
+    - With `fetch` stubbed: a 404 or thrown request error shows an error naming the file and `npm run export-samples`; a 200 response with non-JSON text shows the `invalid-json` message naming the file; an unsupported `schemaVersion` shows the file, found version and supported version; two valid files fill `videoSizes` from the JSON, set both clips and enable blending; blending stays disabled while either slot has an error; selecting a video file after a sample load discards that slot's clip; requests are same-origin GETs to `/samples/a.json` and `/samples/b.json` only
+    - Export helpers, where separable in `scripts/exportSamples.mjs` (argument check, browser lookup with `CHROME_PATH` first, both files written only when both clips succeeded); the full export is not run in `npm test`
+    - _Requirements: 16.2, 16.6, 16.7, 16.10, 16.11, 16.12, 16.16, 16.17, 16.18, 16.19_
+
 - [ ] 10. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass with `npm test`, ask the user if questions arise.
 
@@ -267,7 +310,7 @@ Notes that apply across tasks:
 
 - Tasks marked with `*` are optional and can be skipped; the page in tasks 1 to 8 is complete without them, and this includes the example-based and state-machine tests in 9.25
 - Each task references specific requirements for traceability
-- Property tests validate the design's correctness properties 1 to 25, one property per sub-task
+- Property tests validate the design's correctness properties 1 to 26, one property per sub-task
 - Requirement 15.6 holds because no Stage 1 task depends on `test/`
 
 ## Task Dependency Graph
@@ -284,10 +327,13 @@ Notes that apply across tasks:
     { "id": 6, "tasks": ["6.3"] },
     { "id": 7, "tasks": ["7.1"] },
     { "id": 8, "tasks": ["7.2"] },
-    { "id": 9, "tasks": ["8"] },
-    { "id": 10, "tasks": ["9.1"] },
-    { "id": 11, "tasks": ["9.2", "9.3", "9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10", "9.11", "9.12", "9.13", "9.14", "9.15", "9.16", "9.17", "9.18", "9.19", "9.20", "9.21", "9.22", "9.23", "9.24", "9.25", "9.26", "9.27"] },
-    { "id": 12, "tasks": ["10"] }
+    { "id": 9, "tasks": ["11.1"] },
+    { "id": 10, "tasks": ["11.2", "11.3"] },
+    { "id": 11, "tasks": ["11.4"] },
+    { "id": 12, "tasks": ["8"] },
+    { "id": 13, "tasks": ["9.1"] },
+    { "id": 14, "tasks": ["9.2", "9.3", "9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10", "9.11", "9.12", "9.13", "9.14", "9.15", "9.16", "9.17", "9.18", "9.19", "9.20", "9.21", "9.22", "9.23", "9.24", "9.25", "9.26", "9.27", "9.28", "9.29"] },
+    { "id": 15, "tasks": ["10"] }
   ]
 }
 ```
