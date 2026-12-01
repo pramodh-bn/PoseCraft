@@ -1,2 +1,168 @@
-export {};
+import type { Clip } from './blend/types';
+import { MIN_TRANSITION_LENGTH } from './blend/constants';
+import { checkModel } from './extract/modelCheck';
+import { createPoseLandmarker, Pose_Extractor } from './extract/poseExtractor';
+import { fillGaps, smoothClip } from './extract/smoothing';
+import { clipTooShortErrors } from './ui/transitionSettings';
 
+export type ClipSlot = 'A' | 'B';
+
+/** Page state that task 7.2 builds on. A slot is null until its clip is ready. */
+export interface PageState {
+  clipA: Clip | null;
+  clipB: Clip | null;
+  /** True only when both clips are ready and neither is rejected (Requirement 10.14). */
+  blendingEnabled: boolean;
+}
+
+export const state: PageState = { clipA: null, clipB: null, blendingEnabled: false };
+
+type BothReadyHook = (clipA: Clip, clipB: Clip) => void;
+type ClipsClearedHook = () => void;
+
+let onBothReady: BothReadyHook = () => {};
+let onClipsCleared: ClipsClearedHook = () => {};
+
+/** Task 7.2 registers here: called when both clips are ready and blending is allowed. */
+export function setBothReadyHook(hook: BothReadyHook): void { onBothReady = hook; }
+/** Called when a clip is discarded so 7.2 can tear down the blend. */
+export function setClipsClearedHook(hook: ClipsClearedHook): void { onClipsCleared = hook; }
+
+const generation: Record<ClipSlot, number> = { A: 0, B: 0 };
+
+function el(id: string): HTMLElement {
+  const e = document.getElementById(id);
+  if (!e) throw new Error(`Missing element #${id}`);
+  return e;
+}
+
+function setStatus(slot: ClipSlot, text: string): void {
+  el(`status-${slot.toLowerCase()}`).textContent = text;
+}
+
+function setError(slot: ClipSlot, text: string): void {
+  el(`error-${slot.toLowerCase()}`).textContent = text;
+}
+
+function setClip(slot: ClipSlot, clip: Clip | null): void {
+  if (slot === 'A') state.clipA = clip; else state.clipB = clip;
+}
+
+function refreshBlendingState(): void {
+  const { clipA, clipB } = state;
+  const wasEnabled = state.blendingEnabled;
+  state.blendingEnabled = false;
+  if (clipA && clipB) {
+    const errors = clipTooShortErrors(clipA, clipB);
+    if (errors.length > 0) {
+      el('global-status').textContent = errors.join(' ');
+      return;
+    }
+    el('global-status').textContent = '';
+    state.blendingEnabled = true;
+    onBothReady(clipA, clipB);
+  } else if (wasEnabled) {
+    onClipsCleared();
+  }
+}
+
+function loadVideo(url: string): Promise<HTMLVideoElement> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.preload = 'auto';
+    video.playsInline = true;
+    video.addEventListener('loadedmetadata', () => resolve(video), { once: true });
+    video.addEventListener('error', () => reject(new Error('decode')), { once: true });
+    video.src = url;
+  });
+}
+
+async function handleFile(slot: ClipSlot, file: File): Promise<void> {
+  const gen = ++generation[slot];
+  const stale = () => gen !== generation[slot];
+
+  // Discard the previous clip (Requirement 3.5).
+  const hadClip = (slot === 'A' ? state.clipA : state.clipB) !== null;
+  setClip(slot, null);
+  setError(slot, '');
+  setStatus(slot, '');
+  if (hadClip || state.blendingEnabled) {
+    state.blendingEnabled = false;
+    onClipsCleared();
+  }
+  el('global-status').textContent = '';
+
+  const url = URL.createObjectURL(file);
+  try {
+    const modelError = await checkModel();
+    if (stale()) return;
+    if (modelError) { setError(slot, modelError); return; }
+
+    let video: HTMLVideoElement;
+    try {
+      video = await loadVideo(url);
+    } catch {
+      if (!stale()) setError(slot, `Clip ${slot}: could not decode video file "${file.name}".`);
+      return;
+    }
+    if (stale()) return;
+
+    let landmarker;
+    try {
+      landmarker = await createPoseLandmarker();
+    } catch (e) {
+      if (!stale()) setError(slot, `Pose_Landmarker initialisation failed: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
+
+    try {
+      if (stale()) return;
+      setStatus(slot, `Clip ${slot}: extracting...`);
+      const raw = await new Pose_Extractor(landmarker).extract(video, (p) => {
+        if (!stale()) setStatus(slot, `Clip ${slot}: ${p.processed} / ${p.total} frames processed`);
+      });
+      if (stale()) return;
+
+      const { filled, stats } = fillGaps(smoothClip(raw.frames));
+      const total = raw.frames.length;
+      if (stats.missing === total) {
+        // No Detected_Frame at all (Requirement 5.8).
+        setStatus(slot, `Clip ${slot}: ${total} frames, Missing ${stats.missing}`);
+        setError(slot, `Clip ${slot}: no pose was detected in any frame ("${file.name}"). Blending is disabled.`);
+        return;
+      }
+
+      const clip: Clip = {
+        frames: filled.map((f) => f.pose),
+        sources: filled.map((f) => f.source),
+      };
+      setStatus(
+        slot,
+        `Clip ${slot}: ${total} / ${total} frames processed. Missing ${stats.missing}, filled ${stats.filled}, unfilled ${stats.unfilled}`,
+      );
+      if (clip.frames.length < MIN_TRANSITION_LENGTH) {
+        setError(slot, `Clip ${slot} has ${clip.frames.length} frames; at least ${MIN_TRANSITION_LENGTH} are required. Blending is disabled.`);
+      }
+      setClip(slot, clip);
+      refreshBlendingState();
+    } catch (e) {
+      if (!stale()) setError(slot, `Clip ${slot}: extraction failed for "${file.name}": ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      landmarker.close();
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function bindInput(slot: ClipSlot): void {
+  const input = el(`file-${slot.toLowerCase()}`) as HTMLInputElement;
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    if (file) void handleFile(slot, file);
+  });
+}
+
+bindInput('A');
+bindInput('B');
