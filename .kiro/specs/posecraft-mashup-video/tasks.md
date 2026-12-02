@@ -36,7 +36,7 @@ Rules that apply to every stage:
     - Create nothing beyond what the owner approved
     - _Requirements: 2.1, 4.1, 10.1, 12.8_
 
-  - [~] 1.4 Create the hooks (approved by the owner on Dec 2)
+  - [x] 1.4 Create the hooks (approved by the owner on Dec 2)
     - Create the hooks described in the design's "Steering and hooks" section. The owner approved them on Dec 2 ("Approve all three")
     - Hook 1: `PostFileSave` on `\.ts$` running `npm run typecheck`
     - Hook 2: `PostFileSave` on paths under `clips/`, `.kiro/` and `.gitignore` running `npm run check-tracking`
