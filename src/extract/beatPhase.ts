@@ -219,3 +219,63 @@ export function findBeatAwareCut(clipA: Clip, clipB: Clip, input: BeatAwareInput
     beatAwareReport: report(beatAwareCut),
   };
 }
+
+/** Beats per bar (stated assumption, Requirement 20.3). */
+export const BEATS_PER_BAR = 4;
+
+export const NOT_ENOUGH_BEATS_MESSAGE =
+  'Not enough beats to cut on a bar boundary; keeping the current cut.';
+
+/**
+ * Bar boundaries of a Clip: every 4th beat of its grid, starting at the first
+ * beat, rounded to the nearest frame, ascending and without duplicates.
+ * Only boundaries that fall on a frame of the Clip are kept.
+ */
+export function barBoundaries(beatFrames: readonly number[], frameCount: number): number[] {
+  const beats = beatFrames.filter(Number.isFinite).sort((x, y) => x - y);
+  const out: number[] = [];
+  for (let i = 0; i < beats.length; i += BEATS_PER_BAR) {
+    const f = Math.round(beats[i]);
+    if (f >= 0 && f < frameCount && out[out.length - 1] !== f) out.push(f);
+  }
+  return out;
+}
+
+export interface BarBoundaryResult {
+  /** The bar-boundary cut, or `previousCut` when no pair qualifies. */
+  cut: TransitionSettings | null;
+  /** True when a pair on bar boundaries of both Clips qualified. */
+  found: boolean;
+  /** "Not enough beats" message when no pair qualified, else null. */
+  message: string | null;
+}
+
+/**
+ * Bar_Boundary_Cut (20.3, 20.4): the Transition_Start is a bar boundary of A and
+ * the B_Start a bar boundary of B, scored by Pose_Terms. The Fit_Constraint, the
+ * tier logic and the unfilled-boundary rule come from `findCutWithObjective`.
+ * When no pair qualifies, `previousCut` is kept and the message is set.
+ * Both Clips play at Speed_Scale 1 here, so beat frames are original frames.
+ */
+export function findBarBoundaryCut(
+  clipA: Clip,
+  clipB: Clip,
+  beatsA: ClipBeats | null,
+  beatsB: ClipBeats | null,
+  previousCut: TransitionSettings | null,
+): BarBoundaryResult {
+  const none: BarBoundaryResult = {
+    cut: previousCut,
+    found: false,
+    message: NOT_ENOUGH_BEATS_MESSAGE,
+  };
+  if (beatsA === null || beatsB === null) return none;
+  const barsA = new Set(barBoundaries(beatsA.beatFrames, clipA.frames.length));
+  const barsB = new Set(barBoundaries(beatsB.beatFrames, clipB.frames.length));
+  if (barsA.size === 0 || barsB.size === 0) return none;
+
+  const cut = findCutWithObjective(clipA, clipB, (a, b) =>
+    barsA.has(a) && barsB.has(b) ? poseTerms(clipA, clipB, a, b) : null,
+  );
+  return cut === null ? none : { cut, found: true, message: null };
+}
