@@ -1,8 +1,12 @@
+import { scaleClip } from '../blend/timeScale';
 import { Blender, BlendError, FitConstraintError, TransitionLengthError } from '../blend/blender';
 import { MAX_TRANSITION_LENGTH } from '../blend/constants';
 import { SKELETON_BONES } from '../blend/skeleton';
 import type { Clip, PoseFrame, TransitionSettings } from '../blend/types';
 import { DEFAULT_TRANSITION_LENGTH, findCutPoint } from '../extract/cutPointSearch';
+import { estimateMotionTempo } from '../extract/motionTempo';
+import type { ClipTempo } from '../tempo/tempoTypes';
+import { buildTempoPanelModel, mountTempoPanel, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
 import {
   drawingAreaFor,
   drawStickFigure,
@@ -24,6 +28,7 @@ import {
 import { boneKey, medianBoneLengths, type BoneLengths, type DrawingArea } from './projection';
 import {
   applySetting,
+  remapSettingsByScale,
   restoreProposed,
   unfilledBoundaryWarnings,
   type SettingControl,
@@ -41,6 +46,8 @@ const MARKUP = `
   <div class="view"><div class="view-label">Clip B</div><canvas id="cv-b"></canvas></div>
   <div class="view"><div class="view-label">Blend</div><canvas id="cv-blend"></canvas></div>
 </div>
+<div id="tempo-root"></div>
+<div id="tempo-note" class="clamp" role="status"></div>
 <section class="panel">
   <h2>Playback</h2>
   <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
@@ -74,6 +81,12 @@ function fmt(frames: number): string {
   return `${(frames / PLAYBACK_FPS).toFixed(2)} s (${frames} frames)`;
 }
 
+const FRAME_RATE = 30;
+
+function freshClipTempo(): ClipTempo {
+  return { motion: null, audio: null, manualBpm: null, chosenSource: 'auto', octaveExponent: 0, beatOffsetMs: 0 };
+}
+
 function errorText(e: unknown): string {
   if (e instanceof BlendError || e instanceof FitConstraintError || e instanceof TransitionLengthError) {
     return `${e.name}: ${e.message}`;
@@ -101,8 +114,18 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     bStart: q<HTMLInputElement>('in-bstart'),
   };
 
+  // Tempo state (stage M1). `origA` and `origB` are the Clips as extracted; `clipA` and `clipB`
+  // are the tempo-scaled Clips that the Blender and the views use.
+  let origA: Clip | null = null;
+  let origB: Clip | null = null;
   let clipA: Clip | null = null;
   let clipB: Clip | null = null;
+  let curScaleA = 1;
+  let curScaleB = 1;
+  let override: number | null = null;
+  let settingsEdited = false;
+  // Hook for task 2.33: audio flags per Clip. No audio is decoded yet.
+  const hasAudio = { A: false, B: false };
   let proposed: TransitionSettings | null = null;
   let defaults: TransitionSettings | null = null;
   let settings: TransitionSettings | null = null;
@@ -138,7 +161,7 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
       for (const bone of SKELETON_BONES) out[boneKey(bone)] = blender.referenceLength(bone);
       return out;
     }
-    return medianBoneLengths(clipA!);
+    return medianBoneLengths(origA ?? clipA!);
   }
 
   function timelineLength(s: TransitionSettings): number {
@@ -151,7 +174,8 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     const errEl = q('blend-error');
     errEl.textContent = '';
     try {
-      blender = new Blender(clipA, clipB, s);
+      // Reference_Lengths come from the original, unscaled Clip A (design "Blender").
+      blender = new Blender(clipA, clipB, s, { referenceClip: origA ?? clipA });
     } catch (e) {
       blender = null;
       errEl.textContent = errorText(e);
@@ -222,9 +246,96 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     if (!clipA || !clipB || !settings) return;
     const r = applySetting(settings, control, inputs[control].valueAsNumber, clipA, clipB);
     settings = r.settings;
+    settingsEdited = true;
     q('clamp-message').textContent = r.message ?? '';
     rebuild();
   }
+
+  // ---- Tempo (stage M1) ----
+  const tempoStates = new WeakMap<Clip, ClipTempo>();
+  const motionRuns = new WeakSet<Clip>();
+
+  const tempoOf = (c: Clip): ClipTempo => {
+    let t = tempoStates.get(c);
+    if (!t) { t = freshClipTempo(); tempoStates.set(c, t); }
+    return t;
+  };
+
+  function tempoInput(): TempoPanelInput {
+    return {
+      a: origA ? tempoOf(origA) : null,
+      b: origB ? tempoOf(origB) : null,
+      override,
+      hasAudioA: hasAudio.A,
+      hasAudioB: hasAudio.B,
+      ...(origA ? { durationA: (origA.frames.length - 1) / FRAME_RATE } : {}),
+      ...(origB ? { durationB: (origB.frames.length - 1) / FRAME_RATE } : {}),
+    };
+  }
+
+  function proposeCut(): void {
+    if (!clipA || !clipB) return;
+    proposed = findCutPoint(clipA, clipB);
+    const len = Math.min(DEFAULT_TRANSITION_LENGTH, MAX_TRANSITION_LENGTH, clipA.frames.length, clipB.frames.length);
+    defaults = { transitionStart: 0, transitionLength: len, bStart: 0 };
+    settings = restoreProposed(proposed ?? defaults);
+    settingsEdited = false;
+    q('proposed').textContent = proposed
+      ? `Proposed: Transition_Start ${fmt(proposed.transitionStart)}, Transition_Length ${fmt(proposed.transitionLength)}, B_Start ${fmt(proposed.bStart)}`
+      : 'No valid transition found. Manual controls remain available.';
+    (q('btn-restore') as HTMLButtonElement).disabled = proposed === null;
+  }
+
+  /** Renders the panel, then rebuilds the blend only when a Speed_Scale changed. */
+  function applyTempo(): void {
+    if (!origA || !origB) return;
+    const input = tempoInput();
+    tempoPanel.update(input);
+    const w = buildTempoPanelModel(input).pair.working;
+    if (w.scaleA === curScaleA && w.scaleB === curScaleB) return;
+
+    const oldA = curScaleA;
+    const oldB = curScaleB;
+    curScaleA = w.scaleA;
+    curScaleB = w.scaleB;
+    clipA = scaleClip(origA, curScaleA);
+    clipB = scaleClip(origB, curScaleB);
+    if (settingsEdited && settings) {
+      settings = remapSettingsByScale(settings, oldA, curScaleA, oldB, curScaleB, clipA, clipB);
+      q('tempo-note').textContent = 'The speed of a clip changed, so your hand-edited cut was re-mapped to the same moments in the clips.';
+    } else {
+      q('tempo-note').textContent = '';
+      proposeCut();
+    }
+    q('clamp-message').textContent = '';
+    rebuild();
+  }
+
+  function startMotionEstimate(c: Clip): void {
+    if (motionRuns.has(c)) return;
+    motionRuns.add(c);
+    // estimateMotionTempo yields to the event loop, so input stays responsive (12.9).
+    void estimateMotionTempo(c)
+      .catch(() => null)
+      .then((est) => {
+        tempoStates.set(c, { ...tempoOf(c), motion: est });
+        if (c === origA || c === origB) applyTempo();
+      });
+  }
+
+  const tempoPanel: TempoPanel = mountTempoPanel(q('tempo-root'), {
+    onClipTempoChange(id: ClipId, next: ClipTempo): void {
+      const c = id === 'A' ? origA : origB;
+      if (!c) return;
+      tempoStates.set(c, next);
+      applyTempo();
+    },
+    onOverrideChange(next: number | null): void {
+      override = next;
+      applyTempo();
+    },
+    // Hooks left for tasks 2.32 (onBarBoundaryCut) and 2.33 (onAudioFile).
+  });
 
   (Object.keys(inputs) as SettingControl[]).forEach((k) =>
     inputs[k].addEventListener('change', () => applyControl(k)),
@@ -240,34 +351,43 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     const base = proposed ?? defaults;
     if (!base) return;
     settings = restoreProposed(base);
+    settingsEdited = false;
     q('clamp-message').textContent = '';
     rebuild();
   });
 
   return {
     show(a: Clip, b: Clip): void {
+      origA = a;
+      origB = b;
       clipA = a;
       clipB = b;
+      curScaleA = 1;
+      curScaleB = 1;
+      override = null;
+      q('tempo-note').textContent = '';
       sizeCanvases();
-      proposed = findCutPoint(a, b);
-      const len = Math.min(DEFAULT_TRANSITION_LENGTH, MAX_TRANSITION_LENGTH, a.frames.length, b.frames.length);
-      defaults = { transitionStart: 0, transitionLength: len, bStart: 0 };
-      settings = restoreProposed(proposed ?? defaults);
-      q('proposed').textContent = proposed
-        ? `Proposed: Transition_Start ${fmt(proposed.transitionStart)}, Transition_Length ${fmt(proposed.transitionLength)}, B_Start ${fmt(proposed.bStart)}`
-        : 'No valid transition found. Manual controls remain available.';
-      (q('btn-restore') as HTMLButtonElement).disabled = proposed === null;
+      proposeCut();
       q('clamp-message').textContent = '';
       playback = createPlaybackState(0);
       root.style.display = '';
       rebuild();
+      // Tempo: show the panel now, estimate in the background (no tempo keeps today's behaviour).
+      tempoPanel.update(tempoInput());
+      startMotionEstimate(a);
+      startMotionEstimate(b);
+      applyTempo();
       lastT = 0;
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(tick);
     },
     clear(): void {
       cancelAnimationFrame(rafId);
-      clipA = clipB = null;
+      clipA = clipB = origA = origB = null;
+      curScaleA = curScaleB = 1;
+      override = null;
+      settingsEdited = false;
+      tempoPanel.update({ a: null, b: null, override: null, hasAudioA: false, hasAudioB: false });
       settings = proposed = defaults = null;
       blender = null;
       playback = createPlaybackState(0);

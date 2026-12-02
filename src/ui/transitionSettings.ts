@@ -71,6 +71,37 @@ export function applySetting(
   return { settings, message };
 }
 
+/**
+ * Re-maps hand-edited Transition_Settings by source time when a Speed_Scale changes
+ * (design "Interaction with Transition_Settings"): newStart = round(oldStart * oldScaleA / newScaleA),
+ * newBStart = round(oldBStart * oldScaleB / newScaleB), Transition_Length unchanged, then clamped so
+ * the Fit_Constraint holds on the new Clips.
+ */
+export function remapSettingsByScale(
+  settings: TransitionSettings,
+  oldScaleA: number,
+  newScaleA: number,
+  oldScaleB: number,
+  newScaleB: number,
+  clipA: Clip,
+  clipB: Clip,
+): TransitionSettings {
+  const aFrames = clipA.frames.length;
+  const bFrames = clipB.frames.length;
+  const length = clamp(
+    settings.transitionLength,
+    MIN_TRANSITION_LENGTH,
+    Math.max(MIN_TRANSITION_LENGTH, Math.min(MAX_TRANSITION_LENGTH, aFrames, bFrames)),
+  );
+  const start = Math.round((settings.transitionStart * oldScaleA) / newScaleA);
+  const bStart = Math.round((settings.bStart * oldScaleB) / newScaleB);
+  return {
+    transitionStart: clamp(start, 0, Math.max(0, aFrames - length)),
+    transitionLength: length,
+    bStart: clamp(bStart, 0, Math.max(0, bFrames - length)),
+  };
+}
+
 /** Resets Transition_Settings to the proposed values (Requirement 10.15). */
 export function restoreProposed(proposed: TransitionSettings): TransitionSettings {
   return { ...proposed };

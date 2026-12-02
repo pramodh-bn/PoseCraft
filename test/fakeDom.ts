@@ -43,6 +43,12 @@ export class FakeElement {
     return e;
   }
   appendChild(c: FakeElement): FakeElement { this.children.push(c); return c; }
+  // Needed by the tempo panel (src/ui/tempoPanel.ts), which builds its controls with createElement.
+  hidden = false;
+  options: FakeElement[] = [];
+  attributes: Record<string, string> = {};
+  setAttribute(name: string, value: string): void { this.attributes[name] = value; }
+  append(...cs: unknown[]): void { for (const c of cs) this.children.push(c as FakeElement); }
   getContext(): unknown { return noopCtx; }
 }
 
@@ -60,7 +66,7 @@ export function installFakeDom(): { byId: (id: string) => FakeElement; uninstall
   const define = (n: string, value: unknown): void => {
     Object.defineProperty(globalThis, n, { value, configurable: true, writable: true });
   };
-  define('document', { getElementById: byId, createElement: () => new FakeElement() });
+  define('document', { getElementById: byId, createElement: () => new FakeElement(), createTextNode: () => new FakeElement() });
   define('window', { devicePixelRatio: 1 });
   define('requestAnimationFrame', () => 0); // no animation loop in Node
   define('cancelAnimationFrame', () => {});
