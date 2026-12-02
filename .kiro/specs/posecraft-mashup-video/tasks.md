@@ -17,7 +17,7 @@ Rules that apply to every stage:
 
 ## Tasks
 
-- [ ] 1. Shared setup: branch, tracking check, steering, hooks, network-test harness
+- [x] 1. Shared setup: branch, tracking check, steering, hooks, network-test harness
   - [x] 1.1 Create the setup branch from `dev`
     - Create `feature/mashup-setup` from the current `dev`
     - _Requirements: 7.1, 42.1_
@@ -61,15 +61,15 @@ Rules that apply to every stage:
     - Open a pull request from `feature/mashup-setup` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 42.6_
 
-  - [~] 1.8 Checkpoint - the owner reviews and merges the setup pull request
+  - [x] 1.8 Checkpoint - the owner reviews and merges the setup pull request
     - Ask the owner to review the setup pull request and merge it into `dev` before M1 starts. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 2. Stage M1: beat alignment
-  - [~] 2.1 Create the M1 branch from `dev`
+  - [x] 2.1 Create the M1 branch from `dev`
     - Create `feature/mashup-m1-beat-alignment` from the current `dev`
     - _Requirements: 8.4_
 
-  - [~] 2.2 Define tempo types and constants
+  - [x] 2.2 Define tempo types and constants
     - Create `src/tempo/tempoTypes.ts` with `TempoSourceName`, `TempoEstimate`, `ClipTempo`, `ClipTempoView`, `WorkingTempo` (including `fallbackReason` and `fallbackClip`)
     - Put every tolerance in this file: `SPEED_SCALE_MIN`, `SPEED_SCALE_MAX`, `LOW_CONFIDENCE_THRESHOLD`, `SCALING_TIE_MARGIN`, `POSE_TERM_TOLERANCE`, `TEMPO_TOLERANCE`, `MANUAL_BPM_MIN`, `MANUAL_BPM_MAX`, `MOTION_BPM_MIN`, `MOTION_BPM_MAX`, `BEAT_OFFSET_LIMIT_MS`
     - _Requirements: 9.1, 10.1, 12.4, 13.1, 16.5, 18.1, 19.4, 20.7, 23.2_
@@ -191,7 +191,7 @@ Rules that apply to every stage:
     - **Property 8: Beat-aware cut never worsens pose terms beyond tolerance**
     - **Validates: Requirements 19.4**
 
-  - [~] 2.41 Generate original test songs (owner-requested, Cut-4; 2.26 depends on this task)
+  - [-] 2.41 Generate original test songs (owner-requested, Cut-4; 2.26 depends on this task)
     - The owner asked for this in these words: "for M1 can you make up some songs I know you can do it"
     - Write `scripts/makeTestSongs.mjs`, a dependency-free Node script that synthesises at least 4 short original songs, 15 to 30 seconds each, as 44.1 kHz mono or stereo 16-bit WAV files
     - Use oscillators and noise only: kick, snare or clap, hi-hat, a bass line, and a simple melody over a chord progression that the script defines. Use no samples, no recordings, no vocals and no existing melodies
