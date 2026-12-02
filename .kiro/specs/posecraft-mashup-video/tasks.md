@@ -74,7 +74,7 @@ Rules that apply to every stage:
     - Put every tolerance in this file: `SPEED_SCALE_MIN`, `SPEED_SCALE_MAX`, `LOW_CONFIDENCE_THRESHOLD`, `SCALING_TIE_MARGIN`, `POSE_TERM_TOLERANCE`, `TEMPO_TOLERANCE`, `MANUAL_BPM_MIN`, `MANUAL_BPM_MAX`, `MOTION_BPM_MIN`, `MOTION_BPM_MAX`, `BEAT_OFFSET_LIMIT_MS`
     - _Requirements: 9.1, 10.1, 12.4, 13.1, 16.5, 18.1, 19.4, 20.7, 23.2_
 
-  - [~] 2.3 Implement the motion tempo estimator (never cut)
+  - [x] 2.3 Implement the motion tempo estimator (never cut)
     - Create `src/extract/motionTempo.ts` with `estimateMotionTempo(clip)` using the FUSED method (ACFenh times COMB) from Spike 1
     - Build the Joint_Speed_Signal from the hip, knee and wrist joints relative to the pelvis, skip Unfilled_Frames, and return BPM in 60 to 180, beat times, Accent_Points (peaks and sharp slowdowns), Confidence (`0.5 * stability + 0.5 * margin`) and source `'motion estimate'`
     - Return `null` for Clips under 90 usable frames or a flat signal
@@ -82,7 +82,7 @@ Rules that apply to every stage:
     - Use no audio and no constant BPM
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9_
 
-  - [~] 2.4 Write example tests for the motion tempo estimator
+  - [-] 2.4 Write example tests for the motion tempo estimator
     - Run the estimator on `public/samples/a.json` and `public/samples/b.json`: BPM in 60 to 180, Confidence in 0 to 1, beat times ascending, repeat call gives an identical result
     - Check that Unfilled_Frames are ignored, that a short or flat Clip returns `null`, and that analysis time stays under 100 ms for a 600-frame Clip
     - Do not pin Clip B's Confidence to an exact value
@@ -96,7 +96,7 @@ Rules that apply to every stage:
     - **Property 2: Motion tempo estimate is deterministic**
     - **Validates: Requirements 12.6, 12.8**
 
-  - [~] 2.7 Implement beat grids, x2 and /2, and beat offset
+  - [x] 2.7 Implement beat grids, x2 and /2, and beat offset
     - Create `src/tempo/beatGrid.ts` with `gridAt`, `applyOctave` (derived from a stored exponent so x2 then /2 is exact) and `applyOffset` (shifts beat times and Accent_Points)
     - Reject an octave step that would put the BPM outside 40 to 240, and keep the previous value
     - A manual grid starts at the estimate's first beat when one exists, else at the first Accent_Point, else at 0
@@ -110,7 +110,7 @@ Rules that apply to every stage:
     - **Property 6: Beat offset shifts every beat time uniformly**
     - **Validates: Requirements 18.2**
 
-  - [~] 2.10 Implement tap tempo and the BPM field (manual tempo, never cut)
+  - [x] 2.10 Implement tap tempo and the BPM field (manual tempo, never cut)
     - Create `src/tempo/tapTempo.ts` with the pure `tap(state, nowMs)` machine (reset after 3000 ms, BPM from 4 taps rounded to one decimal) and `parseBpmField(text)` (rejects non-numbers and values outside 40 to 240 with a message that names the field and the range)
     - The same machine serves each Clip and the pair-level button
     - Provide the pair-level x2 and /2 on the Working_BPM_Override under the 40 to 240 rule, and a reset-to-automatic helper
