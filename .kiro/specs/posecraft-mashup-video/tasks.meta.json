@@ -6,6 +6,627 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184504212
+      },
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184523575
+      },
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184536022
+      }
+    ],
+    "1.2 Add the tracking-rule check and type-check scripts": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184504297
+      },
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184539651
+      },
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184653954
+      }
+    ],
+    "1.3 Create the steering file (approved by the owner on Dec 2)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184504453
+      },
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184540698
+      },
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184654450
+      }
+    ],
+    "1.4 Create the hooks (approved by the owner on Dec 2)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184504521
+      }
+    ],
+    "1.5 Build the no-network test harness (Existing_Network_Test)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184504593
+      },
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184541195
+      },
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184655888
+      }
+    ],
+    "1.7 Run checks and open the setup pull request": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184504661
+      }
+    ],
+    "1.8 Checkpoint - the owner reviews and merges the setup pull request": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184504788
+      }
+    ],
+    "2.1 Create the M1 branch from `dev`": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184504904
+      }
+    ],
+    "2.2 Define tempo types and constants": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184504988
+      }
+    ],
+    "2.3 Implement the motion tempo estimator (never cut)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184505061
+      }
+    ],
+    "2.4 Write example tests for the motion tempo estimator": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184505124
+      }
+    ],
+    "2.7 Implement beat grids, x2 and /2, and beat offset": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184505230
+      }
+    ],
+    "2.10 Implement tap tempo and the BPM field (manual tempo, never cut)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184505345
+      }
+    ],
+    "2.12 Implement the tempo-source chain": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184505462
+      }
+    ],
+    "2.14 Implement Working_BPM selection": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184505564
+      }
+    ],
+    "2.15 Write example tests for Working_BPM selection, including the sample-pair fallback": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184505647
+      }
+    ],
+    "2.18 Implement time scaling and the Blender reference option": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184505749
+      }
+    ],
+    "2.19 Write regression tests for the existing blend invariants": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184505845
+      }
+    ],
+    "2.22 Add the Beat_Phase_Term and the beat-aware search": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184505964
+      }
+    ],
+    "2.23 Add the bar-boundary cut": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184506097
+      }
+    ],
+    "2.26 Compare the beat-detection libraries on audio input (Cut-4, the first audio sub-task, depends on 2.41)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184506224
+      }
+    ],
+    "2.27 Implement audio decoding and beat detection (Cut-4)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184506343
+      }
+    ],
+    "2.28 Write tests for the audio detector wrapper (Cut-4)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184506514
+      }
+    ],
+    "2.29 Build the tempo panel": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184506641
+      }
+    ],
+    "2.30 Write example tests for the tempo panel texts": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184506750
+      }
+    ],
+    "2.31 Wire tempo state and scaled Clips into the page": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184506890
+      }
+    ],
+    "2.32 Wire the beat-aware cut into the page": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184507025
+      }
+    ],
+    "2.33 Wire the sample flow and the audio inputs": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184507247
+      }
+    ],
+    "2.34 Extend the network test with the M1 scenarios": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184507354
+      }
+    ],
+    "2.35 Build the cut comparison helper": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184507495
+      }
+    ],
+    "2.36 Compare the cuts on 3 Clip pairs and set the default (done-when rule)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184507618
+      }
+    ],
+    "2.37 Write the tempo accuracy test with Hand_Count and Provisional_Count handling": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184507751
+      }
+    ],
+    "2.38 Write show-me/M1.md": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184508020
+      }
+    ],
+    "2.39 Run all checks and open the M1 pull request": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184508151
+      }
+    ],
+    "2.40 Checkpoint - the owner reviews the M1 show-me check": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184508272
+      }
+    ],
+    "2.41 Generate original test songs (owner-requested, Cut-4; 2.26 depends on this task)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184508407
+      }
+    ],
+    "3.1 Create the M2 branch from `dev`": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184508535
+      }
+    ],
+    "3.2 Implement the Frankenstein figure renderer (never cut)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184508659
+      }
+    ],
+    "3.3 Write example tests for the figure": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184508753
+      }
+    ],
+    "3.4 Add the Figure_Style_Toggle": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184508841
+      }
+    ],
+    "3.5 Implement the comparison view builder (Cut-3)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184508952
+      }
+    ],
+    "3.6 Write integration tests for the comparison view (Cut-3)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184509110
+      }
+    ],
+    "3.7 Wire the comparison view into the page (Cut-3)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184509263
+      }
+    ],
+    "3.8 Re-run the blend regression checks with the new renderer": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184509375
+      }
+    ],
+    "3.9 Write show-me/M2.md": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184509493
+      }
+    ],
+    "3.10 Run all checks and open the M2 pull request": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184509619
+      }
+    ],
+    "3.11 Checkpoint - the owner reviews the M2 show-me check": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184509742
+      }
+    ],
+    "4.1 Create the M3 branch from `dev`": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184509859
+      }
+    ],
+    "4.2 Implement the audio source selection": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184509996
+      }
+    ],
+    "4.3 Implement the beat schedule (never cut)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184510121
+      }
+    ],
+    "4.4 Add accent kicks to the schedule (Cut-2)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184510228
+      }
+    ],
+    "4.7 Implement the generated drum synth and player (never cut)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184510327
+      }
+    ],
+    "4.8 Write the OfflineAudioContext timing test": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184510452
+      }
+    ],
+    "4.9 Implement the clip-audio and uploaded-track crossfade (Cut-4)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184510576
+      }
+    ],
+    "4.11 Write example tests for the crossfade (Cut-4)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184510705
+      }
+    ],
+    "4.12 Write the beat-jump test on the sample pair": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184510874
+      }
+    ],
+    "4.13 Wire the audio panel into the page": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184511183
+      }
+    ],
+    "4.14 Extend the network test with the M3 scenarios": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184511332
+      }
+    ],
+    "4.15 Write show-me/M3.md": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184511461
+      }
+    ],
+    "4.16 Run all checks and open the M3 pull request": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184511593
+      }
+    ],
+    "4.17 Checkpoint - the owner reviews the M3 show-me check": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184511737
+      }
+    ],
+    "5.1 Create the M4 branch from `dev`": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184511885
+      }
+    ],
+    "5.2 Implement format detection and the format report (Cut-1)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184512029
+      }
+    ],
+    "5.3 Write example tests for the formats (Cut-1)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184512160
+      }
+    ],
+    "5.4 Implement the recorder (Cut-1)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184512292
+      }
+    ],
+    "5.5 Wire the record controls into the page (Cut-1)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184512422
+      }
+    ],
+    "5.6 Write the recording integration test (Cut-1)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184512531
+      }
+    ],
+    "5.7 Extend the network test with the M4 scenarios (Cut-1)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184512678
+      }
+    ],
+    "5.8 Write show-me/M4.md (Cut-1)": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184512848
+      }
+    ],
+    "5.9 Run all checks and open the M4 pull request": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184512983
+      }
+    ],
+    "5.10 Checkpoint - the owner reviews the M4 show-me check": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184513115
+      }
+    ],
+    "6.1 Create the M5 branch from `dev`": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184513255
+      }
+    ],
+    "6.2 Write the README": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184513379
+      }
+    ],
+    "6.3 Write the deploy-workflow test": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184513487
+      }
+    ],
+    "6.4 Write the repository-content tests": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184513607
+      }
+    ],
+    "6.5 Write show-me/M5.md": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184513733
+      }
+    ],
+    "6.6 Run all checks and open the M5 pull request": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184513834
+      }
+    ],
+    "6.7 Checkpoint - the owner reviews the M5 show-me check": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184513953
+      }
+    ],
+    "6.8 Owner go-ahead gate 1: ship `dev` to `main`": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184514077
+      }
+    ],
+    "6.9 Open the `dev` to `main` pull request": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184514205
+      }
+    ],
+    "6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184514326
+      }
+    ],
+    "6.11 Owner go-ahead gate 2: tag the release": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184514460
+      }
+    ],
+    "6.12 Create the `v1.0.0` tag": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184514597
+      }
+    ],
+    "6.13 Final checkpoint - confirm the submission": [
+      {
+        "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796184514731
       }
     ]
   }
