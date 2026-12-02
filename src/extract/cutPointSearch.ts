@@ -79,13 +79,17 @@ export function boundaryFramesFilled(
   );
 }
 
-function score(clipA: Clip, clipB: Clip, a: number, b: number): number {
+/** Pose_Terms of the pair (a, b): pose distance plus speed distance. */
+export function poseTerms(clipA: Clip, clipB: Clip, a: number, b: number): number {
   const fa = clipA.frames[a];
   const fb = clipB.frames[b];
   const pa = clipA.frames[Math.max(0, a - 1)];
   const pb = clipB.frames[Math.max(0, b - 1)];
   return poseDistance(fa, fb) + SPEED_WEIGHT * speedDistance(pa, fa, pb, fb);
 }
+
+/** Score of a pair, or null when the pair is not eligible. */
+export type CutObjective = (a: number, b: number) => number | null;
 
 function search(
   clipA: Clip,
@@ -94,6 +98,7 @@ function search(
   aTo: number,
   bFrom: number,
   bTo: number,
+  objective: CutObjective,
 ): TransitionSettings | null {
   let best1: TransitionSettings | null = null;
   let best1Score = Infinity;
@@ -117,7 +122,8 @@ function search(
 
       if (!tier1Ok && best1 !== null) continue;
 
-      const s = score(clipA, clipB, a, b);
+      const s = objective(a, b);
+      if (s === null) continue;
       if (tier1Ok) {
         if (s < best1Score) {
           best1Score = s;
@@ -143,17 +149,49 @@ function search(
   return best1 ?? best2;
 }
 
-/**
- * Proposes Transition_Settings, or null when no valid transition exists.
- * Tiers 1 and 2 run over the Search_Window, then over both whole clips.
- */
-export function findCutPoint(clipA: Clip, clipB: Clip): TransitionSettings | null {
+/** Frame ranges `[aFrom, aTo) x [bFrom, bTo)` the search visits, in order. */
+export interface PairRange {
+  aFrom: number;
+  aTo: number;
+  bFrom: number;
+  bTo: number;
+}
+
+/** The Search_Window range, then the whole-clips range (only when the window is smaller). */
+export function searchRanges(clipA: Clip, clipB: Clip): PairRange[] {
   const nA = clipA.frames.length;
   const nB = clipB.frames.length;
   const windowFrames = SEARCH_WINDOW_SECONDS * SAMPLE_RATE;
+  const ranges: PairRange[] = [
+    { aFrom: Math.max(0, nA - windowFrames), aTo: nA, bFrom: 0, bTo: Math.min(nB, windowFrames) },
+  ];
+  if (!(nA <= windowFrames && nB <= windowFrames)) {
+    ranges.push({ aFrom: 0, aTo: nA, bFrom: 0, bTo: nB });
+  }
+  return ranges;
+}
 
-  const inWindow = search(clipA, clipB, Math.max(0, nA - windowFrames), nA, 0, Math.min(nB, windowFrames));
-  if (inWindow) return inWindow;
-  if (nA <= windowFrames && nB <= windowFrames) return null;
-  return search(clipA, clipB, 0, nA, 0, nB);
+/**
+ * Tiered search with a caller-supplied objective. Tiers 1 and 2 run over the
+ * Search_Window, then over both whole clips. The Fit_Constraint, the
+ * unfilled-boundary rule and the length bounds apply whatever the objective is.
+ */
+export function findCutWithObjective(
+  clipA: Clip,
+  clipB: Clip,
+  objective: CutObjective,
+): TransitionSettings | null {
+  for (const r of searchRanges(clipA, clipB)) {
+    const found = search(clipA, clipB, r.aFrom, r.aTo, r.bFrom, r.bTo, objective);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * Proposes Transition_Settings, or null when no valid transition exists.
+ * Pose-only objective (the Current_Cut).
+ */
+export function findCutPoint(clipA: Clip, clipB: Clip): TransitionSettings | null {
+  return findCutWithObjective(clipA, clipB, (a, b) => poseTerms(clipA, clipB, a, b));
 }
