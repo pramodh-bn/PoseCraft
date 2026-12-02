@@ -252,7 +252,7 @@ Rules that apply to every stage:
     - Add the `BEAT_AWARE_DEFAULT` constant, a cut-style selector, the restore control behaviour (Beat_Aware_Cut when it exists, else Current_Cut), and the bar-boundary button with its "not enough beats" message
     - _Requirements: 18.3, 19.1, 19.5, 19.6, 19.7, 20.4, 22.3, 22.4_
 
-  - [~] 2.33 Wire the sample flow and the audio inputs
+  - [x] 2.33 Wire the sample flow and the audio inputs
     - Make the Sample_Button load the pair, run the estimator on both Clips, select the Working_BPM, propose the Beat_Aware_Cut and show the Working_BPM, each Clip_BPM and Confidence with no Hand_Count. Keep the blend-test-page sample flow working and set the Generated_Beat as the Audio_Source flag for later stages
     - Keep the `File` of each video, decode its audio, run the detector, show the separate-audio-file input when decoding fails, and add the audio option to the source selector (Cut-4)
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 13.3, 13.4, 14.1, 15.1, 15.2, 15.3_
