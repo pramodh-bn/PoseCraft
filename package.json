@@ -9,6 +9,7 @@
     "test": "vitest run",
     "fetch-model": "node scripts/fetchModel.mjs",
     "export-samples": "node scripts/exportSamples.mjs",
+    "make-songs": "node scripts/makeTestSongs.mjs",
     "check-tracking": "node scripts/checkTracking.mjs",
     "typecheck": "tsc --noEmit"
   },
