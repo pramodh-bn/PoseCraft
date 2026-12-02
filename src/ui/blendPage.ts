@@ -1,12 +1,21 @@
-import { scaleClip } from '../blend/timeScale';
+import { scaleClip, toOutputFrames } from '../blend/timeScale';
 import { Blender, BlendError, FitConstraintError, TransitionLengthError } from '../blend/blender';
 import { MAX_TRANSITION_LENGTH } from '../blend/constants';
 import { SKELETON_BONES } from '../blend/skeleton';
 import type { Clip, PoseFrame, TransitionSettings } from '../blend/types';
-import { DEFAULT_TRANSITION_LENGTH, findCutPoint } from '../extract/cutPointSearch';
+import { DEFAULT_TRANSITION_LENGTH } from '../extract/cutPointSearch';
 import { estimateMotionTempo } from '../extract/motionTempo';
+import {
+  BEAT_AWARE_DEFAULT,
+  beatIntervalFrames,
+  findBarBoundaryCut,
+  findBeatAwareCut,
+  type BeatAwareResult,
+  type ClipBeats,
+  type CutReport,
+} from '../extract/beatPhase';
 import type { ClipTempo } from '../tempo/tempoTypes';
-import { buildTempoPanelModel, mountTempoPanel, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
+import { buildTempoPanelModel, mountTempoPanel, NO_BEAT_MESSAGE, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
 import {
   drawingAreaFor,
   drawStickFigure,
@@ -60,6 +69,16 @@ const MARKUP = `
   <div class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</div>
   <h2>Transition settings</h2>
   <div id="proposed" class="status"></div>
+  <label>Cut style
+    <select id="sel-cut-style">
+      <option value="beat">Beat-aware</option>
+      <option value="current">Current</option>
+    </select>
+  </label>
+  <div id="cut-status" class="status" role="status"></div>
+  <div id="cut-info" class="readout"></div>
+  <div id="cut-message" class="clamp" role="status"></div>
+  <div id="bar-cut-message" class="clamp" role="status"></div>
   <div id="transition-controls" class="settings-grid">
     <label>Transition_Start (frames) <input id="in-start" type="number" step="1" /></label>
     <label>Transition_Length (frames) <input id="in-length" type="number" step="1" /></label>
@@ -124,6 +143,11 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
   let curScaleB = 1;
   let override: number | null = null;
   let settingsEdited = false;
+  // Cut style (19.6, 22.3). BEAT_AWARE_DEFAULT decides the initial proposal.
+  let cutStyle: 'beat' | 'current' = BEAT_AWARE_DEFAULT ? 'beat' : 'current';
+  let lastBeat: BeatAwareResult | null = null;
+  let cutTimer: ReturnType<typeof setTimeout> | null = null;
+  const CUT_DEBOUNCE_MS = 100;
   // Hook for task 2.33: audio flags per Clip. No audio is decoded yet.
   const hasAudio = { A: false, B: false };
   let proposed: TransitionSettings | null = null;
@@ -273,17 +297,117 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     };
   }
 
-  function proposeCut(): void {
+  /** Beats of both Clips in the frames of the scaled Clips, or null when a Clip has no Tempo_Source. */
+  function beatInputs(): { beatsA: ClipBeats; beatsB: ClipBeats; intervalFrames: number } | null {
+    if (!origA || !origB) return null;
+    const model = buildTempoPanelModel(tempoInput());
+    const va = model.a.view;
+    const vb = model.b.view;
+    const bpm = model.pair.working.bpm;
+    if (va.source === 'none' || vb.source === 'none' || bpm === null) return null;
+    return {
+      beatsA: { beatFrames: toOutputFrames(va.beatTimes, curScaleA) },
+      beatsB: { beatFrames: toOutputFrames(vb.beatTimes, curScaleB) },
+      intervalFrames: beatIntervalFrames(bpm),
+    };
+  }
+
+  function reportLine(label: string, r: CutReport): string {
+    const ms = (v: number): string => (Number.isFinite(v) ? `${v.toFixed(0)} ms` : 'n/a');
+    return `${label}: Pose_Terms ${r.poseTerms.toFixed(3)}, Beat_Phase_Term ${r.beatPhaseTerm.toFixed(3)}, ` +
+      `nearest beat: A ${ms(r.nearestBeatMsA)}, B ${ms(r.nearestBeatMsB)}`;
+  }
+
+  function showCutInfo(): void {
+    const r = lastBeat;
+    const info = q('cut-info');
+    info.textContent = '';
+    if (r && r.currentReport && r.beatAwareReport) {
+      info.textContent = `${reportLine('Current cut', r.currentReport)}\n${reportLine('Beat-aware cut', r.beatAwareReport)}`;
+    }
+    q('cut-message').textContent = !r || !r.beatTermActive ? (r ? NO_BEAT_MESSAGE : '') : (r.message ?? '');
+  }
+
+  function chosenCut(r: BeatAwareResult): TransitionSettings | null {
+    return cutStyle === 'beat' ? r.beatAwareCut : r.currentCut;
+  }
+
+  /**
+   * Runs the cut search and, unless the user edited the cut, adopts the proposal.
+   * `useBeats` false searches the Current_Cut only (used right after a Speed_Scale change,
+   * before the debounced beat-aware search runs).
+   */
+  function proposeCut(useBeats: boolean): void {
     if (!clipA || !clipB) return;
-    proposed = findCutPoint(clipA, clipB);
+    const beats = useBeats ? beatInputs() : null;
+    const res = findBeatAwareCut(clipA, clipB, {
+      beatsA: beats?.beatsA ?? null,
+      beatsB: beats?.beatsB ?? null,
+      intervalFrames: beats?.intervalFrames ?? 0,
+      beatAware: cutStyle === 'beat',
+    });
+    lastBeat = res;
+    proposed = chosenCut(res);
     const len = Math.min(DEFAULT_TRANSITION_LENGTH, MAX_TRANSITION_LENGTH, clipA.frames.length, clipB.frames.length);
     defaults = { transitionStart: 0, transitionLength: len, bStart: 0 };
-    settings = restoreProposed(proposed ?? defaults);
+    if (!settingsEdited) settings = restoreProposed(proposed ?? defaults);
+    showProposed();
+    (q('btn-restore') as HTMLButtonElement).disabled = res.currentCut === null;
+    showCutInfo();
+  }
+
+  function cancelCutTimer(): void {
+    if (cutTimer !== null) clearTimeout(cutTimer);
+    cutTimer = null;
+  }
+
+  /** Debounced (100 ms) beat-aware search after a tempo, Working_BPM, override or Beat_Offset change. */
+  function scheduleCut(): void {
+    if (!clipA || !clipB) return;
+    cancelCutTimer();
+    q('cut-status').textContent = 'updating cut';
+    cutTimer = setTimeout(() => {
+      cutTimer = null;
+      q('cut-status').textContent = '';
+      if (!clipA || !clipB) return;
+      const before = settings;
+      proposeCut(true);
+      q('bar-cut-message').textContent = '';
+      if (settings !== before) {
+        q('clamp-message').textContent = '';
+        rebuild();
+      }
+    }, CUT_DEBOUNCE_MS);
+  }
+
+  function onCutStyleChange(): void {
+    cutStyle = q<HTMLSelectElement>('sel-cut-style').value === 'current' ? 'current' : 'beat';
+    if (!lastBeat) return;
+    proposed = chosenCut(lastBeat);
     settingsEdited = false;
+    settings = restoreProposed(proposed ?? defaults!);
+    q('clamp-message').textContent = '';
+    showProposed();
+    rebuild();
+  }
+
+  function showProposed(): void {
     q('proposed').textContent = proposed
       ? `Proposed: Transition_Start ${fmt(proposed.transitionStart)}, Transition_Length ${fmt(proposed.transitionLength)}, B_Start ${fmt(proposed.bStart)}`
       : 'No valid transition found. Manual controls remain available.';
-    (q('btn-restore') as HTMLButtonElement).disabled = proposed === null;
+  }
+
+  function onBarBoundaryCut(): void {
+    if (!clipA || !clipB || !settings) return;
+    const beats = beatInputs();
+    const r = findBarBoundaryCut(clipA, clipB, beats?.beatsA ?? null, beats?.beatsB ?? null, settings);
+    q('bar-cut-message').textContent = r.message ?? '';
+    if (!r.found || !r.cut) return;
+    settings = restoreProposed(r.cut);
+    // Treated like a user choice: a later tempo change re-maps it instead of replacing it.
+    settingsEdited = true;
+    q('clamp-message').textContent = '';
+    rebuild();
   }
 
   /** Renders the panel, then rebuilds the blend only when a Speed_Scale changed. */
@@ -292,6 +416,7 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     const input = tempoInput();
     tempoPanel.update(input);
     const w = buildTempoPanelModel(input).pair.working;
+    scheduleCut();
     if (w.scaleA === curScaleA && w.scaleB === curScaleB) return;
 
     const oldA = curScaleA;
@@ -305,7 +430,7 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
       q('tempo-note').textContent = 'The speed of a clip changed, so your hand-edited cut was re-mapped to the same moments in the clips.';
     } else {
       q('tempo-note').textContent = '';
-      proposeCut();
+      proposeCut(false);
     }
     q('clamp-message').textContent = '';
     rebuild();
@@ -334,7 +459,8 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
       override = next;
       applyTempo();
     },
-    // Hooks left for tasks 2.32 (onBarBoundaryCut) and 2.33 (onAudioFile).
+    onBarBoundaryCut,
+    // Hook left for task 2.33 (onAudioFile).
   });
 
   (Object.keys(inputs) as SettingControl[]).forEach((k) =>
@@ -347,9 +473,18 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
   q('btn-play').addEventListener('click', () => { playback = play(playback); dirty = true; });
   q('btn-pause').addEventListener('click', () => { playback = pause(playback); dirty = true; });
   scrubEl.addEventListener('input', () => { playback = scrub(playback, scrubEl.valueAsNumber); dirty = true; });
+  q('sel-cut-style').addEventListener('change', onCutStyleChange);
   q('btn-restore').addEventListener('click', () => {
-    const base = proposed ?? defaults;
+    // 22.4: the Beat_Aware_Cut when one exists, otherwise the Current_Cut.
+    const aware = lastBeat?.beatTermActive ? lastBeat.beatAwareCut : null;
+    const base = aware ?? lastBeat?.currentCut ?? proposed ?? defaults;
     if (!base) return;
+    if (aware) {
+      cutStyle = 'beat';
+      q<HTMLSelectElement>('sel-cut-style').value = 'beat';
+    }
+    proposed = base;
+    showProposed();
     settings = restoreProposed(base);
     settingsEdited = false;
     q('clamp-message').textContent = '';
@@ -365,9 +500,16 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
       curScaleA = 1;
       curScaleB = 1;
       override = null;
+      cancelCutTimer();
+      cutStyle = BEAT_AWARE_DEFAULT ? 'beat' : 'current';
+      q<HTMLSelectElement>('sel-cut-style').value = cutStyle;
+      lastBeat = null;
+      settingsEdited = false;
+      q('cut-status').textContent = '';
+      q('bar-cut-message').textContent = '';
       q('tempo-note').textContent = '';
       sizeCanvases();
-      proposeCut();
+      proposeCut(false);
       q('clamp-message').textContent = '';
       playback = createPlaybackState(0);
       root.style.display = '';
@@ -383,6 +525,8 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     },
     clear(): void {
       cancelAnimationFrame(rafId);
+      cancelCutTimer();
+      lastBeat = null;
       clipA = clipB = origA = origB = null;
       curScaleA = curScaleB = 1;
       override = null;
