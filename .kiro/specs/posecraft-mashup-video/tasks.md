@@ -214,7 +214,7 @@ Rules that apply to every stage:
     - If Cut-4 is applied instead, record in `design.md` that no Beat_Detector library was added
     - _Requirements: 14.1, 21.1, 21.2, 21.4, 4.1, 42.1_
 
-  - [-] 2.27 Implement audio decoding and beat detection (Cut-4)
+  - [x] 2.27 Implement audio decoding and beat detection (Cut-4)
     - Add the chosen library as a dependency
     - Create `src/audio/audioBeat.ts` with `decodeClipAudio(file)` (local read, Usable_Audio means at least 1 second), the `AudioBeatDetector` interface, a module Web Worker implementation (truncating to 60 seconds), the confidence mapping from 2.26, and the separate-audio-file fallback logic
     - On no BPM, fall through to the next source and name the Clip. On decode failure, return a message naming the Clip and the file. On an unsupported format, return a message naming the file and the supported formats
@@ -234,13 +234,13 @@ Rules that apply to every stage:
     - Use native controls with labels and visible focus. Show failures in one live region until dismissed or a new action starts. Update within 200 ms
     - _Requirements: 5.1, 5.6, 9.1, 9.2, 9.3, 9.4, 13.5, 13.8, 16.1, 16.8, 17.1, 18.1, 18.4, 20.10, 20.11, 20.13_
 
-  - [~] 2.30 Write example tests for the tempo panel texts
+  - [x] 2.30 Write example tests for the tempo panel texts
     - A Clip with Confidence just below 0.5 shows the low-confidence message and highlights the manual controls
     - `explainFallback` for the sample pair names the Clip_BPM values, the computed scales, "both clips play at their original speed", the Bar_Boundary_Cut offer, and the Clip_BPM the beat uses with the reason (higher Confidence or override). It returns `null` when no warning applies
     - A `none` source shows the "no beat term" message. Controls have accessible names
     - _Requirements: 5.1, 9.3, 13.5, 13.8, 20.13_
 
-  - [~] 2.31 Wire tempo state and scaled Clips into the page
+  - [x] 2.31 Wire tempo state and scaled Clips into the page
     - In `src/ui/blendPage.ts` and `src/main.ts`, run the estimator when a Clip is built (without blocking input), hold `ClipTempo` per Clip and the override, run `selectWorkingBpm`, and build scaled Clips with `scaleClip`
     - Pass the scaled Clips to the Blender with the original Clip A as `referenceClip`, set `PlaybackState.length` from the scaled output, and feed the scaled Clips to the A and B views
     - Mount the tempo panel. Re-map hand-edited Transition_Settings by source time when a scale changes, and tell the user
