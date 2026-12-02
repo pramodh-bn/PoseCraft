@@ -68,7 +68,10 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 - **Speed_Scale_Range**: The closed range 0.85 to 1.15 for each Speed_Scale.
 - **Bar_Boundary_Cut**: A transition whose Transition_Start falls on the first beat of a bar of Clip A and whose B_Start falls on the first beat of a bar of Clip B, with 4 beats per bar.
 - **Tempo_Tolerance**: The largest allowed relative difference between the motion-estimate BPM and the hand-counted BPM on the sample pair. The proposed value is 3 percent.
-- **Hand_Count**: The tempo of each sample Clip counted by the owner by hand, recorded in this spec folder. No Hand_Count has been supplied so far (open question 2).
+- **Hand_Count**: The tempo of each sample Clip counted by the owner by tapping the beat with the Tap_Tempo_Button for 15 to 20 seconds while the Clip loops, recorded as a BPM per Clip in `.kiro/specs/posecraft-mashup-video/show-me/M1.md`. No Hand_Count has been supplied so far (open question 2).
+- **Standard_Tempo_Range**: One of these ranges of danceable tempo: 85 to 95 BPM (hip-hop and reggaeton), 100 to 110 BPM (afrobeats and trending short-form pop dances), 120 to 130 BPM (house, dance-pop and K-pop, with 128 BPM for EDM), 140 BPM (trap, drill and dubstep, often danced at half-time, 70 BPM), and 160 to 200 BPM (Latin).
+- **Nearest_Standard_Tempo**: The Standard_Tempo_Range that the owner picks as the closest match for a sample Clip, recorded next to the Hand_Count. The same term applies to the Standard_Tempo_Range that is nearest to a motion-estimate BPM.
+- **Octave_Error**: A motion-estimate BPM that differs from the Hand_Count by a factor of exactly 2 or exactly one half.
 - **Frankenstein_Figure**: The stitched patchwork drawing of the Skeleton, with visible seams, stitches and mismatched limb panels.
 - **Stick_Figure**: The plain stick-figure drawing defined in blend-test-page Requirement 7.
 - **Figure_Style_Toggle**: The control that switches between the Frankenstein_Figure and the Stick_Figure.
@@ -373,14 +376,15 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 
 #### Acceptance Criteria
 
-1. WHEN the owner supplies a Hand_Count for a sample Clip, THE project SHALL record the Hand_Count in `.kiro/specs/posecraft-mashup-video/show-me/M1.md` and in an appendix of this spec.
+1. WHEN the owner supplies a Hand_Count for a sample Clip, THE project SHALL record in `.kiro/specs/posecraft-mashup-video/show-me/M1.md` for that Clip the method used (tap count with the Tap_Tempo_Button over 15 to 20 seconds of the looping Clip), the BPM, the Nearest_Standard_Tempo with its Standard_Tempo_Range, and the date of the count, and SHALL record the BPM in an appendix of this spec.
 2. WHEN a Hand_Count exists for a sample Clip and the Motion_Tempo_Estimator runs on that Clip, THE Motion_Tempo_Estimator SHALL produce a BPM within the Tempo_Tolerance of the Hand_Count of that Clip.
 3. WHEN a Hand_Count exists for both sample Clips, THE project SHALL include an automated test that runs the Motion_Tempo_Estimator on both sample Clip files and checks criterion 2.
-4. IF the BPM differs from the Hand_Count by more than the Tempo_Tolerance by exactly a factor of 2, THEN THE project SHALL record that a half-time or double-time error occurred and SHALL report whether the x2 or /2 control corrects the result.
+4. IF the BPM is an Octave_Error against the Hand_Count, THEN THE project SHALL report the result as an Octave_Error and not as a pass, and SHALL report whether the x2 or /2 control corrects the result.
 5. FOR ALL pairs of Clips with a Clip_BPM inside 60 to 180, THE Mashup_App SHALL select a Working_BPM equal to that Clip_BPM and both Speed_Scale values equal to 1 when the two Clip_BPM values are equal (identity property of the selection).
 6. THE M1 Show_Me_Check SHALL record that no Hand_Count has been supplied for as long as that is the case, and SHALL show the estimated BPM and the Confidence of each sample Clip.
-7. THE project SHALL NOT mark the M1 acceptance check of criteria 2 and 3 as passed, and SHALL NOT mark Stage M1 as done, until the owner has supplied a Hand_Count for both sample Clips, and SHALL NOT invent a Hand_Count.
+7. THE project SHALL NOT mark the M1 acceptance check of criteria 2 and 3 as passed, and SHALL NOT mark Stage M1 as done, until the owner has supplied a Hand_Count and a Nearest_Standard_Tempo for both sample Clips, and SHALL NOT invent a Hand_Count or a Nearest_Standard_Tempo.
 8. FOR ALL pairs of Clips with a Clip_BPM inside 40 to 240, every Speed_Scale that THE Mashup_App applies SHALL lie inside the Speed_Scale_Range (range property of the selection).
+9. WHEN a Hand_Count and a Nearest_Standard_Tempo exist for a sample Clip, THE M1 Show_Me_Check SHALL show for that Clip the estimated BPM next to the Standard_Tempo_Range nearest to the estimate, and SHALL state whether the estimate lies in the same Standard_Tempo_Range as the owner's Nearest_Standard_Tempo.
 
 ## Stage M2: Frankenstein figure and comparison view
 
@@ -628,7 +632,7 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 Status key: **Answered** means the owner has answered. **Open** means no answer is recorded.
 
 1. **Primary user. Answered.** Owner's answer, verbatim: "wanna be TikTok stars". Recorded in the Introduction: the primary user is the aspiring TikTok star (short-form dance creator), and choreographers are secondary.
-2. **Hand-counted tempo of the sample pair. No answer given, still open, blocks only the M1 acceptance check.** Owner's reply, verbatim: "no comments". No Hand_Count has been supplied, and none is invented. The program computes and displays its estimate with a Confidence (Requirement 3.4), and the Hand_Count check of Requirement 23 stays in place. Question: What is the hand-counted BPM of `a.json` and of `b.json`? It is needed before Stage M1 can pass (Requirement 23.7).
+2. **Hand-counted tempo of the sample pair. Method decided, numbers still to be supplied, blocks only the M1 acceptance check.** Method answer, owner's words: "approve the suggest A and C". Method A: the owner taps the beat with the Tap_Tempo_Button for 15 to 20 seconds per sample Clip (the Clips loop) and records the BPM per Clip. The motion estimate must lie within the Tempo_Tolerance of that count, and a result at exactly double or half is reported as an Octave_Error and not as a pass, with the x2 and /2 control as the remedy. Method C: alongside it, the owner records the Nearest_Standard_Tempo for each Clip from the Standard_Tempo_Range list in the Glossary, and the report shows the estimate next to its nearest standard tempo and whether the estimate lies in the same range as the owner's pick. Both are recorded in `show-me/M1.md` with the method (tap count), the BPM, the Nearest_Standard_Tempo and range, and the date (Requirement 23.1). The actual numbers have not been supplied, and none is invented. The program computes and displays its estimate with a Confidence (Requirement 3.4), and the check of Requirement 23 stays in place. Question: What are the tapped BPM and the Nearest_Standard_Tempo of `a.json` and of `b.json`? They are needed before Stage M1 can pass (Requirement 23.7).
 3. **Tolerance for the motion estimate against the hand count.** Is a Tempo_Tolerance of 3 percent acceptable? (Proposed value.)
 4. **Tolerance for generated-beat BPM.** Is a Backing_Beat_Tolerance of 1 percent acceptable? (Proposed value.)
 5. **Tolerance for the pose-term worsening.** Is a Pose_Term_Tolerance of 10 percent acceptable? (Proposed value.)
