@@ -22,6 +22,12 @@ export const MANUAL_BPM_MAX = 240;
 export const MOTION_BPM_MIN = 60;
 /** Highest BPM a motion estimate may return. */
 export const MOTION_BPM_MAX = 180;
+/**
+ * Raw `@audio/beat` confidence that maps to Confidence 1 (design, Spike 2 "Confidence
+ * calibration"). Measured on 5 synthetic songs (raw 0.16 to 0.28) and 2 real clips
+ * (0.06 to 0.09). Provisional: re-check when real clips with a known tempo arrive.
+ */
+export const AUDIO_CONFIDENCE_FULL = 0.3;
 /** Beat_Offset is limited to -BEAT_OFFSET_LIMIT_MS..BEAT_OFFSET_LIMIT_MS. */
 export const BEAT_OFFSET_LIMIT_MS = 500;
 
