@@ -137,7 +137,7 @@ Rules that apply to every stage:
     - Use only Clip_BPM values, their Octave_Alternatives and the user override
     - _Requirements: 10.1, 10.2, 13.9, 13.10, 16.7, 16.9, 20.1, 20.2, 20.3, 20.7, 20.9, 20.10, 20.12_
 
-  - [-] 2.15 Write example tests for Working_BPM selection, including the sample-pair fallback
+  - [x] 2.15 Write example tests for Working_BPM selection, including the sample-pair fallback
     - Regression guard: with the sample pair's estimator output, the selection reproduces the documented out-of-range fallback (both scales 1, warning with the computed scales, Bar_Boundary_Cut offered, Working_BPM equal to the higher-Confidence Clip's Clip_BPM)
     - Cover the tie-break order, the single-Clip rule, the no-Clip rule, an override inside and outside the range, and a manual Clip without alternatives
     - Cover that equal Clip_BPM values give that BPM with both scales 1
@@ -178,7 +178,7 @@ Rules that apply to every stage:
     - Apply the term only when both Clips have a Tempo_Source other than `none`. Keep the Fit_Constraint and unfilled-frame rule
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.7, 8.3_
 
-  - [~] 2.23 Add the bar-boundary cut
+  - [x] 2.23 Add the bar-boundary cut
     - Add bar boundaries (every 4th beat from the first beat) and the bar-boundary objective to `src/extract/beatPhase.ts`, with the Fit_Constraint
     - Report "not enough beats" and keep the previous cut when no pair qualifies
     - _Requirements: 20.3, 20.4_
@@ -204,7 +204,7 @@ Rules that apply to every stage:
     - Add a Vitest check that the script's output is deterministic, that each file is a valid WAV of 15 to 30 seconds, and that the manifest beat times match the manifest BPM
     - _Requirements: 4.1, 21.1, 42.1_
 
-  - [~] 2.26 Compare the beat-detection libraries on audio input (Cut-4, the first audio sub-task, depends on 2.41)
+  - [x] 2.26 Compare the beat-detection libraries on audio input (Cut-4, the first audio sub-task, depends on 2.41)
     - The design owes this comparison (Requirement 21.1). Use the synthetic songs from task 2.41 as the audio inputs, plus the sample clips (note in the record that the sample clips have no audio, so they give no audio result). Record the songs as "synthetic songs (owner-requested)"
     - Still ask the owner for real audio-bearing dance clips the owner owns (at least 2), without blocking on the answer. Do not commit those clips. If they arrive, add their results to the record, and say that the synthetic songs do not replace a real clip for the judged check
     - Install `web-audio-beat-detector` and `@audio/beat` in a temporary folder outside the project, run both on the songs (and on any real clips), and compare BPM, beat times, time taken and failures
@@ -214,7 +214,7 @@ Rules that apply to every stage:
     - If Cut-4 is applied instead, record in `design.md` that no Beat_Detector library was added
     - _Requirements: 14.1, 21.1, 21.2, 21.4, 4.1, 42.1_
 
-  - [~] 2.27 Implement audio decoding and beat detection (Cut-4)
+  - [-] 2.27 Implement audio decoding and beat detection (Cut-4)
     - Add the chosen library as a dependency
     - Create `src/audio/audioBeat.ts` with `decodeClipAudio(file)` (local read, Usable_Audio means at least 1 second), the `AudioBeatDetector` interface, a module Web Worker implementation (truncating to 60 seconds), the confidence mapping from 2.26, and the separate-audio-file fallback logic
     - On no BPM, fall through to the next source and name the Clip. On decode failure, return a message naming the Clip and the file. On an unsupported format, return a message naming the file and the supported formats
@@ -226,7 +226,7 @@ Rules that apply to every stage:
     - Run the detector once on the 2 real audio clips from 2.26 outside the repository, and note the result for `show-me/M1.md`
     - _Requirements: 14.1, 14.2, 14.4, 15.1, 15.3, 5.2_
 
-  - [~] 2.29 Build the tempo panel
+  - [x] 2.29 Build the tempo panel
     - Create `src/ui/tempoPanel.ts`, rendered from one function of both ClipTempo states, the override and the audio flags
     - Per Clip: Tempo_Source, Clip_BPM (labelled "estimate" for a motion estimate), Confidence, tap button, BPM field, x2, /2, Beat_Offset slider with reset, source selector, low-confidence message, "no beat term, current cut kept" message
     - Per pair: Working_BPM, automatic or user-set, Speed_Scale_A and B, Total_Scaling, the Clip it derives from, pair-level tap, BPM field, x2, /2 and reset-to-automatic, and the out-of-range warning
