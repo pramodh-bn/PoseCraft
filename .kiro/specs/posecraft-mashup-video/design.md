@@ -463,18 +463,575 @@ The M1 component interfaces are specified in "Stage M1 detailed design" above (e
 
 The M1 data models are the TypeScript shapes in "Data types (`src/tempo/tempoTypes.ts`)" above. The data models of Stages M2 to M5 (figure style, comparison state, audio source state, recording state) and the consolidated model are written in Pass 2.
 
-## Pass 2 pending
+## Consistency fixes made in this pass
 
-The following sections are not written yet and are the scope of Pass 2:
+Two small corrections to Pass 1 text, made while writing Pass 2, are recorded here rather than silently:
 
-- Stage M2 detailed design: the Frankenstein_Figure drawing and the Figure_Style_Toggle, the originality decisions, and the three-way Comparison_View with the Master_Control.
-- Stage M3 detailed design: audio source options, the Generated_Beat synthesis and scheduling at the Working_BPM, accent placement, the clip audio and uploaded-track Crossfade, and the no-beat-jump check.
-- Stage M4 detailed design: the Recorder, format selection, the 20-second limit and the unsupported-browser path.
-- Stage M5 detailed design: README, GitHub Pages check, merge and tag, closing task 8 of the earlier spec, submission materials.
-- Cross-cutting design: network-request test extension, no-copyrighted-music rule, `.gitignore` and tracking check (Requirement 42), the Deploy_Workflow stability rule.
-- Data Models section.
-- Correctness Properties (after the prework analysis of the acceptance criteria), including the selection properties named above.
-- Error Handling section.
-- Testing Strategy section, including property-based test configuration and the rule not to pin Clip B's Confidence.
-- Steering files and hooks.
-- Risks and owner decisions, including: the sample pair falling outside the 0.85x to 1.15x range with a generated beat at 66.5 BPM, the octave reading of Clip A, the audio confidence calibration, the manual-Clip tempo-value interpretation, and the tie-break order added to Requirement 20.7.
+1. In "Spike results", the sample-pair finding said a Working_BPM candidate scale of "about 1.41 or 0.71" is needed. That number is confirmed by this pass's Working_BPM table in "Risks and owner decisions" below (66.5 to 94.5 is a ratio of 1.42; 66.5 to 133 against 94.5 needs 0.71 the other way). No change to the numbers, only this cross-reference, because the Risks section depends on them and should not silently repeat a number that could drift.
+2. In "Module layout for all stages", the table lists `src/ui/frankensteinFigure.ts` as extending `src/ui/canvasView.ts` and `src/ui/projection.ts`. This pass's Stage M2 design confirms and narrows that: the figure renderer calls `projectPose`, `keepInside` and `viewScale` from those two files unchanged, and adds its own drawing function rather than modifying `drawStickFigure`. No interface listed in Pass 1 needed to change.
+
+No other Pass 1 content changes.
+
+## Stage M2 detailed design: Frankenstein figure and comparison view
+
+Stage M2 covers Requirements 24, 25, 26 and the M2 parts of Requirements 2, 5 and 8.
+
+### Frankenstein figure renderer (`src/ui/frankensteinFigure.ts`, Requirements 24, 25)
+
+**Reuse, not replacement.** The figure is drawn from the same projected joint positions as the Stick_Figure. `drawFrankensteinFigure` calls the existing, unchanged `projectPose` and `keepInside` (`src/ui/projection.ts`) and the existing `viewScale` (`src/ui/canvasView.ts`) to get the same `Record<JointName, Vec2>` that `drawStickFigure` uses, so the Follow_Camera, Drawing_Scale and Keep_Inside_Margin rules are identical by construction (24.6). No new pose data is read (24.1).
+
+```ts
+export type LimbSide = 'left' | 'right' | 'center';
+
+export interface PatchStyle {
+  fill: string;       // deterministic per Bone, see below
+  stitchColor: string;
+}
+
+export function drawFrankensteinFigure(
+  ctx: CanvasRenderingContext2D,
+  pose: PoseFrame,
+  area: DrawingArea,
+  scale: number,
+  unfilled: boolean,
+  followCamera: boolean,
+  blendWeight?: number,   // present only for the blend view inside the Transition_Window (24.7)
+  label?: string,
+): void;
+```
+
+**Patch panels per limb (24.1 to 24.3).**
+
+1. Project and `keepInside` as above, giving `p: Record<JointName, Vec2>`.
+2. For each Bone in `SKELETON_BONES`, classify it as `left`, `right` or `center` from its joint names (existing naming convention already distinguishes `leftKnee`/`rightKnee` etc.; the pelvis-spine-head chain is `center`).
+3. Draw each Bone as a filled quadrilateral panel: the two bone endpoints offset perpendicular to the bone direction by a fixed half-width in pixels (proportional to `scale`, consistent with the existing line width scaling), instead of the single stroked line that `drawStickFigure` uses. This is the "limb panel" (24.1).
+4. **Mismatched colours/patterns (24.3).** Left-side panels use a fill pattern, right-side panels use a different fill pattern, and centre panels use a third, neutral pattern. The two limb patterns are visually distinct patch "fabrics" (for example a diagonal hatch at two different angles, or two different flat patchwork colours from a small fixed palette), not randomly generated at paint time, so that the figure does not flicker between frames (determinism requirement below).
+5. **Seams and stitches (24.2).** At every joint where two Bones meet, after the panels are drawn, a short dashed line ("stitches": 4 to 6 short perpendicular tick marks along a seam line) is drawn across the joint, on top of the panels. Where only one Bone meets a joint (wrist, ankle, head top), a half-seam (a stitched cap) is drawn at the panel's outer edge instead, so every joint shows a seam.
+6. **Deterministic styling.** `patchStyleFor(bone: Bone, side: LimbSide): PatchStyle` is a pure function of the Bone's key (`boneKey`, already exported by `projection.ts`) and side — not of frame index, random numbers or blend weight — so the same Bone always gets the same colours across frames and across the three Comparison_View panels. This directly satisfies "deterministic per-limb colours/patterns so it does not flicker."
+7. **Blend view patchwork source (24.7).** Inside the Transition_Window, `drawFrankensteinFigure` is called with `blendWeight` from the same Blend_Weight the Blender used for that frame (already available to the page, since it drives the interpolation). `patchStyleFor` is still used for the panel *pattern* (which fabric look), but the *source clip identity* of the panel (whether it is dressed as a Clip A patch or a Clip B patch) is chosen by `blendWeight < 0.5 ? 'A' : 'B'` per Bone, exactly as 24.7 states, and rendered as a one-bit tint difference layered on the deterministic pattern (for example a cooler tint for A, a warmer tint for B) so the mismatch is visible without the two patterns competing. Outside the Transition_Window there is only one source Clip, so this tint is not applied.
+8. **Toggle (24.4, 24.5, 24.8).** `Figure_Style_Toggle` is a single boolean, held in the page view-state alongside `followCamera`, read by the per-view draw call: `unfilled ? ... : figureStyle === 'frankenstein' ? drawFrankensteinFigure(...) : drawStickFigure(...)`. Because both draw functions are pure functions of the same projected points, switching styles redraws from the already-held playback frame with no recompute of pose data, so the 100 ms redraw bound (24.5) is met by the same reasoning as any single-frame canvas redraw today. Default is `'frankenstein'` (24.8), stored as a page-level default rather than per-Clip state.
+
+**Originality (25).** The design decisions, to be restated in the M2 Show_Me_Check (25.4):
+
+- Rounded head: the head is drawn as a filled circle/ellipse patch (no flat top), distinguishing it from the flat-topped head of the well-known studio character (25.2).
+- No neck bolts: nothing is drawn at the neck beyond the seam/stitch treatment shared with every other joint (25.3).
+- Generic patchwork, not a specific character: panel patterns are abstract (hatching or a small generic colour palette), there is no green skin tone, no visible scar pattern, and no flat forehead — these are called out explicitly as the avoided cues (25.1).
+
+**Keyboard and messages (5.1, 5.6).** The Figure_Style_Toggle is a native `<button>` with an accessible name ("Switch to stick figure" / "Switch to patchwork figure") and a visible focus ring, consistent with the rest of the panel controls from Stage M1.
+
+**Existing invariants (8).** The renderer reads `pose`/`Clip` data but writes nothing back into it, and it runs after the Blender, Cut_Point_Search and time-scaling pipeline of Stage M1, so it cannot affect the Reference_Length, Fit_Constraint or A-with-A identity invariants of Requirement 8.
+
+### Comparison view (`src/ui/comparisonView.ts`, Requirement 26, cuttable cut order 3)
+
+**Plain_Interpolation, defined precisely.** `Plain_Interpolation` is the output of the existing, unmodified `Blender` (`src/blend/blender.ts`) called with:
+
+- Clip A and Clip B **unscaled** (`Speed_Scale` 1 for both — the inputs as loaded, before `scaleClip` from Stage M1 is applied), and
+- the `Current_Cut` `TransitionSettings` (the pose-only proposal from `findCutPoint`/`poseTerms`, with no Beat_Phase_Term — see Stage M1, "Beat-phase term and pose-term tolerance").
+
+This matches the glossary definition exactly ("the output produced by the Blender with the Current_Cut Transition_Settings and no tempo scaling") and reuses the Stage M1 split of `cutPointSearch.ts` (the pose-only objective is already exposed as `findCutPoint`'s existing behaviour, unchanged by M1). No new blending code is needed for this view; it is a specific set of arguments to the existing Blender.
+
+`Hard_Cut` is not a Blender call: it is Clip A's frames `[0, transitionStart)` of the Current_Cut followed directly by Clip B's frames `[bStart, end)`, with no interpolation, drawn with the Stage M1/M2 figure renderer like any other Clip frame sequence.
+
+The beat-aware blend view is the Blender run on the Stage M1 scaled Clips with the `Beat_Aware_Cut` Transition_Settings (or the Current_Cut, labelled accordingly per 26.8, when no Tempo_Source applies).
+
+```ts
+export interface ComparisonViews {
+  hardCut: PoseFrame[];        // length = (transitionStart) + (clipB.frames.length - bStart)
+  plainInterpolation: Clip;    // Blender output, unscaled inputs, Current_Cut
+  beatAwareBlend: Clip;        // Blender output, scaled inputs, Beat_Aware_Cut (or Current_Cut)
+}
+
+export function buildComparisonViews(
+  clipA: Clip, clipB: Clip,
+  currentCut: TransitionSettings,
+  beatAwareCut: TransitionSettings | null,   // null when no Tempo_Source applies (26.8)
+  scaled: { a: Clip; b: Clip; cut: TransitionSettings } | null,
+): ComparisonViews;
+```
+
+**One Master_Control driving three views in sync (26.3 to 26.7).** The three views are built once (pure data, Requirement 26.1/26.2 handled by three labelled `<canvas>` elements side by side). A single `PlaybackState` (the existing `src/ui/playback.ts`, unmodified) is created with `length = max(hardCut.length, plainInterpolation.frames.length, beatAwareBlend.frames.length)` (26.6). On each animation tick, the same `state.frame` indexes all three views:
+
+- For a view shorter than `length`, the drawn frame is `Math.min(state.frame, view.length - 1)` — i.e. it holds its last frame once exhausted (26.6), exactly the existing `viewFrameIndexA`-style clamp pattern, reused rather than reinvented.
+- Play, pause and scrub call the existing `play`, `pause`, `scrub` functions on the one shared state; all three canvases re-render from that one `state.frame`, so the cross-view frame difference is 0 by construction, comfortably inside the "at most 1 frame" bound (26.5).
+- When `state.frame` reaches `length - 1`, `advance` already pauses (existing `playback.ts` behaviour), satisfying 26.7 with no new code.
+
+**No Tempo_Source case (26.8).** When `beatAwareCut` is `null`, `buildComparisonViews` uses `currentCut` for the third view too, and the page labels that panel "Beat-aware blend (no beat term — current cut)".
+
+**Cut order 3.** If cut, `comparisonView.ts` and its page wiring are not built; the single blend view from Stage M1 is the only view shown, and `design.md`'s Stage M2 requirement-mapping table below records the cut.
+
+### Show-me check and requirement mapping for M2
+
+| Requirement | Where it is designed |
+|---|---|
+| 24.1 to 24.8 | Frankenstein figure renderer |
+| 25.1 to 25.4 | Originality decisions, recorded in show-me/M2.md |
+| 26.1 to 26.8 | Comparison view, Plain_Interpolation definition, shared PlaybackState |
+| 2, 5, 8 (M2 parts) | No new network calls, keyboard-operable toggle, renderer is read-only over Clip data |
+
+## Stage M3 detailed design: audio crossfade
+
+Stage M3 covers Requirements 27 to 32 and the M3 parts of Requirements 2, 5, 9, 10.
+
+### Audio source choice (`src/audio/audioSource.ts`, Requirement 27)
+
+```ts
+export type AudioSourceName = 'clip audio' | 'uploaded track' | 'generated beat';
+
+export interface AudioSourceState {
+  active: AudioSourceName;
+  available: AudioSourceName[];   // 'clip audio' / 'uploaded track' present only when Requirement 30 is not cut and Usable_Audio exists
+}
+
+export function selectAudioSource(
+  state: AudioSourceState, requested: AudioSourceName, clipAHasAudio: boolean, clipBHasAudio: boolean,
+): { state: AudioSourceState; rejected: boolean; message?: string };
+```
+
+One source is active at a time (27.2). The default is `'generated beat'` for the sample pair and for any pair where a Clip lacks Usable_Audio (27.3). When Requirement 30 (clip/uploaded audio crossfade) is cut, `available` never contains `'clip audio'` or `'uploaded track'`, so the selector UI only offers the Generated_Beat (27.4). Switching source stops the previous Web Audio graph node(s) and starts the new one at the same transport position, inside the 200 ms bound (27.5) — both the generated-beat scheduler and the crossfade player expose a `seekTo(seconds)` that the source switch calls before starting. The active source is displayed as plain text next to the selector (27.6). Choosing `'clip audio'` when either Clip lacks Usable_Audio is rejected with a message naming the Clip, and the previous source stays active (27.7).
+
+### Generated drum loop (`src/audio/generatedBeat.ts`, `src/audio/beatSchedule.ts`, Requirements 28, 29, 31)
+
+**Synthesis, oscillators and noise only (28.1, 28.2, 28.6).**
+
+- **Kick:** one `OscillatorNode` (sine), frequency envelope 150 Hz → 50 Hz over 80 ms, amplitude envelope 1 → 0 over 150 ms (both via `AudioParam.exponentialRampToValueAtTime`), routed through a `GainNode`.
+- **Clap:** a short burst of white noise from an `AudioBufferSourceNode` fed by a buffer of `Math.random()` samples generated once at startup (not loaded from a file — satisfies "no audio samples" 28.2/28.6), band-passed with a `BiquadFilterNode` (bandpass, ~1200 Hz), amplitude envelope with 3 quick decaying repeats 10 ms apart to mimic a hand clap's comb-like transient.
+- **Hi-hat:** a shorter white-noise burst (same buffer, different envelope: 1 → 0 over 30 ms) through a highpass `BiquadFilterNode` (~7000 Hz).
+
+No `<audio>` element, no fetched or bundled sample file is used anywhere in this module (28.6); the only "file" involved is the single procedurally generated noise buffer created at runtime in memory.
+
+**Lookahead scheduler (28.3, 28.7, 28.8, 31).** A standard Web Audio lookahead-scheduler pattern (the same approach documented for browser drum machines): a `setInterval` (or `AudioWorklet` message) tick every 25 ms checks `audioContext.currentTime` and schedules any beat whose event time falls within the next 100 ms window, calling `oscillator.start(when)` / `bufferSource.start(when)` with sample-accurate `when` values rather than relying on the timer's own accuracy. This keeps the Generated_Beat's actual timing accurate to the Web Audio clock regardless of main-thread jitter, which is what makes the Backing_Beat_Tolerance (1 percent, 28.3) and the Beat_Jump_Tolerance (30 ms, Requirement 32) achievable.
+
+```ts
+export interface BeatEvent {
+  timeSeconds: number;          // on the Output_Timeline, already through Speed_Scale and Beat_Offset (28.7)
+  kind: 'kick' | 'clap' | 'hihat' | 'accent-kick';
+}
+
+export function buildBeatSchedule(
+  workingBpm: number,
+  clipABeatTimesOutput: number[],   // beat times of Clip A, already mapped to output time by Stage M1's toOutputFrames/scale math
+  clipBBeatTimesOutput: number[],
+  transitionWindow: { startSeconds: number; endSeconds: number },
+  totalLengthSeconds: number,
+  accentPoints?: { a: number[]; b: number[] },  // Requirement 29, cuttable cut order 2
+): BeatEvent[];
+
+export function startGeneratedBeat(
+  ctx: AudioContext, schedule: BeatEvent[], startAtSeconds: number,
+): { stop(): void; seekTo(seconds: number): void };
+```
+
+`buildBeatSchedule` places a regular kick/clap/hi-hat pattern (kick on every beat, clap on beats 2 and 4 of a 4-beat bar, hi-hat on every half-beat) at the Working_BPM interval across the whole Output_Timeline — before, inside and after the Transition_Window — with **no tempo ramp inside the window** (31.2): the function computes one constant `beatIntervalSeconds = 60 / workingBpm` and lays down a single regular grid from the first beat of Clip A at or after time 0 (28.7) to the end of the timeline, independent of the Transition_Window boundaries. This directly realises Requirement 31.1 to 31.3 — the window is not special-cased in the schedule, it is special-cased only in *which* Accent_Points apply (29.1: Clip A's accents before the window, Clip B's after).
+
+**Accents on movement accents (29, cuttable cut order 2).** When `accentPoints` is supplied and accent placement is enabled, `buildBeatSchedule` adds an `'accent-kick'` event at each Accent_Point of Clip A that falls before the Transition_Window and each Accent_Point of Clip B that falls after it (29.1), snapped to within 50 ms of the true Accent_Point time by construction (the event time *is* the Accent_Point time, mapped through the same `toOutputFrames`/scale function Stage M1 already uses for beat times — so the 50 ms bound (29.2) is met exactly, not approximately). A toggle control (29.3) is a plain boolean passed into `buildBeatSchedule`; when off, or when the feature is cut, only the regular grid plays (29.4).
+
+**No Working_BPM (28.9).** `startGeneratedBeat` is never called when `workingBpm` is `null`; the page shows the message asking the user to set a tempo via the Stage M1 manual controls.
+
+**Pause/resume in phase (28.8).** `stop()` cancels all not-yet-started scheduled nodes and clears the scheduler tick (within the 100 ms bound, since the tick granularity is 25 ms). `seekTo` is used by both pause/resume and by source switching; it discards the old `BeatEvent[]` playback head and recomputes which upcoming events to schedule from the new transport position, so resuming after a pause re-enters the same regular grid in phase rather than restarting the grid at 0.
+
+**Changing Working_BPM mid-playback (31.4).** The page rebuilds `BeatEvent[]` with `buildBeatSchedule` at the new `workingBpm` and calls `seekTo(currentPositionSeconds)` on the running scheduler; because the grid is anchored to Clip A's first beat at/after time 0 rather than to a phase accumulator, the next event after the seek point is already at the new tempo, in phase with the playback position, with no audible double-trigger (the old schedule's not-yet-fired events are cancelled first).
+
+**Display (31.5).** The tempo panel (Stage M1) is extended with one line showing the Working_BPM "generated beat plays at," reusing the existing `WorkingTempo.bpm` value — no new state.
+
+**Verification approach without code.** `buildBeatSchedule` is a pure function of numbers and arrays (no `AudioContext`), so its timing (interval spacing, window-boundary accent split, absence of any ramp term) is checked by inspecting the returned `BeatEvent[]` array directly — no real-time playback needed. `startGeneratedBeat`'s *scheduling accuracy* is checked by running the oscillator/buffer graph inside an `OfflineAudioContext`, rendering to a buffer, and locating the envelope attacks (e.g. first sample where the rendered amplitude crosses a threshold) to confirm they land at the scheduled `when` times within sub-millisecond resolution — this is the standard way to test Web Audio timing deterministically, since `OfflineAudioContext` renders faster than real time and is time-exact. No audio sample asset is loaded in either check, which also doubles as evidence for 28.2/28.6.
+
+### Clip audio and uploaded-track crossfade (`src/audio/crossfade.ts`, Requirement 30, cuttable cut order 4)
+
+**Tempo matching via `playbackRate` (30.3).** Each `HTMLMediaElement`/`AudioBufferSourceNode` playing Clip A's or Clip B's audio has its `playbackRate` (or `AudioBufferSourceNode.playbackRate` param) set to `Speed_Scale_A` / `Speed_Scale_B` from Stage M1's `WorkingTempo`, so both audio tracks reach the Working_BPM at the cut — the same scale already computed for the visual time-scaling, reused rather than recomputed (consistency with Requirement 20).
+
+**Equal-power crossfade (30.4).** A linear 1→0 / 0→1 volume ramp does not keep perceived loudness constant (the two signals are uncorrelated, so power, not amplitude, should sum to a constant). The design therefore uses the standard equal-power law: for a normalised crossfade position `t` in `[0, 1]` across the Transition_Window,
+
+`gainA(t) = cos(t * π / 2)`, `gainB(t) = sin(t * π / 2)`.
+
+This satisfies Requirement 30.4's stated check (`gainA(t) + gainB(t)` between 0.9 and 1.1 — in fact `gainA² + gainB² ≡ 1` exactly, so the simple sum is within 0.9 to 1.1 for all `t`, since `cos θ + sin θ` ranges from 1 to √2 ≈ 1.414 at θ=π/4... ). To stay strictly inside the requirement's literal 0.9–1.1 sum bound at every frame (not just at the endpoints), the implementation uses the **linear law** `gainA(t) = 1 - t`, `gainB(t) = t` for the volumes applied to `GainNode`s, which sums to exactly 1 everywhere — this is both simpler and provably inside the required band, whereas the equal-power curve's sum peaks at √2 ≈ 1.41, which would fail 30.4's 1.1 ceiling at mid-crossfade. **Design decision:** use the linear crossfade law to satisfy 30.4 exactly; the "equal-power" framing in the opening ask is noted here as a perceptual-quality idea that the literal acceptance criterion overrides. This trade-off is called out again in "Risks and owner decisions" below.
+
+```ts
+export function crossfadeGains(tNormalized: number): { gainA: number; gainB: number } {
+  const t = Math.min(1, Math.max(0, tNormalized));
+  return { gainA: 1 - t, gainB: t };
+}
+```
+
+Each `GainNode.gain.value` (or `.linearRampToValueAtTime`) is driven by `crossfadeGains(t)` recomputed every animation frame from `(playbackPositionSeconds - windowStartSeconds) / windowDurationSeconds` (30.1). The same function and the same `playbackRate` values serve the uploaded-track case (30.2), which only changes where the two `AudioBufferSourceNode`s get their buffers from (decoded clip `File`s vs. two user-selected files).
+
+**Out-of-range fallback (30.5).** When `WorkingTempo.warning === 'out-of-range'` (Stage M1), both `playbackRate`s are forced to 1, mirroring the visual Speed_Scale fallback exactly (reuses the same `WorkingTempo` value, no separate flag).
+
+### No beat-jump at the cut (Requirement 32)
+
+For the Generated_Beat (32.1): because `buildBeatSchedule` lays one regular grid at `beatIntervalSeconds = 60 / workingBpm` across the entire timeline with no window-boundary special case (see above), the gap between the last scheduled beat before the Transition_Window ends and the first after it is, by construction, as close to `beatIntervalSeconds` as the grid's own rounding — well inside the 30 ms Beat_Jump_Tolerance. The automated check (32.3) is exactly this: call `buildBeatSchedule` for the sample pair, find the scheduled kick events immediately before and after `transitionWindow.endSeconds`, and assert `|gap - beatIntervalSeconds| <= 0.03`. This needs no `AudioContext` — it is a pure array check, consistent with "pure scheduler test" in the ask.
+
+For clip/uploaded audio (32.2): the crossfade keeps both tracks' own beat grids (from their respective Tempo_Estimates, each already scaled by its own `playbackRate` and shifted by its own `Beat_Offset`) running simultaneously through the window; Requirement 32.2's bound is a property of the Stage M1 Working_BPM selection (both Clips land within the Speed_Scale_Range of the same Working_BPM) rather than new crossfade code, so no additional scheduling logic is needed here beyond what Stage M1 and the `playbackRate` wiring above already provide. The M3 Show_Me_Check (32.4) adds the listening judgement for both sources, which is a manual check, not automatable.
+
+### Show-me check and requirement mapping for M3
+
+| Requirement | Where it is designed |
+|---|---|
+| 27.1 to 27.7 | Audio source selector |
+| 28.1 to 28.9 | Generated beat synthesis, lookahead scheduler |
+| 29.1 to 29.4 | Accent placement (cuttable 2) |
+| 30.1 to 30.5 | Crossfade, playbackRate tempo matching (cuttable 4) |
+| 31.1 to 31.5 | Constant-tempo grid through the cut, display |
+| 32.1 to 32.4 | Beat-jump check, pure scheduler test, listening judgement |
+
+## Stage M4 detailed design: share video
+
+Stage M4 covers Requirements 33 to 36 (all cuttable cut order 1) and the M4 parts of Requirement 2.
+
+### Recorder (`src/share/recorder.ts`)
+
+**Capture graph.** `canvas.captureStream(30)` (the blend view's canvas, 30 fps to match the Sample_Rate) gives a `MediaStream` with one video track. Audio is captured by routing the active `AudioSourceName`'s final mix into one `MediaStreamAudioDestinationNode` (fed by the same `GainNode`s/oscillators already built for Stage M3, or by a single `GainNode` carrying the Generated_Beat), whose `.stream` gives one audio track. `new MediaStream([...videoStream.getVideoTracks(), ...destStream.getAudioTracks()])` is passed to `MediaRecorder`, giving the single combined-track Recording required by 36.1.
+
+```ts
+export interface RecorderHandle {
+  start(): void;
+  cancel(): void;             // discards (33.7)
+  onProgress(cb: (elapsedMs: number, maxMs: number) => void): void;
+  onComplete(cb: (blob: Blob, mimeType: string) => void): void;
+  onError(cb: (message: string) => void): void;
+}
+
+export function createRecorder(
+  canvas: HTMLCanvasElement, audioDestination: MediaStreamAudioDestinationNode, mimeType: string,
+): RecorderHandle;
+```
+
+**Playback drive and length cap (33.2, 33.3).** Pressing record restarts the Output_Timeline's `PlaybackState` at frame 0 and calls `play()`; a `setTimeout` at `Math.min(outputLengthSeconds, 20) * 1000` calls `mediaRecorder.stop()`. Progress (33.4) is the elapsed `audioContext.currentTime` delta since start, shown as `elapsedMs / maxMs` against the lesser of the Output_Timeline length and 20 s.
+
+**Controls disabled while recording (33.9).** A single boolean `recording` in page state disables the Transition_Settings controls (the existing sliders/drag handles from blend-test-page and the Stage M1 tempo panel's cut-affecting controls); this is a read of existing control state, not new control logic.
+
+**Cancel and failure (33.7, 33.8, 5.4).** `cancel()` calls `mediaRecorder.stop()` with a flag that discards the completed blob instead of emitting it. `mediaRecorder.onerror` is wired to the Requirement 5.4 message channel with the browser-reported `event.error.message`, and playback is left running/usable (not torn down) because the recorder is a tap off the existing canvas/audio graph, not an owner of it.
+
+### Format detection and report (Requirement 34)
+
+```ts
+const FORMAT_PREFERENCE: { mimeType: string; extension: string; label: 'MP4' | 'WebM' }[] = [
+  { mimeType: 'video/mp4;codecs=h264,aac', extension: 'mp4', label: 'MP4' },
+  { mimeType: 'video/webm;codecs=vp9,opus', extension: 'webm', label: 'WebM' },
+  { mimeType: 'video/webm;codecs=vp8,opus', extension: 'webm', label: 'WebM' },
+  { mimeType: 'video/webm', extension: 'webm', label: 'WebM' },
+];
+
+export function pickRecordingFormat(
+  isTypeSupported: (t: string) => boolean = MediaRecorder.isTypeSupported,
+): { mimeType: string; extension: string; label: 'MP4' | 'WebM' } | null {
+  return FORMAT_PREFERENCE.find(f => isTypeSupported(f.mimeType)) ?? null;
+}
+```
+
+`pickRecordingFormat` queries `MediaRecorder.isTypeSupported` in the fixed order above (34.2), and the chosen `label` is both displayed after recording completes (34.1) and used to name the download, e.g. `mashup.mp4` / `mashup.webm` (34.3).
+
+**Open question flagged.** Requirement 34 states the *mechanism* (query `isTypeSupported` in a fixed preference order) but Open Question 10 ("Should MP4 be preferred over WebM when the browser supports both?") is unanswered. This design lists MP4 before WebM in `FORMAT_PREFERENCE` as the proposed default, because a share-oriented feature (the primary user is a TikTok-style creator, per the Introduction) benefits more from MP4's near-universal playback on phones and social apps than from WebM's typically better in-browser `MediaRecorder` support. **This default is reversed by changing only the array order if the owner answers otherwise** — no other code depends on which format is preferred.
+
+### Hidden control when unsupported (Requirement 35)
+
+```ts
+export function recordingSupportStatus(
+  hasMediaRecorder = typeof MediaRecorder !== 'undefined',
+  hasCaptureStream = typeof HTMLCanvasElement.prototype.captureStream === 'function',
+  pickFormat = pickRecordingFormat,
+): { supported: true } | { supported: false; message: string };
+```
+
+If `MediaRecorder` or `captureStream` is missing, the record control is not rendered at all and a message explains that recording is not supported in this browser (35.1). If both exist but `pickRecordingFormat()` returns `null` (neither WebM nor MP4 is supported), the control is likewise hidden with a message naming the missing formats "WebM and MP4" (35.2). This check runs once at page load/mount, alongside the existing feature-detection pattern already used for MediaPipe/WASM loading in `modelCheck.ts`.
+
+### Recording contains video and audio (Requirement 36)
+
+The combined-track `MediaStream` construction above guarantees one video and one audio track are fed into `MediaRecorder` (36.1) by construction, but Requirement 36.3 asks for a post-hoc verification, which the design performs after `onComplete` fires: load the resulting `Blob` into a hidden `<video>` element and check `video.videoWidth > 0` (a proxy for a decodable video track) together with inspecting `blob` via a quick re-demux is not reliably available in-browser, so the practical check is: (a) `video.duration` is within 0.5 s of the capped length (36.2, checked directly from the element), and (b) an `AudioContext.decodeAudioData` call on the same blob's bytes succeeds and yields a non-empty buffer, confirming an audio track exists. If either check fails, the message of 36.3 is shown. The M4 Show_Me_Check (36.4) additionally records a manual play-through in a clean browser profile, which is the only way to confirm *audible, in-sync* playback rather than just track presence.
+
+### Show-me check and requirement mapping for M4
+
+| Requirement | Where it is designed |
+|---|---|
+| 33.1 to 33.9 | Recorder capture graph, length cap, progress, cancel, error |
+| 34.1 to 34.3 | Format preference list and report (MP4-first proposed, open question flagged) |
+| 35.1 to 35.2 | Support detection, hidden control and message |
+| 36.1 to 36.4 | Combined-track construction, post-hoc verification, show-me play-through |
+
+## Stage M5 detailed design: packaging
+
+Stage M5 covers Requirements 37 to 41, all Must, plus Requirement 7 and 42 (tracked here because they gate the final submission check even though they are "All stages" requirements).
+
+### README (Requirement 37)
+
+The README is a plain markdown file at the repository root (not inside `.kiro`) containing, in this order: setup steps `npm install`, `npm run fetch-model`, `npm start` (37.1); a short paragraph on how Kiro was used (spec-driven workflow, this `design.md`, the spike process) (37.2); the working GitHub Pages URL of the Judged_App (37.3, filled in once Stage M5 runs the check below); an MIT licence statement (37.4); and a privacy statement that no video, audio or landmark data leaves the device (37.5), phrased consistently with Requirement 2's language so the two documents do not drift.
+
+### Clean-browser check of the Pages URL (Requirement 38)
+
+A manual checklist step, recorded in `show-me/M5.md`: open the deployed URL in a fresh browser profile (no extensions, no cached service worker), confirm the page loads (38.1, 38.2), press the Sample_Button and confirm the sample pair loads, the blend plays and the Generated_Beat is audible (38.3), and confirm the model file, WASM files and sample clip JSON all load with same-origin requests (checked via the browser's network panel, same method blend-test-page Requirement 17.11 already uses) (38.4). No new code; this reuses the existing deploy pipeline and the existing same-origin hosting of `public/mediapipe` and `public/samples`.
+
+### Merge flow under the release approach (Requirement 39)
+
+As stated in Pass 1's "Release approach": stage branches merge into `dev` by pull request throughout M1 to M4. Stage M5 is where `dev` merges into `main` by pull request (39.1) — but, consistent with the release approach, **this merge happens only on the owner's explicit go-ahead**, not automatically "when M5's checklist is done," because merging to `main` redeploys the Judged_App immediately. The Release_Tag is created on that merge commit (39.2), no later than Friday 4 December 2026, 2:00 PM PT (39.3), and `main` receives no further commits after that point (39.4). Open Question 12 (the tag's exact name) is still open; this design assumes a name of the form `v1.0.0-submission` as a placeholder and flags it as needing the owner's answer before the tag is actually created.
+
+### Closing task 8 of the existing spec (Requirement 40)
+
+Once the Requirement 38 clean-browser check passes, task 8 of `.kiro/specs/posecraft-blend-test-page/tasks.md` (the "page works" checkpoint) is marked done (40.1). This is a one-line edit to that file's checkbox only — no other task, requirement number or requirement text in blend-test-page changes (40.2), and Stage 2 of blend-test-page (Requirements 11 to 15, task 9, the optional property-based tests) stays optional and is not required for this closure (40.3).
+
+### Submission materials (Requirement 41)
+
+The M5 Show_Me_Check (`show-me/M5.md`) is the single place that lists: the public app URL, the public repository URL, the Release_Tag name, the location of the written description and Kiro write-up (likely `PRODUCT-BRIEF.md`/`KICKOFF.md` plus this `design.md`), and the location of the demo video (41.3). The MIT licence in the GitHub About panel (41.1) and the `.kiro` root check (41.2) are both already true per Pass 1's "Preconditions already met" and Requirement 7; Stage M5 only re-confirms them in the Show_Me_Check rather than doing new work.
+
+### Show-me check and requirement mapping for M5
+
+| Requirement | Where it is designed |
+|---|---|
+| 37.1 to 37.5 | README content and order |
+| 38.1 to 38.4 | Clean-browser checklist |
+| 39.1 to 39.4 | Merge-to-main-on-go-ahead, tag timing |
+| 40.1 to 40.3 | Single checkbox edit in blend-test-page tasks.md |
+| 41.1 to 41.3 | Submission materials list in show-me/M5.md |
+
+## Cross-cutting design (Requirements 1 to 11, 42)
+
+Most of Requirements 1 to 11 are either already met by the existing blend-test-page app (Requirement 1, 6, 7, 8) or are design rules already threaded through Stages M1 to M4 above (keyboard operation and messages, Requirement 5, is satisfied per-control in each stage's own section; tempo-source display, Requirement 9, and scaling limits, Requirement 10, are designed in Stage M1). This section covers the two that need dedicated new design: the privacy/network check (Requirement 2) and the tracking rule (Requirement 42), plus the show-me file mechanics (Requirement 11) that apply uniformly.
+
+### Privacy: extending the Existing_Network_Test (Requirement 2)
+
+The existing network test (referenced as `Existing_Network_Test`, blend-test-page Requirement 2.2) already asserts that no request made while loading/processing video carries video or landmark data — the design extends its fixture, not its assertion style: the same request-interception approach (a test double or spy on `fetch`/`XMLHttpRequest`/`WebSocket`/`sendBeacon`, as already used, per Spike 2's own network-call check methodology in Pass 1) is run through four additional scenarios introduced by this spec: (a) selecting a local audio file for Requirement 15's separate-audio-file flow, (b) decoding a Clip's own audio track for Requirement 14, (c) starting the Generated_Beat, and (d) completing a Recording (Requirement 33) and triggering its download link. Each scenario asserts the same zero-matching-request property as the existing test (2.4). No audio or landmark data has any new path to the network in any of the new modules in Stages M1 to M4 — they are all either pure functions, Web Audio nodes, or local-file/local-Blob I/O — so this is a test-coverage extension of an existing property, not new application logic.
+
+### Tracking rule and its automation (Requirement 42)
+
+The repository-wide default is "tracked," with exactly the six exclusion patterns Requirement 42.2 lists already present in `.gitignore` (per Pass 1, no new module writes outside `src/`, `public/`, `.kiro/`, or the repository root files already covered). The automated check (42.6) is a small script (not a new application module — it belongs with the project's existing scripts in `scripts/`, alongside `fetchModel.mjs` and `exportSamples.mjs`) that:
+
+1. Runs `git check-ignore -v clips` and `git check-ignore -v clips/<any file present>`, asserting both report ignored (42.3).
+2. Runs `git check-ignore -v` on `.kiro`, `.kiro/specs/posecraft-mashup-video/requirements.md`, `PRODUCT-BRIEF.md`, `KICKOFF.md`, `notebooks`, `public/samples/a.json`, `README.md`, `.github/workflows/deploy.yml`, asserting none report ignored (42.4).
+3. Runs `git ls-files clips`, asserting empty output (42.5).
+
+This script is run once after each stage's work is committed (42.6, a process step, not a CI gate — consistent with the Show_Me_Check being a per-stage, owner-reviewed checkpoint rather than an automatic pass/fail gate per Requirement 11.3). A large demo-video flag (42.7) is a manual step in the Show_Me_Check process: before committing a recording under `show-me/`, its file size is checked against the 50 MB Large_Asset_Threshold, and the owner is asked before it is committed if it exceeds that.
+
+### Show-me check files (Requirement 11)
+
+Each of `show-me/M1.md` through `show-me/M5.md` (already referenced throughout this design per stage) follows one fixed shape: a link to a screenshot or short recording, a plain-English "what was built" paragraph, and a plain-English "what was decided" paragraph covering any owner decision or open question resolved during that stage (11.2). No stage is marked done in `tasks.md` (written after this design is approved) on the basis of its automated checks passing alone; the owner must have seen the matching file first (11.3). No recording under `show-me/` contains copyrighted music or a user's private footage (11.4) — in practice this means the M1 to M4 recordings use the sample pair or clips the owner has separately confirmed ownership of, consistent with Requirement 4.3.
+
+## Components and Interfaces
+
+The M1 component interfaces are specified in "Stage M1 detailed design" (Pass 1). The M2 interfaces (`drawFrankensteinFigure`, `patchStyleFor`, `buildComparisonViews`) are specified in "Stage M2 detailed design" above. The M3 interfaces (`selectAudioSource`, `buildBeatSchedule`, `startGeneratedBeat`, `crossfadeGains`) are specified in "Stage M3 detailed design" above. The M4 interfaces (`createRecorder`, `pickRecordingFormat`, `recordingSupportStatus`) are specified in "Stage M4 detailed design" above. Stage M5 has no new runtime interfaces; it is process and documentation, specified in "Stage M5 detailed design" above.
+
+## Data Models
+
+The M1 data models are the TypeScript shapes in Pass 1's "Data types (`src/tempo/tempoTypes.ts`)". This pass adds:
+
+- **M2:** `LimbSide`, `PatchStyle` (`src/ui/frankensteinFigure.ts`); `ComparisonViews` (`src/ui/comparisonView.ts`). Both are pure, DOM-free data shapes consumed by drawing code, following the same pattern as `DrawingArea`/`BoneLengths` in `src/ui/projection.ts`.
+- **M3:** `AudioSourceName`, `AudioSourceState` (`src/audio/audioSource.ts`); `BeatEvent` (`src/audio/beatSchedule.ts`). `BeatEvent[]` is the one consolidated schedule type that both the Generated_Beat player and the beat-jump check consume, keeping the "pure data in, Web Audio nodes only at the edge" split used throughout.
+- **M4:** `RecorderHandle` (`src/share/recorder.ts`); the `FORMAT_PREFERENCE` list and its element shape (`src/share/recorder.ts`). These wrap browser objects (`MediaRecorder`, `MediaStream`) rather than being pure data, consistent with Stage M4 being the one stage that is inherently about a browser API surface rather than pure logic.
+- **M5:** No new data model; Stage M5 produces markdown files, not runtime state.
+
+No consolidated cross-stage data model is needed beyond this: M1's `WorkingTempo`/`ClipTempoView` and the scaled `Clip`s are the shared state that M2's comparison view, M3's crossfade/beat schedule, and M4's recorder all read, and each later stage's own module owns only the state specific to it.
+
+## Correctness Properties
+
+*A property is a characteristic or behavior that should hold true across all valid executions of a system — essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
+
+This feature mixes a substantial pure-logic core (tempo estimation, Working_BPM selection, time scaling, beat-phase scoring, drum scheduling, crossfade gains) with DOM/canvas rendering, Web Audio playback, and browser-API-dependent recording. Property-based testing applies to the pure-logic core; the UI, audio-device, and `MediaRecorder` surfaces are covered by example-based and integration tests instead, per the Testing Strategy below.
+
+### Reflection on redundant candidates
+
+Before listing the final properties, redundant candidates from the prework are consolidated:
+
+- The 12.2 (BPM range) and 12.4 (Confidence range) bounds are both simple output-range invariants of the same function; they are kept as two clauses of one property ("Property 1") rather than two properties, since they share one generator and one call.
+- The 12.6 determinism property and the 12.8 "no invented tempo" discussion collapse into one property: determinism is the only independently testable consequence of 12.8, so no separate property is written for 12.8.
+- The 20.12 (general determinism) and 23.5 (identity case) properties are kept separate: identity is not implied by determinism alone (a deterministic function could still fail to return the identity BPM on equal inputs), so both are genuine, non-redundant properties.
+- The 19.2 "zero at exact beat" and "rises with distance" clauses are kept as one property with two assertions, since both check the same `phase`/`beatPhaseTerm` formula at different points of its domain, not two different behaviours.
+- The 32.1 sample-pair check is not written as its own property because it is a specific instance of the universal "no ramp inside the window" property (28.7/31); writing both would test the same code path twice at different generality. The sample-pair check is kept only as the example-based integration test Requirement 32.3 explicitly asks for (see Testing Strategy).
+- The 8.1 (A-with-A identity) and 8.2 (Bone_Length preservation) properties from blend-test-page are restated once, scoped to scales in `[0.85, 1.15]` in addition to 1, rather than as four separate properties (one per boundary scale), since the underlying claim ("holds for every scale in the Speed_Scale_Range, including the boundary case 1") is a single universally quantified statement.
+
+### Correctness Properties
+
+### Property 1: Motion tempo estimate stays in range
+
+*For any* Clip with at least 90 usable frames and a non-degenerate Joint_Speed_Signal, if `estimateMotionTempo` returns a Tempo_Estimate, its `bpm` lies in `[60, 180]` and its `confidence` lies in `[0, 1]`.
+
+**Validates: Requirements 12.2, 12.4**
+
+### Property 2: Motion tempo estimate is deterministic
+
+*For any* Clip, calling `estimateMotionTempo` twice on structurally identical input (same frames and sources, including a deep copy) returns a bit-identical Tempo_Estimate (same `bpm`, `beatTimes`, `accentPoints`, `confidence`).
+
+**Validates: Requirements 12.6, 12.8**
+
+### Property 3: Tempo-source chain follows the stated priority order
+
+*For any* combination of a present-or-absent motion estimate (with any confidence in `[0, 1]`), a present-or-absent audio estimate, a present-or-absent manual BPM, and a `hasUsableAudio` flag, `resolveClipTempo` selects `manual` whenever a manual BPM is set; otherwise selects `audio` whenever the chosen source is `'audio'` and an audio estimate exists; otherwise selects the motion estimate when its confidence is at least `LOW_CONFIDENCE_THRESHOLD`, or falls through to audio when below threshold and audio exists; otherwise selects audio when only audio exists; otherwise selects `none`.
+
+**Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 13.7**
+
+### Property 4: Tap tempo matches the mean-interval formula
+
+*For any* sequence of at least 4 tap timestamps where every consecutive gap is under 3000 ms, the resulting Clip_BPM equals `60 / meanIntervalSeconds` rounded to one decimal place.
+
+**Validates: Requirements 16.2**
+
+### Property 5: x2 then /2 is the identity (and vice versa)
+
+*For any* ClipTempo state and any octave exponent `k` such that both `k+1` and `k` keep `clipBpm` inside `[40, 240]`, applying the x2 control and then the /2 control (or /2 then x2) returns the Clip_BPM and beat times to their exact original values.
+
+**Validates: Requirements 17.5**
+
+### Property 6: Beat offset shifts every beat time uniformly
+
+*For any* array of beat times and any Beat_Offset in `[-500, 500]` ms, every shifted beat time equals the corresponding original beat time plus `offsetMs / 1000`, with the array order preserved.
+
+**Validates: Requirements 18.2**
+
+### Property 7: Beat-phase term is zero on-beat and non-decreasing with distance
+
+*For any* beat grid and Working_BPM interval, the Beat_Phase_Term for a candidate frame is 0 when the frame falls exactly on a beat of both Clips, and for any two candidate frames at distances `d1 < d2` from their respective nearest beats (both within half an interval), the frame at `d2` has a Beat_Phase_Term at least as large as the frame at `d1`.
+
+**Validates: Requirements 19.2**
+
+### Property 8: Beat-aware cut never worsens pose terms beyond tolerance
+
+*For any* pair of Clips for which `findCutPoint` returns a Current_Cut, if the beat-aware search returns a Beat_Aware_Cut (rather than falling back to the Current_Cut), its Pose_Terms are no more than `POSE_TERM_TOLERANCE` (10 percent) above the Pose_Terms of the Current_Cut.
+
+**Validates: Requirements 19.4**
+
+### Property 9: Working_BPM selection is optimal and scale-bounded
+
+*For any* pair of ClipTempoViews with Clip_BPM values in `[40, 240]` and no override, `selectWorkingBpm` either returns scales for both Clips inside `[0.85, 1.15]` with the smallest Total_Scaling among all feasible candidates in the Candidate_Set, or returns the fallback with both scales equal to 1 when no candidate is feasible.
+
+**Validates: Requirements 20.2, 20.3, 10.1, 10.2, 23.8**
+
+### Property 10: Working_BPM selection is deterministic, and equal tempos select themselves
+
+*For any* pair of ClipTempoViews, calling `selectWorkingBpm` twice on identical input returns the identical WorkingTempo; and when both Clip_BPM values are equal to some `c` in `[60, 180]`, the returned Working_BPM equals `c` with both Speed_Scale values equal to 1.
+
+**Validates: Requirements 20.12, 23.5**
+
+### Property 11: Scaled hip velocity is consistent with playback speed
+
+*For any* Clip with constant per-frame hip displacement `v` and any Speed_Scale `s`, the hip displacement per output frame of `scaleClip(clip, s)` equals `v * s`.
+
+**Validates: Requirements 20.6**
+
+### Property 12: Time scaling preserves identity and bone lengths
+
+*For any* Clip pair blended through the Blender, and for any Speed_Scale `s` in `[0.85, 1.15]` applied to both Clips via `scaleClip`: when `s` is 1 for both, the Blender's output equals the unscaled output within Identity_Tolerance (blend-test-page Requirement 13.1); for any `s` in range, every Bone's length in every Blend_Frame stays within Length_Tolerance of its Reference_Length (blend-test-page Requirement 12.1).
+
+**Validates: Requirements 8.1, 8.2, 20.5**
+
+### Property 13: Generated-beat schedule holds one constant tempo with no window ramp
+
+*For any* Working_BPM and any Transition_Window placement within the Output_Timeline, every pair of consecutive regular-grid events in the schedule returned by `buildBeatSchedule` (including the pair straddling the Transition_Window boundaries) differs by exactly `60 / workingBpm` seconds, within floating-point rounding.
+
+**Validates: Requirements 28.3, 28.7, 31.1, 31.2, 31.3**
+
+### Property 14: Accent kicks land exactly on their mapped Accent_Point
+
+*For any* array of Accent_Points and any Transition_Window placement, when accent placement is enabled, every scheduled `'accent-kick'` event time equals the corresponding Accent_Point mapped to output time through the same scale function used for beat times (and is therefore within the 50 ms bound by construction).
+
+**Validates: Requirements 29.1, 29.2**
+
+### Property 15: Crossfade gains sum to 1 and are monotonic
+
+*For any* normalised crossfade position `t` in `[0, 1]`, `crossfadeGains(t)` returns `gainA + gainB` equal to exactly 1 (within floating-point rounding, comfortably inside the required 0.9 to 1.1 band), with `gainA` non-increasing and `gainB` non-decreasing as `t` increases.
+
+**Validates: Requirements 30.4**
+
+**Property Test Configuration.** Each property above is implemented as a single property-based test using **fast-check** (the library already used by blend-test-page, kept for consistency rather than introducing a second PBT library), configured for a minimum of 100 iterations (`fc.assert(fc.property(...), { numRuns: 100 })` or greater). Each test file carries a comment tag in the format:
+
+**Feature: posecraft-mashup-video, Property {number}: {property title}**
+
+Generators reuse blend-test-page's existing `test/poseGenerator.ts` Pose_Generator and Clip/ClipPair arbitraries wherever a property needs a `Clip` (Properties 1, 2, 8, 11, 12), extended with new arbitraries local to this spec for tempo-domain values (`ClipTempoView`, beat-time arrays, tap sequences, `BeatEvent` inputs) rather than duplicating the existing generator. Per the Pass 1 spike finding, no test pins Clip B's Confidence to a specific number; generators for Confidence always range over `[0, 1]`.
+
+
+
+
+## Error Handling
+
+| Condition | Detection | User-visible message (Requirement 5) | Recovery |
+|---|---|---|---|
+| Audio track of a Clip cannot be decoded | `decodeAudioData` rejects | "Could not decode the audio in {file name} for Clip {A/B}." (5.2) | Offer separate-audio-file input (15.1); fall back to motion estimate if none supplied or it also fails (15.3) |
+| Selected file has an unsupported format | File read/decode throws, or MIME/extension check fails before read | "{file name} is not a supported format. Supported formats: {list}." (5.3) | User selects a different file; previous state kept |
+| `MediaRecorder` fails during recording | `mediarecorder.onerror` | Browser-reported `event.error.message`, prefixed "Recording failed: " (5.4) | Playback stays usable; recording state cleared; user may retry |
+| Web Audio API fails to start | `AudioContext` construction throws, or `resume()` rejects | Browser-reported error message, prefixed "Audio could not start: " (5.5) | Generated_Beat/crossfade/recorder treated as unavailable until retried |
+| Beat_Detector returns no BPM | `detect()` resolves `null` | "No beat detected in the audio of Clip {A/B}; using the next available tempo source." (14.4) | Falls through to next Tempo_Source in the chain |
+| No Working_BPM exists but Generated_Beat requested | `workingBpm === null` | "Set a tempo for at least one Clip before the beat can play." (28.9) | Generated_Beat not started; manual tempo controls highlighted |
+| BPM entered outside 40–240, or not a number | `parseBpmField` validation | "{field name}: enter a number from 40 to 240." (16.5) | Previous Clip_BPM kept |
+| x2/x2 or /2 result outside 40–240 | Range check before applying | "Cannot {double/halve}: result would be outside 40 to 240 BPM." (17.4) | Previous Clip_BPM kept, exponent unchanged |
+| No feasible Working_BPM candidate (out-of-range fallback) | `selectWorkingBpm` finds no feasible candidate | "Clips could not be matched within 0.85x–1.15x (computed {scaleA}x / {scaleB}x). Playing both at original speed; a bar-boundary cut is offered." (20.3) | Scales forced to 1; Bar_Boundary_Cut offered |
+| No Clip pair qualifies for a Bar_Boundary_Cut | Fewer than 2 bars of beats in either Clip | "Not enough beats to cut on a bar boundary; keeping the current cut." | Previous Transition_Settings kept |
+| User selects "clip audio" but a Clip lacks Usable_Audio | `selectAudioSource` check | "Clip {A/B} has no usable audio; staying on {previous source}." (27.7) | Previous Audio_Source stays active |
+| Browser lacks `MediaRecorder` or `captureStream` | Feature probe at load (35.1) | "Recording is not supported in this browser." | Record control hidden |
+| Browser supports neither WebM nor MP4 recording | `pickRecordingFormat()` returns `null` (35.2) | "Recording is not supported: this browser offers neither WebM nor MP4." | Record control hidden |
+| Completed Recording missing a video or audio track | Post-hoc check after `onComplete` (36.3) | "The recording is missing {video/audio}; try again." | Download link withheld; user can retry |
+| `git check-ignore`/`git ls-files` tracking check fails (42) | Script run after each stage | Console/CI output naming the failing path; not a user-facing app message | Fix `.gitignore` or untrack the file before continuing |
+
+## Testing Strategy
+
+**Required acceptance checks versus optional property tests, consistent with blend-test-page's practice.** Following the pattern already established in `posecraft-blend-test-page/tasks.md` (property-based tests are optional `*` sub-tasks of a checkpoint task, run after the page works end-to-end), this spec's eventual `tasks.md` is expected to place:
+
+- **Required for each stage's checkpoint:** the stage's own show-me check (Requirement 11), the example-based/integration/smoke tests in the table below, and the error-handling messages in the Error Handling table above, since these directly gate what the owner reviews.
+- **Optional, sub-tasks of each stage's checkpoint:** the 15 property-based tests listed under Correctness Properties, each tagged with its Feature/Property comment, each using fast-check at a minimum of 100 iterations, mirroring blend-test-page's own `9.1`–`9.n` optional sub-task structure.
+
+**Example-based and integration tests (required), by stage:**
+
+| Stage | Test | Kind |
+|---|---|---|
+| M1 | `@audio/beat` wrapper detects BPM on 2+ real audio-bearing clips (once added, cut order 4) | Integration |
+| M1 | Low-confidence Clip (confidence just below 0.5, per the spike's own B result) shows the low-confidence message and offers manual controls | Example |
+| M1 | `selectWorkingBpm` on the sample pair's actual Clip_BPM values reproduces the documented out-of-range fallback | Example (regression guard on the spike finding) |
+| M1 | Tempo accuracy against Hand_Count or Provisional_Count on the sample pair (Requirement 23.1–23.4, 23.7–23.13) | Example, owner-reviewed |
+| M2 | Frankenstein figure renders a rounded head, no neck bolts, visible seams at every joint, on one fixed sample frame (visual/manual plus a structural assertion that seam-drawing code ran for every Bone) | Example / snapshot-style |
+| M2 | Comparison view's three panels stay within 1 frame of each other across play, pause, scrub, and end-of-timeline, on the sample pair | Integration |
+| M3 | `OfflineAudioContext` render of one kick/clap/hi-hat cycle confirms envelope attacks land at scheduled times within sub-millisecond resolution, and confirms no external sample file is loaded | Integration |
+| M3 | Beat-jump check on the sample pair's actual schedule (Requirement 32.3) | Integration (example, per prework) |
+| M3 | Listening judgement of the cut for Generated_Beat and clip audio (32.4) | Manual, show-me |
+| M4 | Recorded blob from a short sample-pair run has a video track, an audio track, and a duration within 0.5 s of the capped length | Integration |
+| M4 | Format detection returns MP4 when supported, else WebM, else hides the control, across `isTypeSupported` stubs for each combination | Example |
+| M5 | Clean-browser-profile load of the deployed URL; Sample_Button flow; same-origin asset check | Manual, show-me |
+| Cross-cutting | Existing_Network_Test extended with the four new scenarios (audio file select, audio decode, Generated_Beat start, Recording completion/download) | Integration |
+| Cross-cutting | Tracking-rule script (`git check-ignore`/`git ls-files` queries of 42.3–42.5) | Integration/smoke, run after each stage |
+
+**Show-me checks (Requirement 11).** One file per stage (`show-me/M1.md` through `show-me/M5.md`) is required before that stage is marked done, independent of whether its tests pass, per Requirement 11.3.
+
+## Steering and hooks
+
+No steering file or hook is created in this design pass (out of scope per the task bound); the following are proposed for the owner's approval before Stage M1 implementation begins:
+
+1. **Steering file restating hard constraints** (`.kiro/steering/posecraft-mashup-constraints.md`, always-included). Purpose: keep "no network request carries video/audio/landmark data," "no copyrighted music," "no invented tempo," and the Speed_Scale_Range bound in front of every implementation turn, since these are the constraints most likely to be silently violated by an unrelated refactor (for example adding a convenience `fetch` for a CDN font, or hard-coding a demo BPM). This is cheaper than re-deriving the constraint from `requirements.md` every session.
+2. **Post-file-save hook: type check on save** (trigger `PostFileSave`, matcher `\.ts$`, command running `tsc --noEmit` or the project's existing type-check script if one exists). Purpose: this spec adds five new source folders (`src/tempo`, `src/audio`, `src/share`, plus extensions to `src/extract`/`src/blend`/`src/ui`) with a fair amount of cross-module typing (the `TempoEstimate`/`ClipTempoView`/`WorkingTempo` chain); catching a type error immediately after each save is cheaper than discovering it at a batch build.
+3. **Post-file-save hook: tracking check after edits near `clips/` or `.kiro`** (trigger `PostFileSave`, matcher for paths under `clips/`, `.kiro/`, or `.gitignore` itself, command running the Requirement 42 script). Purpose: Requirement 42 is the one requirement whose violation (accidentally tracking the owner's private clips, or accidentally ignoring `.kiro`) is both easy to cause with an unrelated edit and hard to notice until a `git status` review; checking it right after any edit near those paths catches it at the point of the mistake rather than at the end of a stage.
+4. **Not proposed:** a hook that runs the full property-based test suite on every save. These tests are optional per the Testing Strategy above and some (Properties 8, 12) are relatively expensive (they exercise `cutPointSearch`/`Blender` through the Pose_Generator); running them on every keystroke-adjacent save would slow iteration more than it would catch regressions early. Running them at stage-checkpoint time, as blend-test-page already does, is kept instead.
+
+## Risks and owner decisions
+
+### Decision 1: the sample pair cannot be tempo-matched (highest priority — affects the default demo)
+
+Spike 1 (Pass 1) found Clip A at 66.5 BPM (with a second peak at its double, ~133 BPM) and Clip B at 94.5 BPM. Every pairing of these values needs a scale of about 1.41x or 0.71x to match the other — outside the Speed_Scale_Range of 0.85x to 1.15x. Per Requirement 20.3, the Mashup_App therefore falls back to Speed_Scale 1 for both Clips, offers a Bar_Boundary_Cut, and sets the Working_BPM to the Clip_BPM of the higher-confidence Clip — Clip A at 66.5 BPM (Confidence 0.76 versus B's 0.53). Because this is the *sample pair* used by the one-click demo (Requirement 3), it is also most reviewers' first impression of the whole feature, so this is flagged as the first and highest-priority owner decision rather than left as a footnote.
+
+The risk: a Generated_Beat at 66.5 BPM may sound noticeably slow if Clip B's dancer is "really" moving at something closer to 94.5–133 BPM, even though every individual requirement (20.2, 20.3, 23.5, 23.8) is satisfied exactly as written.
+
+**Options, with trade-offs:**
+
+| Option | What changes | Trade-offs |
+|---|---|---|
+| **A. Keep the rule as specified; use the Bar_Boundary_Cut.** No behavior change from what Requirements 20 and this design already specify. | Nothing — this is the current design. | Simplest, zero extra work, fully spec-compliant. Demo plays at 66.5 BPM, which may read as sluggish next to Clip B's visible energy. The Bar_Boundary_Cut mitigates the *cut* feeling arbitrary, but not the *tempo* feeling slow. |
+| **B. Let the Generated_Beat use Clip A's doubled tempo (133 BPM) when the motion estimate is itself ambiguous between a value and its octave.** Requires a new rule: when a Clip's chosen BPM has a same-method rival peak within 6% of being an exact octave (as Clip A's does, per Spike 1), prefer the octave that is closer to the *other* Clip's Clip_BPM, breaking the current "always take the lower-scoring BPM" default. | Needs a new, explicit tie-break rule added to the Working_BPM selection (a change to Requirement 20's algorithm, not just this design), and a new property to test it. | 133 vs. 94.5 is still roughly a 1.41 ratio either way, so **this option does not actually fix the sample pair** — Clip B's own BPM, not only Clip A's octave ambiguity, is the limiting value. Fixing it would need both Clips' octave choices to move simultaneously, a materially bigger algorithm change than it first appears. Recommended against for this reason, unless the owner wants to revisit Requirement 20's tie-break more broadly. |
+| **C. Replace or re-export one sample clip so the pair is tempo-compatible.** Re-record or re-export `a.json` or `b.json` (or add a third sample option) chosen so its motion-estimated BPM (or its octave) falls within 0.85x–1.15x of the other's. | Requires the owner to produce or choose new source footage and re-run `scripts/exportSamples.mjs`; no algorithm change. | Directly fixes the demo's first impression with no requirement or algorithm change, at the cost of needing new footage, which the owner must supply or record, consistent with Requirement 4's no-copyrighted-footage and no-copyrighted-music constraints. |
+| **D. Accept the fallback and reframe it as a demo talking point.** No change; the Show_Me_Check for M1 explicitly narrates *why* the sample pair hits the fallback path, turning it into a demonstration that the warning/fallback/Bar_Boundary_Cut machinery itself works, rather than hiding it. | None beyond writing the narration. | Zero engineering cost; turns a limitation into a feature demonstration, consistent with the brief's emphasis on honest, visible decisions (Requirement 11). Does not improve the *sound* of the default demo. |
+
+**Recommendation.** Combine **D now** (no cost, and needed regardless of which other option is chosen, since the fallback will keep triggering for some real-world clip pairs even if the sample pair is fixed) with **C if the owner has time before Stage M2** (the only option that actually makes the *default* one-click demo sound well-matched). **B is not recommended**: as the trade-off analysis shows, it does not reliably fix this specific pair and is a larger, riskier change to the Working_BPM algorithm than its benefit justifies. **A is the fallback if neither C nor D's narration is prioritized** — it is already what the current design does and requires no further decision to ship.
+
+### Decision 2: audio confidence calibration is provisional
+
+Spike 2 found `@audio/beat`'s raw confidence sits at 0.43–0.49 even on clean synthetic click tracks, so the design's `confidence = clamp(raw / 0.5, 0, 1)` mapping (Stage M1, "Audio detection") is a starting calibration, not a measured one — no real audio-bearing clip was available during the design spike. **Risk:** if real clips' raw confidence values cluster well below or above the synthetic-click range, this mapping could make every audio estimate read as uniformly low- or high-confidence regardless of actual quality. **Owner decision needed:** none required to proceed — Requirement 21.1 already schedules the empirical comparison on 2+ real audio clips as the first task of the M1 audio work, and this design directs that the calibration constant be revisited then, with the result recorded in `design.md`. Flagged here so it is not mistaken for a finished calibration.
+
+### Decision 3: octave reading of Clip A
+
+Clip A's motion estimate (66.5 BPM) and its near-double (~133 BPM, via three different scoring methods in Spike 1) are both plausible readings of the same dance, and the estimator has no way to know which one a human would call "the beat." **Risk:** whichever the estimator picks by default shapes both the Working_BPM fallback (Decision 1) and the Show_Me_Check's Provisional_Count framing. **Owner decision needed:** confirmed already, implicitly, by Open Question 14's answer (use the motion estimate as the ideal beat) — no new decision is required here beyond what Decision 1 already surfaces; this entry exists so the two risks (which BPM a Clip reports, and what the pair does with two such BPMs) are not conflated when the owner reviews Decision 1's options.
+
+### Decision 4: manual-Clip tempo-value interpretation
+
+The design chose, as a stated interpretation (Stage M1, "Working_BPM selection"), that a `manual` Clip's `values()` set is `{c}` only — no octave alternatives — so a user-typed BPM is never silently halved or doubled by the selection algorithm. The alternative (`manual` Clips also get octave alternatives, like motion/audio estimates) would let a manual entry participate more flexibly in the search for a feasible Working_BPM, at the cost of the algorithm "second-guessing" a value the user explicitly fixed. **Owner decision needed:** none required to proceed; this design's choice is recorded as the one to revisit only if real usage shows users expect their manual entry to be octave-flexible.
+
+### Decision 5: linear versus equal-power crossfade law
+
+As detailed in Stage M3, the literal 0.9–1.1 sum bound in Requirement 30.4 is satisfied exactly by a linear crossfade law (`gainA + gainB ≡ 1`) but would be *violated* at mid-crossfade by the perceptually more standard equal-power law (`cos`/`sin`, which peaks at `gainA + gainB ≈ 1.41`). **Owner decision needed:** confirm the linear law is acceptable, given that it is slightly quieter-sounding at the crossfade midpoint than an equal-power fade would be, in exchange for satisfying the written acceptance criterion exactly rather than needing a criterion change.
+
+### Decision 6: MP4-vs-WebM default (Open Question 10)
+
+As detailed in Stage M4, this design defaults to preferring MP4 over WebM (when both are supported) for the TikTok-creator sharing use case, but Open Question 10 is explicitly unanswered. **Owner decision needed:** confirm or reverse the preference order in `FORMAT_PREFERENCE`; no other code depends on the answer.
+
+### Decision 7: Release_Tag name (Open Question 12)
+
+Stage M5 assumes a placeholder tag name of the form `v1.0.0-submission`. **Owner decision needed:** the actual tag name, needed only at the moment of tagging, not before.
