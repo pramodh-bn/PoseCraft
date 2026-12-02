@@ -130,14 +130,14 @@ Rules that apply to every stage:
     - **Property 3: Tempo-source chain follows the stated priority order**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 13.7**
 
-  - [-] 2.14 Implement Working_BPM selection
+  - [x] 2.14 Implement Working_BPM selection
     - Create `src/tempo/workingBpm.ts` with `selectWorkingBpm(a, b, override)`
     - Build the Candidate_Set (no Octave_Alternatives for a manual Clip), compute Speed_Scale and Total_Scaling, keep feasible candidates, apply the tie rules (higher Confidence, exact before alternative, Clip A, lower BPM)
     - Implement the single-Clip rule, the no-Clip rule, the override rule and the out-of-range fallback with `fallbackReason`, `fallbackClip`, both scales 1 and `offerBarBoundaryCut`
     - Use only Clip_BPM values, their Octave_Alternatives and the user override
     - _Requirements: 10.1, 10.2, 13.9, 13.10, 16.7, 16.9, 20.1, 20.2, 20.3, 20.7, 20.9, 20.10, 20.12_
 
-  - [~] 2.15 Write example tests for Working_BPM selection, including the sample-pair fallback
+  - [-] 2.15 Write example tests for Working_BPM selection, including the sample-pair fallback
     - Regression guard: with the sample pair's estimator output, the selection reproduces the documented out-of-range fallback (both scales 1, warning with the computed scales, Bar_Boundary_Cut offered, Working_BPM equal to the higher-Confidence Clip's Clip_BPM)
     - Cover the tie-break order, the single-Clip rule, the no-Clip rule, an override inside and outside the range, and a manual Clip without alternatives
     - Cover that equal Clip_BPM values give that BPM with both scales 1
@@ -156,7 +156,7 @@ Rules that apply to every stage:
     - Add the optional `options?: { referenceClip?: Clip }` argument to the Blender constructor in `src/blend/blender.ts` so Reference_Lengths come from the original Clip A. Behaviour without the option stays identical
     - _Requirements: 8.1, 8.2, 20.5, 20.6, 20.8_
 
-  - [~] 2.19 Write regression tests for the existing blend invariants
+  - [x] 2.19 Write regression tests for the existing blend invariants
     - A-with-A identity: one Clip as both A and B, matching cut points, both Speed_Scale values 1, Blend_Frames equal Clip A frames within Identity_Tolerance
     - Constant bone lengths: every Bone in every Blend_Frame within Length_Tolerance of its Reference_Length at scales 1, 0.85 and 1.15, using the sample pair
     - Check that all coordinates stay finite and that the Fit_Constraint holds on the scaled Clips
@@ -171,7 +171,7 @@ Rules that apply to every stage:
     - **Property 12: Time scaling preserves identity and bone lengths**
     - **Validates: Requirements 8.1, 8.2, 20.5**
 
-  - [~] 2.22 Add the Beat_Phase_Term and the beat-aware search
+  - [x] 2.22 Add the Beat_Phase_Term and the beat-aware search
     - First record the current `findCutPoint` output on the sample pair as a regression expectation
     - Refactor `src/extract/cutPointSearch.ts` so the search takes an `objective(a, b) => number | null` callback. Keep the tier logic, the exports and the `findCutPoint` signature unchanged. Export `poseTerms`
     - Create `src/extract/beatPhase.ts` with the phase arrays, `beatPhaseTerm` (weight set as a ratio of the median Pose_Terms, starting at 0.5) and the beat-aware search: eligible only when Pose_Terms are within `POSE_TERM_TOLERANCE` of the Current_Cut, with the "beat term not applied" result when the Current_Cut is returned
