@@ -82,7 +82,7 @@ Rules that apply to every stage:
     - Use no audio and no constant BPM
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9_
 
-  - [-] 2.4 Write example tests for the motion tempo estimator
+  - [x] 2.4 Write example tests for the motion tempo estimator
     - Run the estimator on `public/samples/a.json` and `public/samples/b.json`: BPM in 60 to 180, Confidence in 0 to 1, beat times ascending, repeat call gives an identical result
     - Check that Unfilled_Frames are ignored, that a short or flat Clip returns `null`, and that analysis time stays under 100 ms for a 600-frame Clip
     - Do not pin Clip B's Confidence to an exact value
@@ -120,7 +120,7 @@ Rules that apply to every stage:
     - **Property 4: Tap tempo matches the mean-interval formula**
     - **Validates: Requirements 16.2**
 
-  - [~] 2.12 Implement the tempo-source chain
+  - [x] 2.12 Implement the tempo-source chain
     - Create `src/tempo/tempoSource.ts` with `resolveClipTempo(clipTempo, hasUsableAudio)` following the priority in design "Tempo-source chain": manual wins, then chosen audio, then motion (with low-confidence fall-through to audio), then audio, then none
     - Compute `clipBpm = baseBpm * 2^octaveExponent` and the beat times with offset
     - A source of `none` means no Beat_Phase_Term and the Current_Cut is kept
@@ -130,7 +130,7 @@ Rules that apply to every stage:
     - **Property 3: Tempo-source chain follows the stated priority order**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 13.7**
 
-  - [~] 2.14 Implement Working_BPM selection
+  - [-] 2.14 Implement Working_BPM selection
     - Create `src/tempo/workingBpm.ts` with `selectWorkingBpm(a, b, override)`
     - Build the Candidate_Set (no Octave_Alternatives for a manual Clip), compute Speed_Scale and Total_Scaling, keep feasible candidates, apply the tie rules (higher Confidence, exact before alternative, Clip A, lower BPM)
     - Implement the single-Clip rule, the no-Clip rule, the override rule and the out-of-range fallback with `fallbackReason`, `fallbackClip`, both scales 1 and `offerBarBoundaryCut`
@@ -151,7 +151,7 @@ Rules that apply to every stage:
     - **Property 10: Working_BPM selection is deterministic, and equal tempos select themselves**
     - **Validates: Requirements 20.12, 23.5**
 
-  - [~] 2.18 Implement time scaling and the Blender reference option
+  - [x] 2.18 Implement time scaling and the Blender reference option
     - Create `src/blend/timeScale.ts` with `scaleClip(clip, s)` (same object when `s === 1`, linear resampling at 30 frames per second, frame `source` rules from the design) and `toOutputFrames(times, s)`
     - Add the optional `options?: { referenceClip?: Clip }` argument to the Blender constructor in `src/blend/blender.ts` so Reference_Lengths come from the original Clip A. Behaviour without the option stays identical
     - _Requirements: 8.1, 8.2, 20.5, 20.6, 20.8_
@@ -191,7 +191,7 @@ Rules that apply to every stage:
     - **Property 8: Beat-aware cut never worsens pose terms beyond tolerance**
     - **Validates: Requirements 19.4**
 
-  - [-] 2.41 Generate original test songs (owner-requested, Cut-4; 2.26 depends on this task)
+  - [x] 2.41 Generate original test songs (owner-requested, Cut-4; 2.26 depends on this task)
     - The owner asked for this in these words: "for M1 can you make up some songs I know you can do it"
     - Write `scripts/makeTestSongs.mjs`, a dependency-free Node script that synthesises at least 4 short original songs, 15 to 30 seconds each, as 44.1 kHz mono or stereo 16-bit WAV files
     - Use oscillators and noise only: kick, snare or clap, hi-hat, a bass line, and a simple melody over a chord progression that the script defines. Use no samples, no recordings, no vocals and no existing melodies
