@@ -15,6 +15,7 @@ import {
   type CutReport,
 } from '../extract/beatPhase';
 import type { ClipTempo } from '../tempo/tempoTypes';
+import { createWorkerDetector, decodeClipAudio, detectSeparateAudioFile, type AudioOutcome } from '../audio/audioBeat';
 import { buildTempoPanelModel, mountTempoPanel, NO_BEAT_MESSAGE, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
 import {
   drawingAreaFor,
@@ -45,6 +46,8 @@ import {
 
 export interface VideoSize { width: number; height: number }
 export interface VideoSizes { a: VideoSize | null; b: VideoSize | null }
+/** The uploaded video File of each slot, or null for a sample Clip (sample pose JSON has no audio). */
+export interface ClipFiles { A: File | null; B: File | null }
 
 const MAX_VIEW_W = 450;
 const MAX_VIEW_H = 640;
@@ -114,7 +117,7 @@ function errorText(e: unknown): string {
 }
 
 export interface BlendPage {
-  show(clipA: Clip, clipB: Clip): void;
+  show(clipA: Clip, clipB: Clip, files?: ClipFiles): void;
   clear(): void;
 }
 
@@ -148,8 +151,11 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
   let lastBeat: BeatAwareResult | null = null;
   let cutTimer: ReturnType<typeof setTimeout> | null = null;
   const CUT_DEBOUNCE_MS = 100;
-  // Hook for task 2.33: audio flags per Clip. No audio is decoded yet.
+  // Audio flags per Clip (Usable_Audio with an audio estimate), set when audio analysis succeeds.
   const hasAudio = { A: false, B: false };
+  // Failure messages per Clip (5.6). `showToken` invalidates audio runs of an earlier show() or clear().
+  const audioMessages: Record<ClipId, string | null> = { A: null, B: null };
+  let showToken = 0;
   let proposed: TransitionSettings | null = null;
   let defaults: TransitionSettings | null = null;
   let settings: TransitionSettings | null = null;
@@ -448,6 +454,60 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
       });
   }
 
+  /** True when the browser can decode audio and run the detector worker. False under Node tests (fake DOM). */
+  function audioSupported(): boolean {
+    return typeof Worker !== 'undefined' && typeof OfflineAudioContext !== 'undefined';
+  }
+
+  function showAudioMessages(): void {
+    const text = [audioMessages.A, audioMessages.B].filter((m): m is string => m !== null).join(' ');
+    if (text) tempoPanel.showMessage(text);
+    else tempoPanel.dismissMessage();
+  }
+
+  /**
+   * Decodes a video's own audio track (`separate` false) or a separate audio file (`separate` true),
+   * runs the beat detector and stores the estimate in ClipTempo.audio. Everything stays local:
+   * the File is read with arrayBuffer() and the samples go to a Web Worker, never to the network.
+   */
+  async function analyseAudio(id: ClipId, file: File, separate: boolean): Promise<void> {
+    const c = id === 'A' ? origA : origB;
+    if (!c) return;
+    const token = showToken;
+    const label = `Clip ${id}`;
+    audioMessages[id] = null;
+    if (!audioSupported()) {
+      audioMessages[id] = `Audio analysis is not available in this browser, so ${label} stays on the motion estimate.`;
+      showAudioMessages();
+      return;
+    }
+    showAudioMessages();
+    const detector = createWorkerDetector();
+    let outcome: AudioOutcome;
+    try {
+      outcome = await (separate ? detectSeparateAudioFile : decodeClipAudio)(file, label, { detector });
+    } catch (e) {
+      outcome = {
+        status: 'failed',
+        kind: 'decode-failed',
+        message: `Audio analysis failed for ${label} (file "${file.name}"): ${e instanceof Error ? e.message : String(e)}. ${label} stays on the motion estimate.`,
+        offerSeparateFile: !separate,
+      };
+    } finally {
+      detector.dispose?.();
+    }
+    if (token !== showToken || c !== (id === 'A' ? origA : origB)) return;
+    if (outcome.status === 'failed') {
+      // The separate-audio-file input is shown by the panel while the Clip has no audio estimate (15.1).
+      audioMessages[id] = outcome.message;
+      showAudioMessages();
+      return;
+    }
+    hasAudio[id] = true;
+    tempoStates.set(c, { ...tempoOf(c), audio: outcome.estimate });
+    showAudioMessages();
+    applyTempo();
+  }
   const tempoPanel: TempoPanel = mountTempoPanel(q('tempo-root'), {
     onClipTempoChange(id: ClipId, next: ClipTempo): void {
       const c = id === 'A' ? origA : origB;
@@ -460,7 +520,9 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
       applyTempo();
     },
     onBarBoundaryCut,
-    // Hook left for task 2.33 (onAudioFile).
+    onAudioFile(id: ClipId, file: File): void {
+      void analyseAudio(id, file, true);
+    },
   });
 
   (Object.keys(inputs) as SettingControl[]).forEach((k) =>
@@ -492,7 +554,10 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
   });
 
   return {
-    show(a: Clip, b: Clip): void {
+    show(a: Clip, b: Clip, files?: ClipFiles): void {
+      showToken++;
+      hasAudio.A = hasAudio.B = false;
+      audioMessages.A = audioMessages.B = null;
       origA = a;
       origB = b;
       clipA = a;
@@ -519,11 +584,18 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
       startMotionEstimate(a);
       startMotionEstimate(b);
       applyTempo();
+      tempoPanel.dismissMessage();
+      // Uploaded videos only: sample Clips have no File and no audio, so they stay on the motion estimate.
+      if (files?.A) void analyseAudio('A', files.A, false);
+      if (files?.B) void analyseAudio('B', files.B, false);
       lastT = 0;
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(tick);
     },
     clear(): void {
+      showToken++;
+      hasAudio.A = hasAudio.B = false;
+      audioMessages.A = audioMessages.B = null;
       cancelAnimationFrame(rafId);
       cancelCutTimer();
       lastBeat = null;
