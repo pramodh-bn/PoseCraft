@@ -1,0 +1,598 @@
+# Requirements Document
+
+## Introduction
+
+PoseCraft Mashup Video extends the existing browser-only PoseCraft blend test page (spec `posecraft-blend-test-page`, referred to below as "blend-test-page"). The user loads two dance clips, or presses the sample button, and sees a patchwork "Frankenstein" figure dance from clip A into clip B. A beat generated from the dancer's own movement carries the music across the cut, and the user can download a short video of the result.
+
+This spec is new. Its requirements are numbered from 1 within this document. The blend-test-page requirement numbers, task numbers and behaviour are not changed. Where this spec extends blend-test-page behaviour, the text says "blend-test-page Requirement N" or "blend-test-page Requirement N.M".
+
+**Primary user.** The brief has not decided the primary user. The two candidates are short-form dance creators and choreographers. The choice is an open question at the end of this document, and no requirement depends on the answer.
+
+**Stages.** Each requirement title carries its stage and its priority.
+
+- **Cross-cutting (All stages):** Requirements 1 to 11.
+- **Stage M1, beat alignment:** Requirements 12 to 23.
+- **Stage M2, Frankenstein figure and comparison view:** Requirements 24 to 26.
+- **Stage M3, audio crossfade:** Requirements 27 to 32.
+- **Stage M4, share video:** Requirements 33 to 36.
+- **Stage M5, packaging:** Requirements 37 to 41.
+
+**Priority.** Every requirement is tagged Must or Cuttable (cut order n). If time runs short, work is cut in this order:
+
+1. Cut order 1: share video (Stage M4).
+2. Cut order 2: placing beat accents on detected movement accents (the plain tempo-driven loop stays).
+3. Cut order 3: the comparison view (part of Stage M2).
+4. Cut order 4: audio beat detection and the crossfade between clip audio (part of Stage M3). The motion-driven generated beat stays.
+
+The following are never cut and are tagged Must: the motion-based tempo estimate, manual tempo, the generated beat, and the Frankenstein figure.
+
+**Out of scope.** This spec adds no requirements for video diffusion or any GPU render, FBX export, MP4 export beyond Stage M4, avatars, OpenPose, accounts, a database, a backend, a scorecard, Napster, or the Relate graph-memory work.
+
+**Preconditions already met.** The MIT `LICENSE` file is on `main` of the public repository `pramodh-bn/PoseCraft` and GitHub detects it as MIT. This spec treats that as done and adds no work for it.
+
+**Show-me check.** Each stage ends with a show-me check: a screenshot or short recording and a plain-English note on what was built and what was decided. A stage is not done because tests pass (Requirement 11).
+
+## Glossary
+
+- **Mashup_App**: The PoseCraft browser application after this spec is built. It contains the blend-test-page Test_Page and everything added by this spec.
+- **Clip, Pose_Frame, Skeleton, Bone, Blender, Blend_Frame, Transition_Settings, Transition_Window, Cut_Point_Search, Sample_Rate, Follow_Camera, Sample_Button, Sample_Clip_File, Output_Timeline, Detected_Frame, Unfilled_Frame**: These terms have the definitions given in the blend-test-page Glossary.
+- **Motion_Tempo_Estimator**: The module that estimates tempo, beat times and accent points of one Clip from the periodic speed of the Skeleton joints.
+- **Joint_Speed_Signal**: The per-frame speed, in metres per second at the Sample_Rate, of the hip, knee and wrist joints of a Clip, combined into one signal.
+- **Tempo_Estimate**: The result for one Clip: a BPM value, a list of beat times in seconds, a list of accent points, a Tempo_Source and a Confidence.
+- **BPM**: Beats per minute.
+- **Tempo_Source**: The origin of a Tempo_Estimate. It is one of "motion estimate", "audio", "manual" or "none".
+- **Confidence**: A number from 0 to 1 that states how reliable a Tempo_Estimate is. A higher number means more reliable.
+- **Low_Confidence_Threshold**: The Confidence value below which a Tempo_Estimate counts as low confidence. The proposed value is 0.5.
+- **Accent_Point**: A time in a Clip at which the Joint_Speed_Signal has a local peak or a sharp slowdown that the Motion_Tempo_Estimator marks as a movement accent.
+- **Usable_Audio**: An audio track of a Clip's source video that the browser decodes into at least 1 second of samples.
+- **Beat_Detector**: The library that detects beats in decoded audio. The choice between `web-audio-beat-detector` and `@audio/beat` is recorded in the design phase (Requirement 21).
+- **Working_BPM**: The BPM value in force for a Clip after the Tempo_Source chain, the x2 and /2 toggle and any manual entry have been applied.
+- **Tap_Tempo_Button**: The button with which the user sets a manual tempo by tapping.
+- **BPM_Field**: The numeric field in which the user types a manual tempo.
+- **Beat_Offset**: The user-set shift, in milliseconds, that moves all beat times of one Clip earlier or later.
+- **Beat_Phase_Term**: The term of the Cut_Point_Search score that rises when the Transition_Start does not fall on a beat of Clip A or the B_Start does not fall on a beat of Clip B.
+- **Pose_Terms**: The part of the Cut_Point_Search score that measures pose difference and movement-speed difference, as defined in blend-test-page Requirement 10.1.
+- **Pose_Term_Tolerance**: The largest allowed relative worsening of the Pose_Terms for the beat-aware cut compared with the current cut. The proposed value is 10 percent.
+- **Current_Cut**: The Transition_Settings that the Cut_Point_Search proposes without the Beat_Phase_Term, as in blend-test-page Requirement 10.
+- **Beat_Aware_Cut**: The Transition_Settings that the Cut_Point_Search proposes with the Beat_Phase_Term.
+- **Speed_Scale**: The playback-speed factor of Clip B, equal to BPM_A divided by BPM_B, where BPM_A and BPM_B are the Working_BPM values of Clip A and Clip B.
+- **Speed_Scale_Range**: The closed range 0.85 to 1.15 for the Speed_Scale.
+- **Bar_Boundary_Cut**: A transition whose Transition_Start falls on the first beat of a bar of Clip A and whose B_Start falls on the first beat of a bar of Clip B, with 4 beats per bar.
+- **Tempo_Tolerance**: The largest allowed relative difference between the motion-estimate BPM and the hand-counted BPM on the sample pair. The proposed value is 3 percent.
+- **Hand_Count**: The tempo of each sample Clip counted by the owner by hand, recorded in this spec folder.
+- **Frankenstein_Figure**: The stitched patchwork drawing of the Skeleton, with visible seams, stitches and mismatched limb panels.
+- **Stick_Figure**: The plain stick-figure drawing defined in blend-test-page Requirement 7.
+- **Figure_Style_Toggle**: The control that switches between the Frankenstein_Figure and the Stick_Figure.
+- **Comparison_View**: The view that plays the same Clip pair as a hard cut, as a plain interpolation and as a Beat_Aware_Cut, side by side.
+- **Hard_Cut**: The output that plays Clip A up to the Transition_Start and then Clip B from the B_Start, with no blending.
+- **Plain_Interpolation**: The output produced by the Blender with the Current_Cut Transition_Settings and no tempo scaling.
+- **Master_Control**: The single play, pause and scrub control that drives all views of the Comparison_View.
+- **Audio_Source**: The origin of the sound: "clip audio", "uploaded track" or "generated beat".
+- **Generated_Beat**: A drum loop of kick, clap and hi-hat sounds, synthesised in the browser with the Web Audio API at the Working_BPM.
+- **Backing_Beat_Tolerance**: The largest allowed relative difference between the BPM at which the Generated_Beat plays and the Working_BPM. The proposed value is 1 percent.
+- **Crossfade**: The transition in which the volume of the A audio falls from 1 to 0 and the volume of the B audio rises from 0 to 1 across the Transition_Window.
+- **Beat_Jump**: A time shift between the beat grid before the cut and the beat grid after the cut larger than Beat_Jump_Tolerance.
+- **Beat_Jump_Tolerance**: The largest allowed beat-grid shift at the cut. The proposed value is 30 milliseconds.
+- **Recorder**: The module that records the canvas and the audio with `MediaRecorder`.
+- **Recording**: The downloadable file that the Recorder produces.
+- **Max_Recording_Length**: The longest allowed Recording, 20 seconds.
+- **Show_Me_Check**: The deliverable of one stage: a screenshot or short recording and a plain-English note on what was built and what was decided.
+- **Show_Me_Folder**: The folder `.kiro/specs/posecraft-mashup-video/show-me`.
+- **Judged_App**: The deployed Mashup_App at the public GitHub Pages URL that is judged, which stays unchanged and free to test through 29 January 2027.
+- **Release_Tag**: The git tag that marks the submission.
+- **Existing_Network_Test**: The existing test or check that verifies that no network request carries video data or landmark data, as required by blend-test-page Requirement 2.2.
+
+## Requirements
+
+## Cross-cutting (All stages)
+
+### Requirement 1: Browser-only static site (All stages, Must)
+
+**User Story:** As a user, I want everything to run in my browser, so that no server holds my clips.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL run entirely in the browser as a static site.
+2. THE Mashup_App SHALL need no server process, no account and no database.
+3. THE Mashup_App SHALL start locally with `npm start` and build with `npm run build`, as in blend-test-page Requirement 1.
+
+### Requirement 2: No network request carries video, audio or landmark data (All stages, Must)
+
+**User Story:** As a dancer, I want my video, audio and pose data to stay on my device, so that nothing about my footage is shared.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL send no network request that carries video data, audio data or landmark data, which extends blend-test-page Requirement 2.2 to audio data.
+2. THE Mashup_App SHALL read selected audio files and videos through local object URLs and not upload them.
+3. THE Existing_Network_Test SHALL keep passing after each stage.
+4. THE Existing_Network_Test SHALL also check that no request carries audio data when an audio file is loaded, an audio track is decoded, a Generated_Beat plays or a Recording is made.
+
+### Requirement 3: One-click sample dancers (All stages, Must)
+
+**User Story:** As a visitor, I want to try the app with one click, so that I can see a result without owning dance videos.
+
+#### Acceptance Criteria
+
+1. WHEN the user presses the Sample_Button, THE Mashup_App SHALL load the sample pair, estimate the tempo of both Clips, propose a Beat_Aware_Cut and start the Generated_Beat as the Audio_Source without any further input.
+2. THE Mashup_App SHALL use the Generated_Beat as the Audio_Source for the sample pair, because the Sample_Clip_Files hold pose data only and the sample pair has no clip audio.
+3. THE Mashup_App SHALL keep the sample flow of blend-test-page Requirement 16 working.
+
+### Requirement 4: No copyrighted music (All stages, Must)
+
+**User Story:** As the owner, I want no copyrighted music in the project, so that the repository, demo and samples are safe to publish.
+
+#### Acceptance Criteria
+
+1. THE repository SHALL contain no copyrighted music, no audio sample taken from a recording and no vocal recording.
+2. THE Mashup_App SHALL ship only audio that the Web Audio API synthesises in the browser, or audio that the user selects locally.
+3. WHERE the owner supplies audio that the owner owns, THE repository SHALL record the owner's confirmation of ownership next to that file.
+
+### Requirement 5: Keyboard operation and visible failure messages (All stages, Must)
+
+**User Story:** As a user, I want to operate every control by keyboard and to see a message for every failure, so that I always know what happened.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL make every control added by this spec operable by keyboard, with a visible focus indicator and an accessible name.
+2. IF an audio track cannot be decoded, THEN THE Mashup_App SHALL display a message that names the Clip and the file.
+3. IF a selected file has an unsupported format, THEN THE Mashup_App SHALL display a message that names the file and the formats that the Mashup_App supports.
+4. IF the Recorder fails during a Recording, THEN THE Mashup_App SHALL display a message that states the cause reported by the browser.
+5. IF the Web Audio API fails to start, THEN THE Mashup_App SHALL display a message that states the cause reported by the browser.
+6. THE Mashup_App SHALL show each failure message until the user dismisses the message or starts a new action.
+
+### Requirement 6: Judged app stays unchanged through 29 January 2027 (All stages, Must)
+
+**User Story:** As the owner, I want the judged app to stay unchanged and free to test, so that judging sees the submitted version.
+
+#### Acceptance Criteria
+
+1. THE Deploy_Workflow of blend-test-page Requirement 17 SHALL deploy the Judged_App from the `main` branch only.
+2. WHILE the date is on or before 29 January 2027, THE Deploy_Workflow SHALL NOT deploy any commit made after the Release_Tag to the Judged_App URL.
+3. WHILE the date is on or before 29 January 2027, THE Judged_App SHALL need no login, no payment and no API key.
+4. WHERE work continues after the Release_Tag, THE project SHALL keep that work in a different repository or on a different branch, and SHALL publish it at a different URL from the Judged_App.
+5. THE Deploy_Workflow configuration SHALL contain no trigger that deploys a branch other than `main` to the Judged_App URL.
+
+### Requirement 7: `.kiro` at the repository root (All stages, Must)
+
+**User Story:** As the owner, I want the `.kiro` folder at the repository root and tracked, so that the spec work is visible to reviewers.
+
+#### Acceptance Criteria
+
+1. THE repository SHALL keep the `.kiro` folder at the repository root.
+2. THE `.gitignore` file SHALL contain no entry that matches `.kiro` or any file inside `.kiro`.
+3. THE repository SHALL store this spec in `.kiro/specs/posecraft-mashup-video`.
+
+### Requirement 8: Existing acceptance checks keep passing (All stages, Must)
+
+**User Story:** As a developer, I want the existing blend guarantees to hold after every stage, so that new features cause no regression.
+
+#### Acceptance Criteria
+
+1. WHEN the Blender receives one Clip as both Clip A and Clip B with matching cut points and the Speed_Scale is 1, THE Blender SHALL produce Blend_Frames equal to the matching Clip A frames within Identity_Tolerance, as in blend-test-page Requirement 13.1.
+2. THE Blender SHALL keep the Bone_Length of every Bone in every Blend_Frame within Length_Tolerance of its Reference_Length, as in blend-test-page Requirement 12.1, including when the Speed_Scale differs from 1.
+3. THE Mashup_App SHALL keep the behaviour of blend-test-page Requirements 1 to 10, 16 and 17 unchanged, except where this spec states an extension.
+4. THE Mashup_App SHALL keep the requirement and task numbers of blend-test-page unchanged.
+
+### Requirement 9: Tempo source stated for every Clip (All stages, Must)
+
+**User Story:** As a user, I want to see where each tempo came from, so that I can judge whether to trust the beat.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL display for every loaded Clip the Tempo_Source, the Working_BPM and the Confidence.
+2. WHEN the Tempo_Source is "motion estimate", THE Mashup_App SHALL label the Working_BPM as an estimate.
+3. WHEN the Tempo_Source is "none", THE Mashup_App SHALL display that no beat term is applied and that the Current_Cut is kept.
+4. WHEN the user changes the Tempo_Source, the x2 and /2 toggle, the BPM_Field, the Tap_Tempo_Button result or the Beat_Offset, THE Mashup_App SHALL update the displayed values within 200 milliseconds.
+
+### Requirement 10: Tempo scaling stays inside the range (All stages, Must)
+
+**User Story:** As a user, I want clip B never to be sped up or slowed down beyond a natural range, so that the dancer does not look unnatural.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL apply to Clip B only a Speed_Scale inside the Speed_Scale_Range, that is from 0.85 to 1.15.
+2. IF the Speed_Scale computed from the Working_BPM values lies outside the Speed_Scale_Range, THEN THE Mashup_App SHALL apply a Speed_Scale of 1 and SHALL display the warning stated in Requirement 20.
+3. THE Mashup_App SHALL use the same Speed_Scale_Range for the Generated_Beat ramp (Requirement 31).
+
+### Requirement 11: Show-me check at the end of every stage (All stages, Must)
+
+**User Story:** As the owner, I want a recorded show-me check for each stage, so that I see what was built and what was decided before the next stage starts.
+
+#### Acceptance Criteria
+
+1. WHEN a stage M1, M2, M3, M4 or M5 is finished, THE project SHALL store a Show_Me_Check for that stage in the Show_Me_Folder as `M1.md`, `M2.md`, `M3.md`, `M4.md` or `M5.md`.
+2. THE Show_Me_Check file SHALL contain a link to a screenshot or a short recording of the stage, and a plain-English note that states what was built and what was decided.
+3. THE project SHALL NOT mark a stage as done on the basis of passing tests alone, and SHALL mark a stage as done only after the owner has seen the matching Show_Me_Check.
+4. THE project SHALL NOT commit a Show_Me_Check recording that contains copyrighted music or a user's private footage.
+
+## Stage M1: Beat alignment
+
+### Requirement 12: Motion-based tempo estimate (Stage M1, Must)
+
+**User Story:** As a user, I want a tempo estimated from the dancer's movement, so that every clip gets a beat even without audio.
+
+#### Acceptance Criteria
+
+1. WHEN a Clip is built, THE Motion_Tempo_Estimator SHALL compute the Joint_Speed_Signal from the hip, knee and wrist joints of the Clip.
+2. THE Motion_Tempo_Estimator SHALL find the dominant periodicity of the Joint_Speed_Signal and SHALL produce a Tempo_Estimate with a BPM between 60 and 180.
+3. THE Motion_Tempo_Estimator SHALL produce beat times and Accent_Points for the Clip together with the BPM.
+4. THE Motion_Tempo_Estimator SHALL produce a Confidence between 0 and 1 for every Tempo_Estimate.
+5. THE Motion_Tempo_Estimator SHALL ignore Unfilled_Frames when computing the Joint_Speed_Signal.
+6. WHEN the Motion_Tempo_Estimator receives the same Clip twice, THE Motion_Tempo_Estimator SHALL return the same Tempo_Estimate.
+7. THE Mashup_App SHALL set the Tempo_Source of the Tempo_Estimate to "motion estimate".
+8. THE Motion_Tempo_Estimator SHALL derive every beat time from the Clip's own movement or from the user's manual entry, and SHALL NOT use an invented tempo that contradicts the dancer.
+9. THE Motion_Tempo_Estimator SHALL run without blocking user input for longer than 100 milliseconds.
+
+### Requirement 13: Tempo source chain (Stage M1, Must)
+
+**User Story:** As a user, I want a clear order of tempo sources with fallbacks, so that every clip ends up with a stated tempo or an honest "none".
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL choose the Tempo_Source for each Clip in this order: first the motion estimate, second audio, third manual tempo, fourth none.
+2. THE Mashup_App SHALL use the motion estimate as the default Tempo_Source.
+3. WHERE the Clip has Usable_Audio and the user selects audio as the Tempo_Source, THE Mashup_App SHALL use the audio Tempo_Estimate for that Clip.
+4. IF the Confidence of the motion estimate is below the Low_Confidence_Threshold and the Clip has Usable_Audio, THEN THE Mashup_App SHALL use the audio Tempo_Estimate for that Clip.
+5. IF the Confidence of the motion estimate is below the Low_Confidence_Threshold and the Clip has no Usable_Audio, THEN THE Mashup_App SHALL display a low-confidence message and SHALL offer the manual tempo controls.
+6. WHEN the user enters a manual tempo through the Tap_Tempo_Button or the BPM_Field, THE Mashup_App SHALL set the Tempo_Source of that Clip to "manual".
+7. IF no source gives a Tempo_Estimate for a Clip, THEN THE Mashup_App SHALL set the Tempo_Source to "none", SHALL apply no Beat_Phase_Term and SHALL keep the Current_Cut.
+8. WHEN the Tempo_Source is "none" for either Clip, THE Mashup_App SHALL display that the current cut is kept and that no beat term is applied.
+
+### Requirement 14: Audio beat detection (Stage M1, Cuttable cut order 4)
+
+**User Story:** As a user with clips that have music, I want the beat detected from the clip audio, so that the cut can follow the real music.
+
+#### Acceptance Criteria
+
+1. WHERE a Clip has Usable_Audio, THE Mashup_App SHALL decode the audio track of that Clip in the browser and SHALL run the Beat_Detector on the decoded samples.
+2. WHEN the Beat_Detector finishes, THE Mashup_App SHALL produce a Tempo_Estimate with a BPM, beat times, a Confidence and the Tempo_Source "audio".
+3. THE Mashup_App SHALL keep all audio samples in the browser, as stated in Requirement 2.
+4. IF the Beat_Detector returns no BPM, THEN THE Mashup_App SHALL fall through to the next Tempo_Source in the order of Requirement 13.1 and SHALL display a message that names the Clip.
+
+### Requirement 15: Separate audio file for an undecodable clip track (Stage M1, Cuttable cut order 4)
+
+**User Story:** As a user whose clip audio cannot be decoded, I want to supply a separate audio file, so that I can still get an audio-based tempo.
+
+#### Acceptance Criteria
+
+1. IF the audio track of a Clip cannot be decoded, THEN THE Mashup_App SHALL display the message required by Requirement 5.2 and SHALL offer a file input for a separate audio file for that Clip.
+2. WHEN the user selects a separate audio file for a Clip and the file decodes, THE Mashup_App SHALL run the Beat_Detector on that file and SHALL use the result as the audio Tempo_Estimate for that Clip.
+3. IF the user selects no separate audio file, or the separate audio file cannot be decoded, THEN THE Mashup_App SHALL fall back to the motion estimate for that Clip.
+
+### Requirement 16: Manual tempo (Stage M1, Must)
+
+**User Story:** As a user, I want to set the tempo myself, so that I can correct or replace an estimate.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL provide a Tap_Tempo_Button and a BPM_Field for each Clip.
+2. WHEN the user presses the Tap_Tempo_Button at least 4 times, THE Mashup_App SHALL set the Working_BPM of that Clip to 60 divided by the mean interval in seconds between the taps, rounded to one decimal place.
+3. WHEN the user does not press the Tap_Tempo_Button for 3 seconds, THE Mashup_App SHALL reset the tap sequence.
+4. WHEN the user enters a value in the BPM_Field, THE Mashup_App SHALL set the Working_BPM of that Clip to that value.
+5. IF the user enters a BPM value below 40 or above 240 or a value that is not a number, THEN THE Mashup_App SHALL reject the value and SHALL display a message that names the field and the allowed range.
+6. WHEN the user sets a manual tempo and no beat times exist for the Clip, THE Mashup_App SHALL generate a regular beat grid at the Working_BPM that starts at the first Accent_Point of the Clip, or at time 0 when the Clip has no Accent_Point.
+
+### Requirement 17: Half-time and double-time toggle (Stage M1, Must)
+
+**User Story:** As a user, I want to double or halve the estimated tempo, so that I can fix a half-time or double-time error.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL provide an x2 control and a /2 control for each Clip.
+2. WHEN the user presses the x2 control, THE Mashup_App SHALL multiply the Working_BPM of that Clip by 2.
+3. WHEN the user presses the /2 control, THE Mashup_App SHALL divide the Working_BPM of that Clip by 2.
+4. IF the result of the x2 or /2 control lies outside 40 to 240 BPM, THEN THE Mashup_App SHALL keep the previous Working_BPM and SHALL display a message that states the allowed range.
+5. WHEN the user presses the x2 control and then the /2 control, THE Mashup_App SHALL return the Working_BPM to its earlier value.
+
+### Requirement 18: Manual beat offset (Stage M1, Must)
+
+**User Story:** As a user, I want to shift the beat grid, so that the beats line up with the visible dance movement.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL provide a Beat_Offset control for each Clip, with a range of minus 500 to plus 500 milliseconds and steps of 10 milliseconds.
+2. WHEN the user changes the Beat_Offset of a Clip, THE Mashup_App SHALL shift every beat time of that Clip by the Beat_Offset.
+3. WHEN the Beat_Offset of a Clip changes, THE Mashup_App SHALL recompute the Beat_Phase_Term of the Cut_Point_Search and SHALL update the Beat_Aware_Cut.
+4. THE Mashup_App SHALL provide a control that resets the Beat_Offset to 0.
+
+### Requirement 19: Beat-phase term in the cut-point score (Stage M1, Must)
+
+**User Story:** As a user, I want the suggested cut to land on a beat, so that the transition feels rhythmic.
+
+#### Acceptance Criteria
+
+1. WHEN both Clips have a Tempo_Source other than "none", THE Cut_Point_Search SHALL add the Beat_Phase_Term to the difference score of blend-test-page Requirement 10.1.
+2. THE Beat_Phase_Term SHALL equal 0 for a pair when the Transition_Start lies on a beat time of Clip A and the B_Start lies on a beat time of Clip B, and SHALL rise with the distance to the nearest beat for each of the two.
+3. THE Cut_Point_Search SHALL keep the Fit_Constraint, the unfilled-frame rule and the transition-length bounds of blend-test-page Requirement 10 for every pair that it proposes.
+4. THE Cut_Point_Search SHALL propose a Beat_Aware_Cut whose Pose_Terms are no more than the Pose_Term_Tolerance above the Pose_Terms of the Current_Cut.
+5. IF no pair meets criterion 4, THEN THE Cut_Point_Search SHALL propose the Current_Cut and SHALL display a message that the beat term was not applied because it worsened the pose match.
+6. WHEN the user presses the restore control of blend-test-page Requirement 10.15, THE Mashup_App SHALL reset the Transition_Settings to the Beat_Aware_Cut when one exists, and to the Current_Cut otherwise.
+7. THE Mashup_App SHALL display the Beat_Phase_Term value and the Pose_Terms of the proposed cut.
+
+### Requirement 20: Clip B tempo scaling and bar-boundary cut (Stage M1, Must)
+
+**User Story:** As a user, I want clip B sped up or slowed down to the tempo of clip A, so that the beats stay aligned across the cut.
+
+#### Acceptance Criteria
+
+1. WHEN both Clips have a Working_BPM, THE Mashup_App SHALL compute the Speed_Scale as BPM_A divided by BPM_B.
+2. WHILE the Speed_Scale lies inside the Speed_Scale_Range, THE Mashup_App SHALL play Clip B at the Speed_Scale from the B_Start.
+3. IF the Speed_Scale lies outside the Speed_Scale_Range, THEN THE Mashup_App SHALL display a warning that states the computed Speed_Scale and the allowed range, SHALL apply a Speed_Scale of 1 and SHALL offer a Bar_Boundary_Cut.
+4. WHEN the user accepts the offered Bar_Boundary_Cut, THE Cut_Point_Search SHALL set the Transition_Start and the B_Start to bar boundaries of the two Clips and SHALL keep the Fit_Constraint.
+5. WHEN the Speed_Scale is applied, THE Blender SHALL resample Clip B at the Sample_Rate so that the Output_Timeline keeps a constant frame rate.
+6. THE Blender SHALL apply the Speed_Scale to the Clip B hip velocity as well as to the joint directions, so that the hip travel stays consistent with the playback speed.
+
+### Requirement 21: Beat-detection library decision recorded (Stage M1, Cuttable cut order 4)
+
+**User Story:** As the owner, I want the library choice and its reason recorded, so that the decision is traceable in the write-up.
+
+#### Acceptance Criteria
+
+1. WHEN the design phase begins, THE project SHALL run a spike that compares `web-audio-beat-detector` and `@audio/beat` on the sample clips and on at least 2 clips that have audio.
+2. THE project SHALL record in `design.md` the library that was chosen, the results of the spike and the reason for the choice.
+3. THE project SHALL record the motion-estimate method chosen after a spike on the sample clips, together with the reason, in `design.md`.
+4. WHERE audio beat detection is cut (cut order 4), THE project SHALL record in `design.md` that no Beat_Detector library was added.
+
+### Requirement 22: Beat-aware cut compared with the current cut (Stage M1, Must)
+
+**User Story:** As the owner, I want evidence that the beat-aware cut is better, so that it is the default only when it earns that place.
+
+#### Acceptance Criteria
+
+1. THE project SHALL compare the Beat_Aware_Cut with the Current_Cut on at least 3 Clip pairs, one of which is the sample pair.
+2. THE project SHALL record in the M1 Show_Me_Check, for each pair, the Transition_Settings of both cuts, the Beat_Phase_Term and the Pose_Terms of both cuts, and the judgement of which cut looks and sounds better.
+3. WHERE the Beat_Aware_Cut is judged better on at least 2 of the 3 pairs, THE Mashup_App SHALL use the Beat_Aware_Cut as the default proposal.
+4. WHERE the Beat_Aware_Cut is judged better on fewer than 2 of the 3 pairs, THE Mashup_App SHALL use the Current_Cut as the default proposal and SHALL offer the Beat_Aware_Cut as an option.
+
+### Requirement 23: Tempo accuracy on the sample pair (Stage M1, Must)
+
+**User Story:** As the owner, I want the motion estimate checked against a hand count, so that the tempo can be trusted on the demo.
+
+#### Acceptance Criteria
+
+1. THE project SHALL record the Hand_Count of each sample Clip in `.kiro/specs/posecraft-mashup-video/show-me/M1.md` and in an appendix of this spec.
+2. WHEN the Motion_Tempo_Estimator runs on a sample Clip, THE Motion_Tempo_Estimator SHALL produce a BPM within the Tempo_Tolerance of the Hand_Count of that Clip.
+3. THE project SHALL include an automated test that runs the Motion_Tempo_Estimator on both sample Clip files and checks criterion 2.
+4. IF the BPM differs from the Hand_Count by more than the Tempo_Tolerance by exactly a factor of 2, THEN THE project SHALL record that a half-time or double-time error occurred and SHALL report whether the x2 or /2 control corrects the result.
+5. FOR ALL pairs of Clips with a Working_BPM inside 40 to 240, THE Mashup_App SHALL produce a Speed_Scale that equals 1 when the two Working_BPM values are equal (identity property of the Speed_Scale).
+
+## Stage M2: Frankenstein figure and comparison view
+
+### Requirement 24: Stitched patchwork Frankenstein figure (Stage M2, Must)
+
+**User Story:** As a user, I want the dancer drawn as a stitched patchwork figure, so that the blend looks like a creature assembled from two dancers.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL draw the Frankenstein_Figure on the canvas from the same Skeleton joint data that the Stick_Figure uses, without new pose data.
+2. THE Frankenstein_Figure SHALL show a visible seam and a row of stitches at every joint where two Bones meet.
+3. THE Frankenstein_Figure SHALL draw the limb panels of the left and right limbs in different fill patterns or colours, so that the limbs look mismatched.
+4. THE Mashup_App SHALL provide a Figure_Style_Toggle that switches between the Frankenstein_Figure and the Stick_Figure.
+5. WHEN the user presses the Figure_Style_Toggle, THE Mashup_App SHALL redraw all views at the current playback position within 100 milliseconds.
+6. THE Frankenstein_Figure SHALL follow the same Follow_Camera, Drawing_Scale and Keep_Inside_Margin rules as the Stick_Figure in blend-test-page Requirement 7.
+7. WHILE the playback position lies inside the Transition_Window, THE Frankenstein_Figure of the blend view SHALL draw the panels of each Bone in the pattern of Clip A when the Blend_Weight is below 0.5 and in the pattern of Clip B when the Blend_Weight is 0.5 or above.
+8. THE Mashup_App SHALL set the Frankenstein_Figure as the default figure style.
+
+### Requirement 25: Original figure design (Stage M2, Must)
+
+**User Story:** As the owner, I want an original generic patchwork design, so that the figure does not copy any studio's film character.
+
+#### Acceptance Criteria
+
+1. THE Frankenstein_Figure SHALL use a generic stitched patchwork style and SHALL NOT reproduce the look of any studio's film character.
+2. THE Frankenstein_Figure SHALL draw a rounded head and SHALL NOT draw a flat-topped head.
+3. THE Frankenstein_Figure SHALL draw no bolts on the neck.
+4. THE Show_Me_Check of Stage M2 SHALL state the design decisions that make the figure original.
+
+### Requirement 26: Three-way comparison view (Stage M2, Cuttable cut order 3)
+
+**User Story:** As a user, I want to see the same pair as a hard cut, a plain interpolation and a beat-aware blend, so that I can judge the effect of the beat.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL provide a Comparison_View that plays the same Clip pair as a Hard_Cut, as a Plain_Interpolation and as a Beat_Aware_Cut blend.
+2. THE Comparison_View SHALL label each of the three views with its name.
+3. THE Comparison_View SHALL provide one Master_Control with play, pause and a scrub control that drives all three views.
+4. WHEN the user presses play, THE Comparison_View SHALL advance all three views at the Sample_Rate from the same playback time.
+5. WHEN the user moves the scrub control, THE Comparison_View SHALL show the frame that matches the same playback time in all three views, with a difference of at most 1 frame between views.
+6. THE Comparison_View SHALL handle views of different lengths by holding the last frame of a shorter view until the longest view ends.
+7. WHEN the longest view reaches its last frame, THE Comparison_View SHALL pause all three views.
+8. WHERE the Tempo_Source of either Clip is "none", THE Comparison_View SHALL show the Beat_Aware_Cut view with the Current_Cut Transition_Settings and SHALL label it as having no beat term.
+
+## Stage M3: Audio crossfade
+
+### Requirement 27: Audio source options (Stage M3, Must)
+
+**User Story:** As a user, I want to pick the audio source, so that I decide what the mashup sounds like.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL offer three Audio_Source options: the clips' own audio, an uploaded track and the Generated_Beat.
+2. THE Mashup_App SHALL let the user pick exactly one Audio_Source at a time.
+3. THE Mashup_App SHALL set the Generated_Beat as the default Audio_Source for the sample pair and for any Clip pair in which a Clip has no Usable_Audio.
+4. WHERE the Audio_Source is "clip audio" and the Cuttable cut order 4 work has been cut, THE Mashup_App SHALL hide the clips' own audio and uploaded track options and SHALL offer only the Generated_Beat.
+5. WHEN the user changes the Audio_Source during playback, THE Mashup_App SHALL stop the previous source and start the new source at the current playback position within 200 milliseconds.
+6. THE Mashup_App SHALL display the active Audio_Source.
+7. IF the user selects "clip audio" and either Clip has no Usable_Audio, THEN THE Mashup_App SHALL display a message that names the Clip and SHALL keep the previous Audio_Source.
+
+### Requirement 28: Generated backing beat (Stage M3, Must)
+
+**User Story:** As a user, I want a simple generated beat that follows the dancer's tempo, so that I hear a rhythm without supplying music.
+
+#### Acceptance Criteria
+
+1. THE Generated_Beat SHALL consist of a kick, a clap and a hi-hat drum loop synthesised in the browser with the Web Audio API.
+2. THE Generated_Beat SHALL use no audio samples, no recordings and no vocals.
+3. THE Generated_Beat SHALL play at the Working_BPM of Clip A, with a difference from the Working_BPM of at most the Backing_Beat_Tolerance.
+4. THE Generated_Beat SHALL take its tempo from the Tempo_Estimate of the Clip and SHALL NOT take its tempo from any external track.
+5. THE Mashup_App SHALL describe the Generated_Beat as a basic drum loop and SHALL NOT describe the Generated_Beat as music production, a song or a full mix.
+6. THE repository SHALL contain no audio file that the Generated_Beat loads at run time.
+7. WHILE the Output_Timeline plays, THE Generated_Beat SHALL start its first kick on the first beat time of Clip A at or after output time 0, shifted by the Beat_Offset.
+8. WHEN the user pauses playback, THE Generated_Beat SHALL stop within 100 milliseconds, and WHEN the user presses play, THE Generated_Beat SHALL resume in phase with the playback position.
+
+### Requirement 29: Beat accents on movement accents (Stage M3, Cuttable cut order 2)
+
+**User Story:** As a user, I want kick hits placed on the dancer's movement accents, so that the beat feels tied to the moves.
+
+#### Acceptance Criteria
+
+1. WHERE accent placement is enabled, THE Generated_Beat SHALL place additional kick hits at the Accent_Points of the Clip that are not on a regular beat.
+2. WHERE accent placement is enabled, THE Generated_Beat SHALL place each such kick hit within 50 milliseconds of its Accent_Point.
+3. THE Mashup_App SHALL provide a control that turns accent placement on and off.
+4. WHERE accent placement is cut (cut order 2), THE Generated_Beat SHALL play the plain tempo-driven loop of Requirement 28.
+
+### Requirement 30: Clip audio and uploaded track crossfade (Stage M3, Cuttable cut order 4)
+
+**User Story:** As a user with music in my clips, I want the audio to crossfade from A to B at the transition, so that the music moves across the cut.
+
+#### Acceptance Criteria
+
+1. WHERE the Audio_Source is "clip audio", THE Mashup_App SHALL play the audio of Clip A before the Transition_Window, perform the Crossfade across the Transition_Window and play the audio of Clip B after the Transition_Window.
+2. WHERE the Audio_Source is "uploaded track", THE Mashup_App SHALL accept one uploaded audio file for Clip A and one for Clip B, and SHALL apply the same playback and Crossfade as for clip audio.
+3. THE Mashup_App SHALL play the Clip B audio at the Speed_Scale of Requirement 20 from the B_Start, so that B is tempo-matched at the cut.
+4. THE Crossfade SHALL change the volume of the A audio from 1 to 0 and the volume of the B audio from 0 to 1 across the Transition_Window, so that the sum of the two volumes stays between 0.9 and 1.1 at every frame.
+5. IF the Speed_Scale lies outside the Speed_Scale_Range, THEN THE Mashup_App SHALL play the Clip B audio at a Speed_Scale of 1.
+
+### Requirement 31: Generated beat tempo ramp (Stage M3, Must)
+
+**User Story:** As a user, I want the generated beat to move from A's tempo to B's tempo across the transition, so that the cut sounds smooth.
+
+#### Acceptance Criteria
+
+1. WHERE the Audio_Source is the Generated_Beat, THE Generated_Beat SHALL play at the Working_BPM of Clip A before the Transition_Window.
+2. WHILE the playback position lies inside the Transition_Window, THE Generated_Beat SHALL change its tempo from the Working_BPM of Clip A to the Working_BPM of Clip B, so that the beat reaches the tempo of Clip B at the end of the Transition_Window (see open question 14).
+3. IF the Speed_Scale lies outside the Speed_Scale_Range, THEN THE Generated_Beat SHALL keep the Working_BPM of Clip A through the Transition_Window and after the Transition_Window.
+4. THE Generated_Beat SHALL change tempo in steps of at most 1 BPM per beat inside the Transition_Window.
+5. WHILE the playback position lies after the Transition_Window, THE Generated_Beat SHALL play at the tempo reached at the end of the Transition_Window.
+
+### Requirement 32: No beat jump at the cut (Stage M3, Must)
+
+**User Story:** As a listener, I want to hear no jump in the beat at the cut, so that the mashup sounds continuous.
+
+#### Acceptance Criteria
+
+1. WHEN the sample pair plays with the Generated_Beat, THE Mashup_App SHALL produce no Beat_Jump at the cut, with the time between the last beat before the Transition_Window end and the first beat after it equal to the beat interval at that tempo within the Beat_Jump_Tolerance.
+2. WHEN a Clip pair plays with the clips' own audio, THE Mashup_App SHALL produce no Beat_Jump at the cut within the Beat_Jump_Tolerance, where the Beat_Offset values of both Clips are applied.
+3. THE project SHALL include an automated test that schedules the Generated_Beat events for the sample pair and checks criterion 1 on the scheduled event times.
+4. THE M3 Show_Me_Check SHALL record a listening judgement of the cut for both the Generated_Beat and a clip-audio source, as the brief requires.
+
+## Stage M4: Share video
+
+### Requirement 33: Record the mashup to a downloadable clip (Stage M4, Cuttable cut order 1)
+
+**User Story:** As a user, I want to download a short video of the mashup, so that I can share it.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL provide a record control that records the blend view canvas together with the active Audio_Source into one Recording with `MediaRecorder`.
+2. WHEN the user presses the record control, THE Recorder SHALL play the Output_Timeline from the start and SHALL record until the Output_Timeline ends or the Max_Recording_Length is reached.
+3. THE Recorder SHALL stop recording at the Max_Recording_Length of 20 seconds when the Output_Timeline is longer than 20 seconds.
+4. WHILE the Recorder records, THE Mashup_App SHALL display a progress indicator that shows the elapsed time and the Max_Recording_Length.
+5. WHEN the Recording is complete, THE Mashup_App SHALL provide a download link for the Recording.
+6. THE Mashup_App SHALL keep the Recording in the browser and SHALL NOT upload the Recording, as required by Requirement 2.
+7. WHEN the user presses a cancel control during recording, THE Recorder SHALL stop and discard the Recording.
+8. IF the Recorder fails during recording, THEN THE Mashup_App SHALL display the message required by Requirement 5.4 and SHALL leave playback usable.
+9. WHEN the user starts a recording, THE Mashup_App SHALL disable the controls that change the Transition_Settings until the recording ends.
+
+### Requirement 34: Report the recording format (Stage M4, Cuttable cut order 1)
+
+**User Story:** As a user, I want to know which file format I get, so that I can choose where to share it.
+
+#### Acceptance Criteria
+
+1. WHEN the Recording is complete, THE Mashup_App SHALL display the container format that the browser produced, that is WebM or MP4.
+2. THE Mashup_App SHALL select the recording format by querying `MediaRecorder.isTypeSupported` with the supported formats in a fixed preference order.
+3. THE Mashup_App SHALL name the downloaded file with an extension that matches the container format.
+
+### Requirement 35: Hide recording when unsupported (Stage M4, Cuttable cut order 1)
+
+**User Story:** As a user on an unsupported browser, I want a clear statement that recording is unavailable, so that I do not click a dead button.
+
+#### Acceptance Criteria
+
+1. IF the browser does not support `MediaRecorder` or canvas capture, THEN THE Mashup_App SHALL hide the record control and SHALL display a message that recording is not supported in this browser.
+2. IF the browser supports neither WebM nor MP4 recording, THEN THE Mashup_App SHALL hide the record control and SHALL display a message that names the missing formats.
+
+### Requirement 36: Recording contains video and audio (Stage M4, Cuttable cut order 1)
+
+**User Story:** As a user, I want the recorded clip to have both picture and sound, so that I can share it as it was.
+
+#### Acceptance Criteria
+
+1. THE Recording SHALL contain one video track and one audio track.
+2. THE Recording SHALL have a duration within 0.5 seconds of the recorded Output_Timeline length, or of the Max_Recording_Length when the Output_Timeline is longer.
+3. WHEN the Recording is complete, THE Mashup_App SHALL verify that the Recording has a video track and an audio track, and SHALL display a message when either track is missing.
+4. THE M4 Show_Me_Check SHALL record that the Recording plays with video and audio in a clean browser profile.
+
+## Stage M5: Packaging
+
+### Requirement 37: README (Stage M5, Must)
+
+**User Story:** As a reviewer, I want a README with setup steps, so that I can run the project myself.
+
+#### Acceptance Criteria
+
+1. THE README SHALL list the setup steps `npm install`, `npm run fetch-model` and `npm start`, in that order.
+2. THE README SHALL contain a short note on how Kiro was used in this project.
+3. THE README SHALL state the working GitHub Pages URL of the Judged_App.
+4. THE README SHALL state that the project uses the MIT licence.
+5. THE README SHALL state that the project runs in the browser and that no video, audio or landmark data leaves the device.
+
+### Requirement 38: Working GitHub Pages URL (Stage M5, Must)
+
+**User Story:** As a reviewer, I want a public URL that works, so that I can try the app without installing anything.
+
+#### Acceptance Criteria
+
+1. THE Judged_App SHALL be reachable at the public GitHub Pages URL.
+2. THE project SHALL check the Judged_App in a clean browser profile and SHALL record the result in the M5 Show_Me_Check.
+3. WHEN the Judged_App is opened in a clean browser profile, THE Sample_Button SHALL load the sample pair and play the blend with the Generated_Beat.
+4. THE Judged_App SHALL serve the model file, the WebAssembly files and the Sample_Clip_Files from the same origin, as in blend-test-page Requirement 17.11.
+
+### Requirement 39: Merge to main and tag the submission (Stage M5, Must)
+
+**User Story:** As the owner, I want the submission on `main` with a tag, so that reviewers see the exact submitted version.
+
+#### Acceptance Criteria
+
+1. THE project SHALL merge the stage work into `dev` and then `dev` into `main` by pull request, as in blend-test-page Requirement 17.14.
+2. WHEN the merge into `main` is complete, THE project SHALL create the Release_Tag on the merge commit.
+3. THE project SHALL create the Release_Tag no later than the official close, Friday 4 December 2026, 2:00 PM PT.
+4. THE project SHALL make no change to `main` after the official close.
+
+### Requirement 40: Close task 8 of the existing spec (Stage M5, Must)
+
+**User Story:** As the owner, I want the open checkpoint of the existing spec closed, so that the earlier work is complete.
+
+#### Acceptance Criteria
+
+1. WHEN the Judged_App is checked as stated in Requirement 38, THE project SHALL mark task 8 (the "page works" checkpoint) of `.kiro/specs/posecraft-blend-test-page/tasks.md` as done.
+2. THE project SHALL change no other task, no requirement number and no requirement text of blend-test-page.
+3. THE project SHALL keep Stage 2 of blend-test-page (Requirements 11 to 15, task 9) optional.
+
+### Requirement 41: Submission materials (Stage M5, Must)
+
+**User Story:** As the owner, I want the submission materials checked at the end, so that nothing required is missing.
+
+#### Acceptance Criteria
+
+1. THE public repository SHALL show the MIT licence in the GitHub About panel, which is already met and which this spec only re-checks.
+2. THE repository SHALL contain `.kiro` at the root, as stated in Requirement 7.
+3. THE M5 Show_Me_Check SHALL list the public app URL, the public repository URL, the Release_Tag, the location of the description and the Kiro write-up, and the location of the demo video.
+
+## Open questions for the owner
+
+1. **Primary user.** Which user should the write-up name: short-form dance creators or choreographers?
+2. **Hand-counted tempo of the sample pair.** What is the hand-counted BPM of `a.json` and of `b.json`? The Hand_Count is needed for Requirement 23.
+3. **Tolerance for the motion estimate against the hand count.** Is a Tempo_Tolerance of 3 percent acceptable? (Proposed value.)
+4. **Tolerance for generated-beat BPM.** Is a Backing_Beat_Tolerance of 1 percent acceptable? (Proposed value.)
+5. **Tolerance for the pose-term worsening.** Is a Pose_Term_Tolerance of 10 percent acceptable? (Proposed value.)
+6. **Low-confidence threshold.** Is a Low_Confidence_Threshold of 0.5 acceptable? (Proposed value.)
+7. **Beat jump tolerance.** Is a Beat_Jump_Tolerance of 30 milliseconds acceptable? (Proposed value.)
+8. **Sample pair audio.** The samples are pose JSON only, so the sample pair has no clip audio and always uses the Generated_Beat. Is that correct, or will you supply audio that you own for the samples?
+9. **Maximum clip lengths for the 20-second recording.** What are the longest expected input clip lengths, and should a longer Output_Timeline be cut at 20 seconds from the start, or centred on the Transition_Window?
+10. **Recording format preference.** Should MP4 be preferred over WebM when the browser supports both?
+11. **Scope of the demo video, README and write-up.** Are the demo video and the Kiro write-up tracked as requirements in this spec (Requirement 41 only lists their locations) or tracked outside the spec? Requirement 37 treats the README as in scope.
+12. **Release tag name.** What is the name of the Release_Tag (for example `v1.0.0-submission`)?
+13. **Uploaded track for the crossfade.** Should the "uploaded track" option take one file per clip (as drafted in Requirement 30.2) or one single track for the whole mashup?
+14. **Generated-beat ramp target.** The brief says Clip B is played at BPM_A / BPM_B, which makes the dance in B run at the tempo of A, and also says the generated beat ramps from A's tempo to B's tempo. Both cannot hold together without a mismatch after the cut. Requirement 31 currently ramps the beat to the Working_BPM of Clip B, limited by the 0.85x to 1.15x range. Should the beat instead stay at A's tempo throughout, because B is already scaled to A?
