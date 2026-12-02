@@ -83,7 +83,7 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 - **Audio_Source**: The origin of the sound: "clip audio", "uploaded track" or "generated beat".
 - **Generated_Beat**: A drum loop of kick, clap and hi-hat sounds, synthesised in the browser with the Web Audio API at the Working_BPM.
 - **Backing_Beat_Tolerance**: The largest allowed relative difference between the BPM at which the Generated_Beat plays and the Working_BPM. The proposed value is 1 percent.
-- **Crossfade**: The transition in which the volume of the A audio falls from 1 to 0 and the volume of the B audio rises from 0 to 1 across the Transition_Window. Both audio tracks play at their own Speed_Scale, so that both are at the Working_BPM at the cut.
+- **Crossfade**: The equal-power transition in which the gain of the A audio (gainA) falls from 1 to 0 and the gain of the B audio (gainB) rises from 0 to 1 across the Transition_Window, with gainA squared plus gainB squared between 0.9 and 1.1 throughout (Requirement 30.4). Both audio tracks play at their own Speed_Scale, so that both are at the Working_BPM at the cut.
 - **Beat_Jump**: A time shift between the beat grid before the cut and the beat grid after the cut larger than Beat_Jump_Tolerance.
 - **Beat_Jump_Tolerance**: The largest allowed beat-grid shift at the cut. The proposed value is 30 milliseconds.
 - **Recorder**: The module that records the canvas and the audio with `MediaRecorder`.
@@ -92,7 +92,7 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 - **Show_Me_Check**: The deliverable of one stage: a screenshot or short recording and a plain-English note on what was built and what was decided.
 - **Show_Me_Folder**: The folder `.kiro/specs/posecraft-mashup-video/show-me`.
 - **Judged_App**: The deployed Mashup_App at the public GitHub Pages URL that is judged, which stays unchanged and free to test through 29 January 2027.
-- **Release_Tag**: The git tag that marks the submission.
+- **Release_Tag**: The git tag `v1.0.0` that marks the submission.
 - **Existing_Network_Test**: The existing test or check that verifies that no network request carries video data or landmark data, as required by blend-test-page Requirement 2.2.
 
 ## Requirements
@@ -349,6 +349,8 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 10. WHEN the Working_BPM is selected, THE Mashup_App SHALL display the Working_BPM, the Speed_Scale_A, the Speed_Scale_B, the Total_Scaling and the Clip whose tempo the Working_BPM derives from.
 11. WHEN a Clip_BPM, a Tempo_Source, a Working_BPM_Override or a Beat_Offset changes, THE Mashup_App SHALL repeat the selection and update the displayed values within 200 milliseconds.
 12. WHEN the Mashup_App selects the Working_BPM from a Candidate_Set, THE Mashup_App SHALL give the same Working_BPM for the same two Tempo_Estimates (selection is deterministic).
+13. IF the sample pair reaches the fallback of criterion 3, THEN THE Mashup_App SHALL display a message that states that the tempos of the sample pair cannot be matched within the Speed_Scale_Range of 0.85 to 1.15, SHALL display the warning and the Bar_Boundary_Cut offer of criterion 3, and SHALL state which Clip_BPM the Generated_Beat uses as the Working_BPM and the reason for that choice (the Clip with the higher Confidence, or the Working_BPM_Override).
+14. IF the sample pair reaches the fallback of criterion 3, THEN THE M1 Show_Me_Check SHALL record the same explanation as criterion 13, the Clip_BPM and Confidence of both sample Clips, and the owner's decision "keep the rule", which leaves the selection rule of criteria 1 to 7 unchanged.
 ### Requirement 21: Beat-detection library decision recorded (Stage M1, Cuttable cut order 4)
 
 **User Story:** As the owner, I want the library choice and its reason recorded, so that the decision is traceable in the write-up.
@@ -486,7 +488,7 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 1. WHERE the Audio_Source is "clip audio", THE Mashup_App SHALL play the audio of Clip A before the Transition_Window, perform the Crossfade across the Transition_Window and play the audio of Clip B after the Transition_Window.
 2. WHERE the Audio_Source is "uploaded track", THE Mashup_App SHALL accept one uploaded audio file for Clip A and one for Clip B, and SHALL apply the same playback and Crossfade as for clip audio.
 3. THE Mashup_App SHALL play the Clip A audio at the Speed_Scale_A and the Clip B audio at the Speed_Scale_B of Requirement 20 from the B_Start, so that both audio tracks are at the Working_BPM at the cut.
-4. THE Crossfade SHALL change the volume of the A audio from 1 to 0 and the volume of the B audio from 0 to 1 across the Transition_Window, so that the sum of the two volumes stays between 0.9 and 1.1 at every frame.
+4. THE Crossfade SHALL be an equal-power crossfade: gainA SHALL equal 1 and gainB SHALL equal 0 at the start of the Transition_Window, gainA SHALL equal 0 and gainB SHALL equal 1 at the end, and the combined power (gainA squared plus gainB squared) SHALL stay between 0.9 and 1.1 at every frame of the Transition_Window. The owner's decision was "relax the requirement", which replaces the earlier bound on the sum of the two gains.
 5. IF a Speed_Scale lies outside the Speed_Scale_Range, THEN THE Mashup_App SHALL play the Clip A audio and the Clip B audio at a Speed_Scale of 1.
 
 ### Requirement 31: Generated beat holds the working BPM through the cut (Stage M3, Must)
@@ -527,7 +529,7 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 6. THE Mashup_App SHALL keep the Recording in the browser and SHALL NOT upload the Recording, as required by Requirement 2.
 7. WHEN the user presses a cancel control during recording, THE Recorder SHALL stop and discard the Recording.
 8. IF the Recorder fails during recording, THEN THE Mashup_App SHALL display the message required by Requirement 5.4 and SHALL leave playback usable.
-9. WHEN the user starts a recording, THE Mashup_App SHALL disable the controls that change the Transition_Settings until the recording ends.
+9. WHEN the user starts a recording, THE Mashup_App SHALL disable the controls that change the Transition_Settings and the recording-format picker until the recording ends.
 
 ### Requirement 34: Report the recording format (Stage M4, Cuttable cut order 1)
 
@@ -536,8 +538,12 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 #### Acceptance Criteria
 
 1. WHEN the Recording is complete, THE Mashup_App SHALL display the container format that the browser produced, that is WebM or MP4.
-2. THE Mashup_App SHALL select the recording format by querying `MediaRecorder.isTypeSupported` with the supported formats in a fixed preference order.
+2. THE Mashup_App SHALL determine which of WebM and MP4 the browser can record by querying `MediaRecorder.isTypeSupported`.
 3. THE Mashup_App SHALL name the downloaded file with an extension that matches the container format.
+4. WHERE the browser can record both WebM and MP4, THE Mashup_App SHALL let the user choose the format before recording starts, with WebM as the default.
+5. WHERE the browser can record both WebM and MP4, THE Mashup_App SHALL display a note that MP4 is the better choice for uploading to TikTok or playing on an iPhone.
+6. WHERE the browser can record only one of WebM and MP4, THE Mashup_App SHALL use that format and SHALL display which format it is.
+7. WHEN the Recording is complete, THE Mashup_App SHALL report the container format that the Recorder produced, and IF the produced container differs from the format chosen under criterion 4 or used under criterion 6, THEN THE Mashup_App SHALL report both the chosen format and the produced format and SHALL name the downloaded file with the extension of the produced format.
 
 ### Requirement 35: Hide recording when unsupported (Stage M4, Cuttable cut order 1)
 
@@ -556,9 +562,8 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 
 1. THE Recording SHALL contain one video track and one audio track.
 2. THE Recording SHALL have a duration within 0.5 seconds of the recorded Output_Timeline length, or of the Max_Recording_Length when the Output_Timeline is longer.
-3. WHEN the Recording is complete, THE Mashup_App SHALL verify that the Recording has a video track and an audio track, and SHALL display a message when either track is missing.
+3. WHEN the Recording is complete, THE Mashup_App SHALL verify that the Recording has a video track and an audio track by three browser-observable checks: the recorded file loads in a video element with a videoWidth above 0, the duration of the file is within 0.5 seconds of the recorded length, and the audio of the file decodes successfully, and SHALL display a message that names the failed check when a check fails, and IF the browser cannot run these checks, THEN THE Mashup_App SHALL display a message that the check could not run instead of reporting a missing track.
 4. THE M4 Show_Me_Check SHALL record that the Recording plays with video and audio in a clean browser profile.
-
 ## Stage M5: Packaging
 
 ### Requirement 37: README (Stage M5, Must)
@@ -591,7 +596,7 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 #### Acceptance Criteria
 
 1. THE project SHALL merge the stage work into `dev` and then `dev` into `main` by pull request, as in blend-test-page Requirement 17.14.
-2. WHEN the merge into `main` is complete, THE project SHALL create the Release_Tag on the merge commit.
+2. WHEN the merge into `main` is complete, THE project SHALL create the Release_Tag, named `v1.0.0`, on the merge commit.
 3. THE project SHALL create the Release_Tag no later than the official close, Friday 4 December 2026, 2:00 PM PT.
 4. THE project SHALL make no change to `main` after the official close.
 
@@ -645,8 +650,8 @@ Status key: **Answered** means the owner has answered. **Open** means no answer 
 7. **Beat jump tolerance.** Is a Beat_Jump_Tolerance of 30 milliseconds acceptable? (Proposed value.)
 8. **Sample pair audio.** The samples are pose JSON only, so the sample pair has no clip audio and always uses the Generated_Beat. Is that correct, or will you supply audio that you own for the samples?
 9. **Maximum clip lengths for the 20-second recording.** What are the longest expected input clip lengths, and should a longer Output_Timeline be cut at 20 seconds from the start, or centred on the Transition_Window?
-10. **Recording format preference.** Should MP4 be preferred over WebM when the browser supports both?
+10. **Recording format preference. Answered.** Owner's answer, verbatim: "Provide both options, I think webm you can play directly on the browser where as mp4 you have to download and play on a local mp4 player." Implemented in Requirement 34: when the browser can record both, the user chooses the format before recording and WebM is the default; the UI notes that MP4 is better for TikTok upload and iPhone playback; when only one format is supported, that format is used and named. Accuracy note: in current browsers both formats generally play directly in Chrome, Edge and Firefox. Safari records MP4 only, and its WebM playback is limited. The owner's reasoning therefore holds mainly for Safari, and the choice stays with the user.
 11. **Scope of the demo video, README and write-up. Answered.** Owner's answer, verbatim: "Yes track everything until and unless specified specifically. for instance I don't want to store the files present under clips folder". Interpretation: everything is committed by default, and the only exclusions are `clips/` and the generated or downloaded artefacts that `.gitignore` already lists. Recorded as Requirement 42. Assumption the owner may change: a demo video larger than 50 MB is flagged to the owner and not committed silently.
-12. **Release tag name.** What is the name of the Release_Tag (for example `v1.0.0-submission`)?
+12. **Release tag name. Answered.** Owner's answer, verbatim: "v1.0.0 sounds good". The Release_Tag is named `v1.0.0` (Requirement 39.2).
 13. **Uploaded track for the crossfade.** Should the "uploaded track" option take one file per clip (as drafted in Requirement 30.2) or one single track for the whole mashup?
 14. **Working BPM for the pair. Answered, interpretation awaits confirmation.** Owner's answer, verbatim: "For the tempo the program should be able to identify the ideal beat based on the dance movements." Interpretation implemented: the program chooses one Working_BPM for the pair from the motion-based estimates of both Clips and their x2 and /2 alternatives within 60 to 180 BPM. It picks the value that keeps both Clips inside 0.85x to 1.15x with the least total scaling, and prefers the higher-Confidence Clip on a tie. Each Clip is scaled to the Working_BPM, and the Generated_Beat plays at the Working_BPM through the whole blend and cut, so there is no ramp (Requirements 20 and 31). If no value fits the range, the warning and the Bar_Boundary_Cut offer apply, and the Working_BPM falls back to the Clip_BPM of the higher-Confidence Clip. Manual override, tap tempo, the BPM field and the x2 and /2 toggle stay available. Question for the owner: **please confirm that "ideal beat" means this selection rule.** Also confirm that in the fallback case the beat may not match the second Clip, because the Clips then play unscaled.

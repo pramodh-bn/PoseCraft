@@ -21,7 +21,7 @@ Owner decision (recorded here as the release rule for this spec):
 - Each feature branch is created from `dev` and merged back into `dev` by pull request.
 - `main` is **not** updated until the owner decides to ship. Merging into `main` redeploys the Judged_App through the existing GitHub Pages workflow (`.github/workflows/deploy.yml`), so that merge is the owner's release act.
 - The deploy workflow stays unchanged and no new deploy target is added. This is consistent with Requirement 6 (deploy from `main` only, no other trigger).
-- Requirement 39.1 describes the merge `dev` into `main` by pull request. That merge, and the Release_Tag of Requirement 39.2, happen only on the owner's go-ahead and before the official close, Friday 4 December 2026, 2:00 PM PT.
+- Requirement 39.1 describes the merge `dev` into `main` by pull request. That merge, and the Release_Tag `v1.0.0` of Requirement 39.2, happen only on the owner's go-ahead and before the official close, Friday 4 December 2026, 2:00 PM PT.
 
 ## Architecture
 
@@ -173,7 +173,7 @@ Beat times (FUSED comb phase), seconds:
 
 1. Clip B has a Confidence of 0.53, only just above the Low_Confidence_Threshold of 0.5. A small change to the estimator could flip B into the low-confidence path. The M1 tests must not pin B's Confidence to an exact value (see Testing Strategy in Pass 2).
 2. Clip A is reported at 66.5 BPM, but its own signal has a strong peak at about 133. The two readings are 1 octave apart. The estimator returns the lower-BPM, higher-scoring reading by rule. The app cannot tell which one is the "danced" beat. This is what the x2 and /2 controls and the Candidate_Set exist for.
-3. **The sample pair cannot be tempo-matched inside 0.85x to 1.15x.** With A at 66.5 (or 133) and B at 94.5, the candidates are 66.5, 133 and 94.5. Every pairing needs a scale of about 1.41 or 0.71, which is outside the Speed_Scale_Range. The Requirement 20.3 fallback therefore applies to the sample pair: both Clips play at Speed_Scale 1, a warning is shown and a Bar_Boundary_Cut is offered. The Working_BPM falls back to the Clip_BPM of the higher-Confidence Clip, which is A at 66.5 BPM. A generated beat at 66.5 BPM would sound slow against a dancer who may really be dancing at 133. This is raised as an owner decision for Pass 2 (risks and owner decisions). No requirement is changed here.
+3. **The sample pair cannot be tempo-matched inside 0.85x to 1.15x.** With A at 66.5 (or 133) and B at 94.5, the candidates are 66.5, 133 and 94.5. Every pairing needs a scale of about 1.41 or 0.71, which is outside the Speed_Scale_Range. The Requirement 20.3 fallback therefore applies to the sample pair: both Clips play at Speed_Scale 1, a warning is shown and a Bar_Boundary_Cut is offered. The Working_BPM falls back to the Clip_BPM of the higher-Confidence Clip, which is A at 66.5 BPM. A generated beat at 66.5 BPM would sound slow against a dancer who may really be dancing at 133. The owner decided to keep the selection rule (Decision 1 in "Risks and owner decisions"). The fallback is explained in the UI and in `show-me/M1.md` (Requirements 20.13 and 20.14).
 
 **Provisional_Count (provisional, not an independent check).** The owner delegated the count ("hand counts you guess the standard counts"). The following guesses are labelled **provisional**. They will be copied into `show-me/M1.md` during Stage M1, not into the requirements (Requirement 23.12).
 
@@ -256,6 +256,8 @@ interface WorkingTempo {
   totalScaling: number;
   derivedFrom: 'A' | 'B' | 'both' | 'user' | null;
   warning: 'out-of-range' | null;      // carries the computed scales for display
+  fallbackReason: 'higher-confidence-clip' | 'override' | null;  // why `bpm` was chosen in the fallback (20.13)
+  fallbackClip: 'A' | 'B' | null;      // the Clip whose Clip_BPM was used, when fallbackReason is 'higher-confidence-clip'
   offerBarBoundaryCut: boolean;
 }
 ```
@@ -311,7 +313,7 @@ The default is the motion estimate (13.2). The user can pick the source from a p
 
 `clipBpm = baseBpm * 2^octaveExponent`, where `baseBpm` is the chosen estimate's BPM or `manualBpm`. For a manual Clip the x2 and /2 controls change the manual value by the same factor.
 
-**Panel (9).** `tempoPanel.ts` shows, for each loaded Clip: Tempo_Source, Clip_BPM (suffix "estimate" for a motion estimate, 9.2), Confidence as a number and a bar, a low-confidence message when below 0.5, a message "no beat term is applied, current cut kept" for source `none` (9.3, 13.8), the controls (tap button, BPM field, x2, /2, Beat_Offset slider with a reset button, source selector), and a file input for a separate audio file when needed (15.1). For the pair it shows Working_BPM, whether it is "selected automatically" or "set by you" (9.1), Speed_Scale_A, Speed_Scale_B, Total_Scaling, the Clip the Working_BPM derives from (20.10) and the warning of 20.3 when present. The panel re-renders from one function of `(ClipTempo A, ClipTempo B, override, hasAudio flags)`. Selection is O(candidates squared) with fewer than 10 candidates, so the update is synchronous and well within 200 ms (9.4, 20.11). Cut-point search is the only slow part and is debounced by 100 ms and shown as "updating cut".
+**Panel (9).** `tempoPanel.ts` shows, for each loaded Clip: Tempo_Source, Clip_BPM (suffix "estimate" for a motion estimate, 9.2), Confidence as a number and a bar, a low-confidence message when below 0.5, a message "no beat term is applied, current cut kept" for source `none` (9.3, 13.8), the controls (tap button, BPM field, x2, /2, Beat_Offset slider with a reset button, source selector), and a file input for a separate audio file when needed (15.1). For the pair it shows Working_BPM, whether it is "selected automatically" or "set by you" (9.1), Speed_Scale_A, Speed_Scale_B, Total_Scaling, the Clip the Working_BPM derives from (20.10) and the warning of 20.3 when present, followed by the fallback explanation of 20.13 (see "Fallback explanation" below). The panel re-renders from one function of `(ClipTempo A, ClipTempo B, override, hasAudio flags)`. Selection is O(candidates squared) with fewer than 10 candidates, so the update is synchronous and well within 200 ms (9.4, 20.11). Cut-point search is the only slow part and is debounced by 100 ms and shown as "updating cut".
 
 All panel controls are native `<button>`, `<input>` and `<select>` elements with labels, so they are keyboard-operable with a visible focus ring (5.1). Failure messages go to one live-region element and persist until dismissed or a new action starts (5.6).
 
@@ -343,7 +345,7 @@ All panel controls are native `<button>`, `<input>` and `<select>` elements with
    2. an exact candidate before an alternative,
    3. a candidate with Clip A in its origin set before one without,
    4. the lower BPM.
-7. If the tie set is empty (no feasible candidate), apply the fallback (20.3): both scales 1, `warning: 'out-of-range'` carrying the computed Speed_Scale values of the nearest candidate and the range, `offerBarBoundaryCut: true`, `origin: 'fallback'`, and `bpm` equal to the override when there is one, otherwise the Clip_BPM of the higher-Confidence Clip (Clip A when equal).
+7. If the tie set is empty (no feasible candidate), apply the fallback (20.3): both scales 1, `warning: 'out-of-range'` carrying the computed Speed_Scale values of the nearest candidate and the range, `offerBarBoundaryCut: true`, `origin: 'fallback'`, and `bpm` equal to the override when there is one, otherwise the Clip_BPM of the higher-Confidence Clip (Clip A when equal). The result records `fallbackReason` (`'override'` or `'higher-confidence-clip'`) and `fallbackClip`, so the panel can state which Clip_BPM the Generated_Beat uses and why (20.13). Both fields are `null` outside the fallback.
 
 **Why rule 2 of the tie-break exists.** If both Clips have the same Clip_BPM `c`, then `c`, `2c` and `c/2` (when in range) all have `total = 0`, because each Clip picks the tempo value equal to the candidate. Rule 1 does not separate them, so "exact before alternative" is needed to return `c` as Requirement 23.5 demands. Requirement 20.7 only says that a tie goes to the higher-Confidence Clip; the design adds the lower rules to make the function total and deterministic (20.12).
 
@@ -423,6 +425,19 @@ When `WorkingTempo.offerBarBoundaryCut` is true, the panel shows the warning (co
 - If no pair qualifies (for example the Clips are shorter than 2 bars), the page says so and keeps the previous cut.
 - Both Clips still play at Speed_Scale 1 in this mode. The Working_BPM is the fallback BPM of Requirement 20.3.
 
+### Fallback explanation (`src/ui/tempoPanel.ts`, Requirements 20.13, 20.14)
+
+`explainFallback(a: ClipTempoView, b: ClipTempoView, w: WorkingTempo): string | null` is a pure function that returns `null` unless `w.warning === 'out-of-range'`. It does not depend on whether the pair is the sample pair, so the same text appears for any pair that reaches the fallback and the sample pair is just the first case a user sees. The text has four parts, each built from live values:
+
+1. **Why.** "The tempos of these clips cannot be matched within the allowed speed range of 0.85x to 1.15x." For the sample pair the sentence also names the two Clip_BPM values.
+2. **Computed scales.** "The closest match needs {scaleA}x for Clip A and {scaleB}x for Clip B." These are the values carried in `warning`.
+3. **What happens.** "Both clips play at their original speed." and the Bar_Boundary_Cut offer button (20.4).
+4. **Which tempo the beat uses.** When `fallbackReason` is `'higher-confidence-clip'`: "The generated beat plays at {bpm} BPM, the tempo of Clip {fallbackClip}, because that estimate has the higher confidence ({confA} against {confB})." When it is `'override'`: "The generated beat plays at {bpm} BPM, the tempo you set." The panel also shows that the x2, /2, tap and BPM controls can change this.
+
+The text goes into the panel's live region (5.6) and stays until the inputs change so that the fallback no longer applies.
+
+**Show-me note (20.14).** `show-me/M1.md` carries a "Sample pair fallback" section with the same four parts written out for the sample pair, a table with the Clip_BPM and Confidence of both sample Clips as the app showed them, and the owner's decision in the owner's words: "keep the rule". The note says that the selection rule of Requirements 20.1 to 20.7 was not changed because of this result. The numbers in the note come from the running app, not from this document, because the estimator may be tuned during M1 and Clip B's Confidence is close to the threshold.
+
 ### Audio detection and the separate-audio-file fallback (`src/audio/audioBeat.ts`, Requirements 14, 15; cuttable cut order 4)
 
 - **Usable_Audio.** After a video Clip loads, the page keeps the `File`. `decodeClipAudio(file)` reads it with `file.arrayBuffer()` (a local read, no network) and `AudioContext.decodeAudioData`. The Clip has Usable_Audio when the result has at least 1 second of samples (glossary). Sample Clips have no `File` and no audio, so they never reach this code (3.2).
@@ -453,7 +468,7 @@ When `WorkingTempo.offerBarBoundaryCut` is true, the panel shows the warning (co
 | 8.1 to 8.4 | Time scaling invariants, Blender default unchanged |
 | 3.1, 3.3, 3.4 | Sample flow runs the estimator and the selection with no Hand_Count |
 
-The M1 Show_Me_Check (`show-me/M1.md`) records the screenshot or recording, the three-pair comparison of Requirement 22, the Provisional_Count table above with its labels, and the finding that the sample pair falls into the out-of-range fallback.
+The M1 Show_Me_Check (`show-me/M1.md`) records the screenshot or recording, the three-pair comparison of Requirement 22, the Provisional_Count table above with its labels, and the "Sample pair fallback" section described under "Fallback explanation" (the finding that the sample pair falls into the out-of-range fallback, the owner's decision to keep the rule, and the Clip_BPM and Confidence of both Clips).
 
 ## Components and Interfaces
 
@@ -471,6 +486,8 @@ Two small corrections to Pass 1 text, made while writing Pass 2, are recorded he
 2. In "Module layout for all stages", the table lists `src/ui/frankensteinFigure.ts` as extending `src/ui/canvasView.ts` and `src/ui/projection.ts`. This pass's Stage M2 design confirms and narrows that: the figure renderer calls `projectPose`, `keepInside` and `viewScale` from those two files unchanged, and adds its own drawing function rather than modifying `drawStickFigure`. No interface listed in Pass 1 needed to change.
 
 No other Pass 1 content changes.
+
+**Revision after the requirements update.** This design was edited to match the updated `requirements.md`: the sample-pair fallback explanation (20.13, 20.14), the equal-power crossfade (30.4), the recording format choice (34.2, 34.4 to 34.7) and the `v1.0.0` Release_Tag (39.2). Decisions 1, 5, 6 and 7 in "Risks and owner decisions" are marked decided. Decisions 2 to 4 are unchanged.
 
 ## Stage M2 detailed design: Frankenstein figure and comparison view
 
@@ -639,16 +656,16 @@ export function startGeneratedBeat(
 
 **Tempo matching via `playbackRate` (30.3).** Each `HTMLMediaElement`/`AudioBufferSourceNode` playing Clip A's or Clip B's audio has its `playbackRate` (or `AudioBufferSourceNode.playbackRate` param) set to `Speed_Scale_A` / `Speed_Scale_B` from Stage M1's `WorkingTempo`, so both audio tracks reach the Working_BPM at the cut — the same scale already computed for the visual time-scaling, reused rather than recomputed (consistency with Requirement 20).
 
-**Equal-power crossfade (30.4).** A linear 1→0 / 0→1 volume ramp does not keep perceived loudness constant (the two signals are uncorrelated, so power, not amplitude, should sum to a constant). The design therefore uses the standard equal-power law: for a normalised crossfade position `t` in `[0, 1]` across the Transition_Window,
+**Equal-power crossfade (30.4).** Requirement 30.4 asks for an equal-power crossfade: `gainA` is 1 and `gainB` is 0 at the start of the Transition_Window, `gainA` is 0 and `gainB` is 1 at the end, and `gainA² + gainB²` stays between 0.9 and 1.1 at every frame. The two audio tracks are uncorrelated, so their power adds, and a constant combined power keeps the perceived loudness steady through the cut. A linear ramp (`gainA = 1 - t`) would fall to a combined power of 0.5 at the midpoint, a dip of about 3 dB, so it is not used. For a normalised crossfade position `t` in `[0, 1]` across the Transition_Window:
 
 `gainA(t) = cos(t * π / 2)`, `gainB(t) = sin(t * π / 2)`.
 
-This satisfies Requirement 30.4's stated check (`gainA(t) + gainB(t)` between 0.9 and 1.1 — in fact `gainA² + gainB² ≡ 1` exactly, so the simple sum is within 0.9 to 1.1 for all `t`, since `cos θ + sin θ` ranges from 1 to √2 ≈ 1.414 at θ=π/4... ). To stay strictly inside the requirement's literal 0.9–1.1 sum bound at every frame (not just at the endpoints), the implementation uses the **linear law** `gainA(t) = 1 - t`, `gainB(t) = t` for the volumes applied to `GainNode`s, which sums to exactly 1 everywhere — this is both simpler and provably inside the required band, whereas the equal-power curve's sum peaks at √2 ≈ 1.41, which would fail 30.4's 1.1 ceiling at mid-crossfade. **Design decision:** use the linear crossfade law to satisfy 30.4 exactly; the "equal-power" framing in the opening ask is noted here as a perceptual-quality idea that the literal acceptance criterion overrides. This trade-off is called out again in "Risks and owner decisions" below.
+Because `cos² + sin² ≡ 1`, the combined power is exactly 1 (within floating-point rounding) at every `t`, which is inside the 0.9 to 1.1 band with a wide margin. The owner decided to relax the earlier wording of 30.4, which bounded the sum `gainA + gainB`. The equal-power law could not meet that bound, because its sum peaks at √2 ≈ 1.41 at the midpoint. The requirement now bounds the power, and the design uses the cos/sin law.
 
 ```ts
 export function crossfadeGains(tNormalized: number): { gainA: number; gainB: number } {
   const t = Math.min(1, Math.max(0, tNormalized));
-  return { gainA: 1 - t, gainB: t };
+  return { gainA: Math.cos(t * Math.PI / 2), gainB: Math.sin(t * Math.PI / 2) };
 }
 ```
 
@@ -697,30 +714,52 @@ export function createRecorder(
 
 **Playback drive and length cap (33.2, 33.3).** Pressing record restarts the Output_Timeline's `PlaybackState` at frame 0 and calls `play()`; a `setTimeout` at `Math.min(outputLengthSeconds, 20) * 1000` calls `mediaRecorder.stop()`. Progress (33.4) is the elapsed `audioContext.currentTime` delta since start, shown as `elapsedMs / maxMs` against the lesser of the Output_Timeline length and 20 s.
 
-**Controls disabled while recording (33.9).** A single boolean `recording` in page state disables the Transition_Settings controls (the existing sliders/drag handles from blend-test-page and the Stage M1 tempo panel's cut-affecting controls); this is a read of existing control state, not new control logic.
+**Controls disabled while recording (33.9).** A single boolean `recording` in page state disables the Transition_Settings controls (the existing sliders/drag handles from blend-test-page and the Stage M1 tempo panel's cut-affecting controls) and the recording-format picker of Requirement 34.4, until the recording ends; this is a read of existing control state, not new control logic.
 
 **Cancel and failure (33.7, 33.8, 5.4).** `cancel()` calls `mediaRecorder.stop()` with a flag that discards the completed blob instead of emitting it. `mediaRecorder.onerror` is wired to the Requirement 5.4 message channel with the browser-reported `event.error.message`, and playback is left running/usable (not torn down) because the recorder is a tap off the existing canvas/audio graph, not an owner of it.
 
-### Format detection and report (Requirement 34)
+### Format choice and report (Requirement 34)
 
 ```ts
-const FORMAT_PREFERENCE: { mimeType: string; extension: string; label: 'MP4' | 'WebM' }[] = [
-  { mimeType: 'video/mp4;codecs=h264,aac', extension: 'mp4', label: 'MP4' },
-  { mimeType: 'video/webm;codecs=vp9,opus', extension: 'webm', label: 'WebM' },
-  { mimeType: 'video/webm;codecs=vp8,opus', extension: 'webm', label: 'WebM' },
-  { mimeType: 'video/webm', extension: 'webm', label: 'WebM' },
-];
+export type Container = 'WebM' | 'MP4';
 
-export function pickRecordingFormat(
-  isTypeSupported: (t: string) => boolean = MediaRecorder.isTypeSupported,
-): { mimeType: string; extension: string; label: 'MP4' | 'WebM' } | null {
-  return FORMAT_PREFERENCE.find(f => isTypeSupported(f.mimeType)) ?? null;
+export interface RecordingFormat {
+  container: Container;
+  extension: 'webm' | 'mp4';
+  mimeType: string;          // the first supported candidate for this container
 }
+
+const CANDIDATES: Record<Container, { extension: 'webm' | 'mp4'; mimeTypes: string[] }> = {
+  WebM: { extension: 'webm', mimeTypes: ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] },
+  MP4:  { extension: 'mp4',  mimeTypes: ['video/mp4;codecs=h264,aac', 'video/mp4'] },
+};
+
+// 34.2: WebM first when present, then MP4. Empty array means nothing can be recorded (35.2).
+export function supportedRecordingFormats(
+  isTypeSupported: (t: string) => boolean = (t) => MediaRecorder.isTypeSupported(t),
+): RecordingFormat[];
+
+export interface FormatChoice {
+  formats: RecordingFormat[];
+  showPicker: boolean;       // true only when both WebM and MP4 are supported (34.4)
+  selected: RecordingFormat | null;   // WebM when available, otherwise the only format (34.4, 34.6)
+  note: string | null;       // the MP4 note of 34.5, only when showPicker is true
+}
+
+export function formatChoice(formats: RecordingFormat[], userPick?: Container): FormatChoice;
 ```
 
-`pickRecordingFormat` queries `MediaRecorder.isTypeSupported` in the fixed order above (34.2), and the chosen `label` is both displayed after recording completes (34.1) and used to name the download, e.g. `mashup.mp4` / `mashup.webm` (34.3).
+`supportedRecordingFormats` queries `MediaRecorder.isTypeSupported` for each candidate (34.2). `formatChoice` is a pure function of the supported list and the user's pick.
 
-**Open question flagged.** Requirement 34 states the *mechanism* (query `isTypeSupported` in a fixed preference order) but Open Question 10 ("Should MP4 be preferred over WebM when the browser supports both?") is unanswered. This design lists MP4 before WebM in `FORMAT_PREFERENCE` as the proposed default, because a share-oriented feature (the primary user is a TikTok-style creator, per the Introduction) benefits more from MP4's near-universal playback on phones and social apps than from WebM's typically better in-browser `MediaRecorder` support. **This default is reversed by changing only the array order if the owner answers otherwise** — no other code depends on which format is preferred.
+- **Both supported (34.4, 34.5).** The page shows a "Recording format" control, a native radio group (WebM, MP4) that is keyboard-operable with a visible focus ring (5.1). WebM is selected by default. Under the control the page shows the note "MP4 is the better choice for uploading to TikTok or playing on an iPhone." The control is disabled while a Recording is in progress, so the produced format cannot change mid-run.
+- **One supported (34.6).** No picker is shown. The page uses that format and displays a line such as "Recording format: WebM (the only format this browser can record)".
+- **None supported (35.2).** `selected` is `null` and the record control is hidden (see Requirement 35 below).
+
+The `mimeType` of the selected format is passed to `createRecorder`.
+
+**Format report (34.1, 34.3, 34.7).** When `onComplete` fires, the page takes the container that the browser actually produced from the `mimeType` that `MediaRecorder` reports (`recorder.mimeType`, the same string passed to `onComplete`), maps it to `'WebM'` or `'MP4'`, and displays it ("Recorded as WebM"). The download file name takes its extension from that produced container, e.g. `mashup.mp4` or `mashup.webm`. Requirement 34.7 says the produced format matches the chosen format. If the two differ (a browser that accepts a type in `isTypeSupported` and then records another), the page shows both, "You chose MP4; the browser produced WebM", and names the file by what was produced. The check is a single string comparison and needs no extra state.
+
+**Rationale for the defaults.** WebM is the default because owner decision Open Question 10 asks for both options with WebM first, and WebM plays in the browser tab in Chrome, Edge and Firefox. The note about MP4 stays visible because MP4 is the format that TikTok and the iPhone handle best. Safari records MP4 only, so on Safari the picker is not shown and MP4 is used under the single-format rule.
 
 ### Hidden control when unsupported (Requirement 35)
 
@@ -728,22 +767,22 @@ export function pickRecordingFormat(
 export function recordingSupportStatus(
   hasMediaRecorder = typeof MediaRecorder !== 'undefined',
   hasCaptureStream = typeof HTMLCanvasElement.prototype.captureStream === 'function',
-  pickFormat = pickRecordingFormat,
-): { supported: true } | { supported: false; message: string };
+  getFormats = supportedRecordingFormats,
+): { supported: true; formats: RecordingFormat[] } | { supported: false; message: string };
 ```
 
-If `MediaRecorder` or `captureStream` is missing, the record control is not rendered at all and a message explains that recording is not supported in this browser (35.1). If both exist but `pickRecordingFormat()` returns `null` (neither WebM nor MP4 is supported), the control is likewise hidden with a message naming the missing formats "WebM and MP4" (35.2). This check runs once at page load/mount, alongside the existing feature-detection pattern already used for MediaPipe/WASM loading in `modelCheck.ts`.
+If `MediaRecorder` or `captureStream` is missing, the record control is not rendered at all and a message explains that recording is not supported in this browser (35.1). If both exist but `supportedRecordingFormats()` returns an empty list (neither WebM nor MP4 is supported), the control is likewise hidden with a message naming the missing formats "WebM and MP4" (35.2). This check runs once at page load/mount, alongside the existing feature-detection pattern already used for MediaPipe/WASM loading in `modelCheck.ts`.
 
 ### Recording contains video and audio (Requirement 36)
 
-The combined-track `MediaStream` construction above guarantees one video and one audio track are fed into `MediaRecorder` (36.1) by construction, but Requirement 36.3 asks for a post-hoc verification, which the design performs after `onComplete` fires: load the resulting `Blob` into a hidden `<video>` element and check `video.videoWidth > 0` (a proxy for a decodable video track) together with inspecting `blob` via a quick re-demux is not reliably available in-browser, so the practical check is: (a) `video.duration` is within 0.5 s of the capped length (36.2, checked directly from the element), and (b) an `AudioContext.decodeAudioData` call on the same blob's bytes succeeds and yields a non-empty buffer, confirming an audio track exists. If either check fails, the message of 36.3 is shown. The M4 Show_Me_Check (36.4) additionally records a manual play-through in a clean browser profile, which is the only way to confirm *audible, in-sync* playback rather than just track presence.
+The combined-track `MediaStream` construction above guarantees one video and one audio track are fed into `MediaRecorder` (36.1) by construction, but Requirement 36.3 asks for a post-hoc verification, which the design performs after `onComplete` fires, for whichever container the browser produced (WebM or MP4). Browsers offer no direct way to list the tracks of a finished `Blob`, so the check uses proxies: (a) load the `Blob` into a hidden `<video>` element and check `video.videoWidth > 0` (a decodable video track) and that `video.duration` is within 0.5 s of the capped length (36.2); (b) call `AudioContext.decodeAudioData` on the same bytes and check that it yields a non-empty buffer (an audio track exists). If either check fails, the message of 36.3 names the missing track and the download link is withheld. If the browser cannot decode the produced container for the check, the page shows that the check could not run, instead of reporting a missing track. The M4 Show_Me_Check (36.4) additionally records a manual play-through in a clean browser profile, which is the only way to confirm *audible, in-sync* playback rather than just track presence.
 
 ### Show-me check and requirement mapping for M4
 
 | Requirement | Where it is designed |
 |---|---|
 | 33.1 to 33.9 | Recorder capture graph, length cap, progress, cancel, error |
-| 34.1 to 34.3 | Format preference list and report (MP4-first proposed, open question flagged) |
+| 34.1 to 34.7 | Format choice (picker only when both formats are supported, WebM default, MP4 note), single-format case, produced-format report |
 | 35.1 to 35.2 | Support detection, hidden control and message |
 | 36.1 to 36.4 | Combined-track construction, post-hoc verification, show-me play-through |
 
@@ -761,7 +800,7 @@ A manual checklist step, recorded in `show-me/M5.md`: open the deployed URL in a
 
 ### Merge flow under the release approach (Requirement 39)
 
-As stated in Pass 1's "Release approach": stage branches merge into `dev` by pull request throughout M1 to M4. Stage M5 is where `dev` merges into `main` by pull request (39.1) — but, consistent with the release approach, **this merge happens only on the owner's explicit go-ahead**, not automatically "when M5's checklist is done," because merging to `main` redeploys the Judged_App immediately. The Release_Tag is created on that merge commit (39.2), no later than Friday 4 December 2026, 2:00 PM PT (39.3), and `main` receives no further commits after that point (39.4). Open Question 12 (the tag's exact name) is still open; this design assumes a name of the form `v1.0.0-submission` as a placeholder and flags it as needing the owner's answer before the tag is actually created.
+As stated in Pass 1's "Release approach": stage branches merge into `dev` by pull request throughout M1 to M4. Stage M5 is where `dev` merges into `main` by pull request (39.1) — but, consistent with the release approach, **this merge happens only on the owner's explicit go-ahead**, not automatically "when M5's checklist is done," because merging to `main` redeploys the Judged_App immediately. The Release_Tag is created on that merge commit (39.2), no later than Friday 4 December 2026, 2:00 PM PT (39.3), and `main` receives no further commits after that point (39.4). Open Question 12 (the tag's exact name) is answered: the owner chose `v1.0.0`, and Requirement 39.2 names it.
 
 ### Closing task 8 of the existing spec (Requirement 40)
 
@@ -805,7 +844,7 @@ Each of `show-me/M1.md` through `show-me/M5.md` (already referenced throughout t
 
 ## Components and Interfaces
 
-The M1 component interfaces are specified in "Stage M1 detailed design" (Pass 1). The M2 interfaces (`drawFrankensteinFigure`, `patchStyleFor`, `buildComparisonViews`) are specified in "Stage M2 detailed design" above. The M3 interfaces (`selectAudioSource`, `buildBeatSchedule`, `startGeneratedBeat`, `crossfadeGains`) are specified in "Stage M3 detailed design" above. The M4 interfaces (`createRecorder`, `pickRecordingFormat`, `recordingSupportStatus`) are specified in "Stage M4 detailed design" above. Stage M5 has no new runtime interfaces; it is process and documentation, specified in "Stage M5 detailed design" above.
+The M1 component interfaces are specified in "Stage M1 detailed design" (Pass 1). The M2 interfaces (`drawFrankensteinFigure`, `patchStyleFor`, `buildComparisonViews`) are specified in "Stage M2 detailed design" above. The M3 interfaces (`selectAudioSource`, `buildBeatSchedule`, `startGeneratedBeat`, `crossfadeGains`) are specified in "Stage M3 detailed design" above. The M4 interfaces (`createRecorder`, `supportedRecordingFormats`, `formatChoice`, `recordingSupportStatus`) are specified in "Stage M4 detailed design" above. Stage M5 has no new runtime interfaces; it is process and documentation, specified in "Stage M5 detailed design" above.
 
 ## Data Models
 
@@ -813,7 +852,7 @@ The M1 data models are the TypeScript shapes in Pass 1's "Data types (`src/tempo
 
 - **M2:** `LimbSide`, `PatchStyle` (`src/ui/frankensteinFigure.ts`); `ComparisonViews` (`src/ui/comparisonView.ts`). Both are pure, DOM-free data shapes consumed by drawing code, following the same pattern as `DrawingArea`/`BoneLengths` in `src/ui/projection.ts`.
 - **M3:** `AudioSourceName`, `AudioSourceState` (`src/audio/audioSource.ts`); `BeatEvent` (`src/audio/beatSchedule.ts`). `BeatEvent[]` is the one consolidated schedule type that both the Generated_Beat player and the beat-jump check consume, keeping the "pure data in, Web Audio nodes only at the edge" split used throughout.
-- **M4:** `RecorderHandle` (`src/share/recorder.ts`); the `FORMAT_PREFERENCE` list and its element shape (`src/share/recorder.ts`). These wrap browser objects (`MediaRecorder`, `MediaStream`) rather than being pure data, consistent with Stage M4 being the one stage that is inherently about a browser API surface rather than pure logic.
+- **M4:** `RecorderHandle` (`src/share/recorder.ts`); `Container`, `RecordingFormat` and `FormatChoice` (`src/share/recorder.ts`; `formatChoice` is a pure function of the supported list and the user's pick). These wrap browser objects (`MediaRecorder`, `MediaStream`) rather than being pure data, consistent with Stage M4 being the one stage that is inherently about a browser API surface rather than pure logic.
 - **M5:** No new data model; Stage M5 produces markdown files, not runtime state.
 
 No consolidated cross-stage data model is needed beyond this: M1's `WorkingTempo`/`ClipTempoView` and the scaled `Clip`s are the shared state that M2's comparison view, M3's crossfade/beat schedule, and M4's recorder all read, and each later stage's own module owns only the state specific to it.
@@ -921,9 +960,9 @@ Before listing the final properties, redundant candidates from the prework are c
 
 **Validates: Requirements 29.1, 29.2**
 
-### Property 15: Crossfade gains sum to 1 and are monotonic
+### Property 15: Crossfade gains are equal-power, bounded by the endpoints and monotonic
 
-*For any* normalised crossfade position `t` in `[0, 1]`, `crossfadeGains(t)` returns `gainA + gainB` equal to exactly 1 (within floating-point rounding, comfortably inside the required 0.9 to 1.1 band), with `gainA` non-increasing and `gainB` non-decreasing as `t` increases.
+*For any* normalised crossfade position `t` in `[0, 1]`, `crossfadeGains(t)` returns `gainA` and `gainB` with `gainA² + gainB²` between 0.9 and 1.1 (equal to 1 within floating-point rounding for the cos/sin law), and `gainA` non-increasing and `gainB` non-decreasing as `t` increases. At `t = 0` the gains are 1 and 0, and at `t = 1` they are 0 and 1.
 
 **Validates: Requirements 30.4**
 
@@ -948,11 +987,11 @@ Generators reuse blend-test-page's existing `test/poseGenerator.ts` Pose_Generat
 | No Working_BPM exists but Generated_Beat requested | `workingBpm === null` | "Set a tempo for at least one Clip before the beat can play." (28.9) | Generated_Beat not started; manual tempo controls highlighted |
 | BPM entered outside 40–240, or not a number | `parseBpmField` validation | "{field name}: enter a number from 40 to 240." (16.5) | Previous Clip_BPM kept |
 | x2/x2 or /2 result outside 40–240 | Range check before applying | "Cannot {double/halve}: result would be outside 40 to 240 BPM." (17.4) | Previous Clip_BPM kept, exponent unchanged |
-| No feasible Working_BPM candidate (out-of-range fallback) | `selectWorkingBpm` finds no feasible candidate | "Clips could not be matched within 0.85x–1.15x (computed {scaleA}x / {scaleB}x). Playing both at original speed; a bar-boundary cut is offered." (20.3) | Scales forced to 1; Bar_Boundary_Cut offered |
+| No feasible Working_BPM candidate (out-of-range fallback) | `selectWorkingBpm` finds no feasible candidate | "Clips could not be matched within 0.85x–1.15x (computed {scaleA}x / {scaleB}x). Playing both at original speed; a bar-boundary cut is offered." (20.3), followed by the four-part explanation of 20.13, which names the Clip_BPM that the generated beat uses and why | Scales forced to 1; Bar_Boundary_Cut offered |
 | No Clip pair qualifies for a Bar_Boundary_Cut | Fewer than 2 bars of beats in either Clip | "Not enough beats to cut on a bar boundary; keeping the current cut." | Previous Transition_Settings kept |
 | User selects "clip audio" but a Clip lacks Usable_Audio | `selectAudioSource` check | "Clip {A/B} has no usable audio; staying on {previous source}." (27.7) | Previous Audio_Source stays active |
 | Browser lacks `MediaRecorder` or `captureStream` | Feature probe at load (35.1) | "Recording is not supported in this browser." | Record control hidden |
-| Browser supports neither WebM nor MP4 recording | `pickRecordingFormat()` returns `null` (35.2) | "Recording is not supported: this browser offers neither WebM nor MP4." | Record control hidden |
+| Browser supports neither WebM nor MP4 recording | `supportedRecordingFormats()` returns an empty list (35.2) | "Recording is not supported: this browser offers neither WebM nor MP4." | Record control hidden |
 | Completed Recording missing a video or audio track | Post-hoc check after `onComplete` (36.3) | "The recording is missing {video/audio}; try again." | Download link withheld; user can retry |
 | `git check-ignore`/`git ls-files` tracking check fails (42) | Script run after each stage | Console/CI output naming the failing path; not a user-facing app message | Fix `.gitignore` or untrack the file before continuing |
 
@@ -977,7 +1016,8 @@ Generators reuse blend-test-page's existing `test/poseGenerator.ts` Pose_Generat
 | M3 | Beat-jump check on the sample pair's actual schedule (Requirement 32.3) | Integration (example, per prework) |
 | M3 | Listening judgement of the cut for Generated_Beat and clip audio (32.4) | Manual, show-me |
 | M4 | Recorded blob from a short sample-pair run has a video track, an audio track, and a duration within 0.5 s of the capped length | Integration |
-| M4 | Format detection returns MP4 when supported, else WebM, else hides the control, across `isTypeSupported` stubs for each combination | Example |
+| M4 | `supportedRecordingFormats` and `formatChoice` across `isTypeSupported` stubs: both formats gives a picker with WebM selected and the MP4 note; one format gives no picker and that format named; none hides the record control | Example |
+| M4 | Produced-format report: the displayed container and file extension follow the `mimeType` that the recorder reports, and a mismatch with the chosen format shows both | Example |
 | M5 | Clean-browser-profile load of the deployed URL; Sample_Button flow; same-origin asset check | Manual, show-me |
 | Cross-cutting | Existing_Network_Test extended with the four new scenarios (audio file select, audio decode, Generated_Beat start, Recording completion/download) | Integration |
 | Cross-cutting | Tracking-rule script (`git check-ignore`/`git ls-files` queries of 42.3–42.5) | Integration/smoke, run after each stage |
@@ -995,22 +1035,24 @@ No steering file or hook is created in this design pass (out of scope per the ta
 
 ## Risks and owner decisions
 
-### Decision 1: the sample pair cannot be tempo-matched (highest priority — affects the default demo)
+### Decision 1: the sample pair cannot be tempo-matched (DECIDED: keep the rule, plus the narration)
 
-Spike 1 (Pass 1) found Clip A at 66.5 BPM (with a second peak at its double, ~133 BPM) and Clip B at 94.5 BPM. Every pairing of these values needs a scale of about 1.41x or 0.71x to match the other — outside the Speed_Scale_Range of 0.85x to 1.15x. Per Requirement 20.3, the Mashup_App therefore falls back to Speed_Scale 1 for both Clips, offers a Bar_Boundary_Cut, and sets the Working_BPM to the Clip_BPM of the higher-confidence Clip — Clip A at 66.5 BPM (Confidence 0.76 versus B's 0.53). Because this is the *sample pair* used by the one-click demo (Requirement 3), it is also most reviewers' first impression of the whole feature, so this is flagged as the first and highest-priority owner decision rather than left as a footnote.
+Spike 1 (Pass 1) found Clip A at 66.5 BPM (with a second peak at its double, ~133 BPM) and Clip B at 94.5 BPM. Every pairing of these values needs a scale of about 1.41x or 0.71x, outside the Speed_Scale_Range of 0.85x to 1.15x. Per Requirement 20.3, the Mashup_App falls back to Speed_Scale 1 for both Clips, offers a Bar_Boundary_Cut, and sets the Working_BPM to the Clip_BPM of the higher-Confidence Clip, Clip A at 66.5 BPM (Confidence 0.76 versus 0.53 in the spike). The sample pair is the one-click demo, so this is the first impression of the feature.
 
-The risk: a Generated_Beat at 66.5 BPM may sound noticeably slow if Clip B's dancer is "really" moving at something closer to 94.5–133 BPM, even though every individual requirement (20.2, 20.3, 23.5, 23.8) is satisfied exactly as written.
+**Owner's decision: keep the rule.** The selection rule of Requirements 20.1 to 20.7 is unchanged. The fallback is explained, not hidden (Requirements 20.13 and 20.14). This corresponds to options A and D of the earlier analysis.
 
-**Options, with trade-offs:**
+What the design does as a result:
 
-| Option | What changes | Trade-offs |
-|---|---|---|
-| **A. Keep the rule as specified; use the Bar_Boundary_Cut.** No behavior change from what Requirements 20 and this design already specify. | Nothing — this is the current design. | Simplest, zero extra work, fully spec-compliant. Demo plays at 66.5 BPM, which may read as sluggish next to Clip B's visible energy. The Bar_Boundary_Cut mitigates the *cut* feeling arbitrary, but not the *tempo* feeling slow. |
-| **B. Let the Generated_Beat use Clip A's doubled tempo (133 BPM) when the motion estimate is itself ambiguous between a value and its octave.** Requires a new rule: when a Clip's chosen BPM has a same-method rival peak within 6% of being an exact octave (as Clip A's does, per Spike 1), prefer the octave that is closer to the *other* Clip's Clip_BPM, breaking the current "always take the lower-scoring BPM" default. | Needs a new, explicit tie-break rule added to the Working_BPM selection (a change to Requirement 20's algorithm, not just this design), and a new property to test it. | 133 vs. 94.5 is still roughly a 1.41 ratio either way, so **this option does not actually fix the sample pair** — Clip B's own BPM, not only Clip A's octave ambiguity, is the limiting value. Fixing it would need both Clips' octave choices to move simultaneously, a materially bigger algorithm change than it first appears. Recommended against for this reason, unless the owner wants to revisit Requirement 20's tie-break more broadly. |
-| **C. Replace or re-export one sample clip so the pair is tempo-compatible.** Re-record or re-export `a.json` or `b.json` (or add a third sample option) chosen so its motion-estimated BPM (or its octave) falls within 0.85x–1.15x of the other's. | Requires the owner to produce or choose new source footage and re-run `scripts/exportSamples.mjs`; no algorithm change. | Directly fixes the demo's first impression with no requirement or algorithm change, at the cost of needing new footage, which the owner must supply or record, consistent with Requirement 4's no-copyrighted-footage and no-copyrighted-music constraints. |
-| **D. Accept the fallback and reframe it as a demo talking point.** No change; the Show_Me_Check for M1 explicitly narrates *why* the sample pair hits the fallback path, turning it into a demonstration that the warning/fallback/Bar_Boundary_Cut machinery itself works, rather than hiding it. | None beyond writing the narration. | Zero engineering cost; turns a limitation into a feature demonstration, consistent with the brief's emphasis on honest, visible decisions (Requirement 11). Does not improve the *sound* of the default demo. |
+- The tempo panel shows the fallback explanation of 20.13 for the sample pair (see "Fallback explanation" in Stage M1). It states that the tempos cannot be matched within 0.85x to 1.15x, shows the warning and the Bar_Boundary_Cut offer, and names the Clip_BPM that the Generated_Beat uses and why.
+- `show-me/M1.md` records the same explanation, the Clip_BPM and Confidence of both sample Clips, and the owner's decision "keep the rule" (20.14).
+- No sample clip is replaced, and the Working_BPM selection gets no octave tie-break rule.
 
-**Recommendation.** Combine **D now** (no cost, and needed regardless of which other option is chosen, since the fallback will keep triggering for some real-world clip pairs even if the sample pair is fixed) with **C if the owner has time before Stage M2** (the only option that actually makes the *default* one-click demo sound well-matched). **B is not recommended**: as the trade-off analysis shows, it does not reliably fix this specific pair and is a larger, riskier change to the Working_BPM algorithm than its benefit justifies. **A is the fallback if neither C nor D's narration is prioritized** — it is already what the current design does and requires no further decision to ship.
+**Options not taken.**
+
+- *B, prefer the octave closest to the other Clip.* It would not fix this pair, because 133 against 94.5 is still a ratio of about 1.41, and it changes the Requirement 20 algorithm.
+- *C, replace or re-export a sample clip.* It needs new footage and was not chosen. It stays possible later without a requirement change.
+
+**Remaining risk.** A Generated_Beat at 66.5 BPM may sound slow next to Clip B's dancer. The x2 and /2 controls, the pair-level tap tempo and the BPM_Field let the user change it, and the explanation tells the user so.
 
 ### Decision 2: audio confidence calibration is provisional
 
@@ -1018,20 +1060,20 @@ Spike 2 found `@audio/beat`'s raw confidence sits at 0.43–0.49 even on clean s
 
 ### Decision 3: octave reading of Clip A
 
-Clip A's motion estimate (66.5 BPM) and its near-double (~133 BPM, via three different scoring methods in Spike 1) are both plausible readings of the same dance, and the estimator has no way to know which one a human would call "the beat." **Risk:** whichever the estimator picks by default shapes both the Working_BPM fallback (Decision 1) and the Show_Me_Check's Provisional_Count framing. **Owner decision needed:** confirmed already, implicitly, by Open Question 14's answer (use the motion estimate as the ideal beat) — no new decision is required here beyond what Decision 1 already surfaces; this entry exists so the two risks (which BPM a Clip reports, and what the pair does with two such BPMs) are not conflated when the owner reviews Decision 1's options.
+Clip A's motion estimate (66.5 BPM) and its near-double (~133 BPM, via three different scoring methods in Spike 1) are both plausible readings of the same dance, and the estimator has no way to know which one a human would call "the beat." **Risk:** whichever the estimator picks by default shapes both the Working_BPM fallback (Decision 1) and the Show_Me_Check's Provisional_Count framing. **Owner decision needed:** confirmed already, implicitly, by Open Question 14's answer (use the motion estimate as the ideal beat) — no new decision is required here beyond what Decision 1 already surfaces; this entry exists so the two risks (which BPM a Clip reports, and what the pair does with two such BPMs) are not conflated when reading Decision 1, which the owner has decided (keep the rule).
 
 ### Decision 4: manual-Clip tempo-value interpretation
 
 The design chose, as a stated interpretation (Stage M1, "Working_BPM selection"), that a `manual` Clip's `values()` set is `{c}` only — no octave alternatives — so a user-typed BPM is never silently halved or doubled by the selection algorithm. The alternative (`manual` Clips also get octave alternatives, like motion/audio estimates) would let a manual entry participate more flexibly in the search for a feasible Working_BPM, at the cost of the algorithm "second-guessing" a value the user explicitly fixed. **Owner decision needed:** none required to proceed; this design's choice is recorded as the one to revisit only if real usage shows users expect their manual entry to be octave-flexible.
 
-### Decision 5: linear versus equal-power crossfade law
+### Decision 5: crossfade law (DECIDED: equal-power, requirement relaxed)
 
-As detailed in Stage M3, the literal 0.9–1.1 sum bound in Requirement 30.4 is satisfied exactly by a linear crossfade law (`gainA + gainB ≡ 1`) but would be *violated* at mid-crossfade by the perceptually more standard equal-power law (`cos`/`sin`, which peaks at `gainA + gainB ≈ 1.41`). **Owner decision needed:** confirm the linear law is acceptable, given that it is slightly quieter-sounding at the crossfade midpoint than an equal-power fade would be, in exchange for satisfying the written acceptance criterion exactly rather than needing a criterion change.
+The earlier wording of Requirement 30.4 bounded `gainA + gainB` between 0.9 and 1.1, which only a linear law meets. The owner chose "relax the requirement". Requirement 30.4 now asks for an equal-power crossfade with `gainA² + gainB²` between 0.9 and 1.1. The design uses `gainA = cos(t·π/2)` and `gainB = sin(t·π/2)`, whose combined power is exactly 1 at every frame. Correctness Property 15 and its Validates line follow the new wording.
 
-### Decision 6: MP4-vs-WebM default (Open Question 10)
+### Decision 6: recording format choice (DECIDED: user choice, WebM default)
 
-As detailed in Stage M4, this design defaults to preferring MP4 over WebM (when both are supported) for the TikTok-creator sharing use case, but Open Question 10 is explicitly unanswered. **Owner decision needed:** confirm or reverse the preference order in `FORMAT_PREFERENCE`; no other code depends on the answer.
+The owner's answer to Open Question 10 is to provide both options. Requirement 34 now says: when the browser can record both formats, the user chooses the format before recording with WebM as the default, and the page notes that MP4 is the better choice for TikTok upload and iPhone playback. When only one format is available, that format is used and named. After recording, the page reports the produced container. The design implements this in "Format choice and report". The earlier MP4-first `FORMAT_PREFERENCE` list is removed. Safari records MP4 only, so Safari users get MP4 without a picker.
 
-### Decision 7: Release_Tag name (Open Question 12)
+### Decision 7: Release_Tag name (DECIDED: `v1.0.0`)
 
-Stage M5 assumes a placeholder tag name of the form `v1.0.0-submission`. **Owner decision needed:** the actual tag name, needed only at the moment of tagging, not before.
+The owner's answer to Open Question 12 is `v1.0.0`. Requirement 39.2 names the Release_Tag `v1.0.0`. The tag is created on the merge commit of `dev` into `main`, and that merge still happens only on the owner's go-ahead (see "Release approach").
