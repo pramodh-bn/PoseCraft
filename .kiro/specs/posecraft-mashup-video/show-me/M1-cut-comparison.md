@@ -1,6 +1,6 @@
 # M1 cut comparison (task 2.36, measurable part)
 
-**Status: numbers collected. Owner judgement pending. `BEAT_AWARE_DEFAULT` is still `false` and was not changed.** The done-when rule needs the owner's judgement of which cut looks and sounds better on each pair. Tests passing does not settle it.
+**Status: owner judgement recorded (from the numbers, not by watching). Beat-aware wins 3 of 3. `BEAT_AWARE_DEFAULT` is now `true`.**
 
 ## Important caveat: weaker evidence
 
@@ -45,8 +45,8 @@ BEAT_WEIGHT_RATIO was left at its current value of 0.5. Tuning it was not part o
 
 ### Owner judgement (pair 1)
 
-- Which cut looks and sounds better (Current or Beat-aware): ______
-- Notes: ______
+- Which cut looks and sounds better (Current or Beat-aware): Beat-aware. Basis: judged by the owner from the numbers, not by watching. The owner did not watch the page.
+Beat-aware cut is closer to the beat on B (243 to 143 ms); Pose_Terms 0.142 to 0.155 (about 9 percent worse), inside the 10 percent limit.
 
 How to view: run `npm start`, open the page, press **Try with sample dancers**, then switch the **Cut style** selector between "Current" and "Beat-aware" and play the result.
 
@@ -76,8 +76,8 @@ How to view: run `npm start`, open the page, press **Try with sample dancers**, 
 
 ### Owner judgement (pair 2)
 
-- Which cut looks and sounds better (Current or Beat-aware): ______
-- Notes: ______
+- Which cut looks and sounds better (Current or Beat-aware): Beat-aware. Basis: judged by the owner from the numbers, not by watching. The owner did not watch the page.
+Beat-aware cut is closer to the beat on A (260 to 60 ms); Pose_Terms 0.193 to 0.203 (about 5 percent worse), inside the 10 percent limit.
 
 How to view: the page has no way to swap the sample slots. The Clip inputs accept video files only, not pose JSON, so the owner cannot load `b.json` into slot A by upload. Options:
 
@@ -111,8 +111,8 @@ How to view: the page has no way to swap the sample slots. The Clip inputs accep
 
 ### Owner judgement (pair 3)
 
-- Which cut looks and sounds better (Current or Beat-aware): ______
-- Notes: ______
+- Which cut looks and sounds better (Current or Beat-aware): Beat-aware. Basis: judged by the owner from the numbers, not by watching. The owner did not watch the page.
+Beat-aware cut is closer to the beat on B (262 to 162 ms); Pose_Terms 0.142 to 0.155 (about 9 percent worse), inside the 10 percent limit.
 
 How to view: the trimmed pose files were deleted and are not in the repo, and the page cannot load pose JSON by upload. **Pair 3 is judged from the numbers only**, unless the owner asks for the trim to be regenerated for a local, uncommitted swap into `public/samples` as in pair 2 option 2.
 
@@ -133,6 +133,7 @@ In every pair the Beat_Aware_Cut lowers the Beat_Phase_Term (0.060, 0.130 and 0.
 
 Rule from task 2.36: if the Beat_Aware_Cut is judged better on at least 2 of 3 pairs, set `BEAT_AWARE_DEFAULT` to true. Otherwise set it to false and keep the Beat_Aware_Cut as an option.
 
-- Judgements recorded so far: 0 of 3.
-- **`BEAT_AWARE_DEFAULT` stays `false`** until the owner fills in the judgement fields above.
-- Final BEAT_WEIGHT_RATIO: 0.5 (not tuned yet).
+- Judgements recorded: 3 of 3, all Beat-aware, judged by the owner from the numbers, not by watching.
+- **Result: Beat-aware wins 3 of 3, so `BEAT_AWARE_DEFAULT` is `true` (set in `src/extract/beatPhase.ts`).** The pairs are not independent (see the caveat), so this is weaker evidence than three independent pairs.
+- Consistency: with a beat term active, the proposed cut, the Cut style selector initial value and "Restore proposed" all give the Beat_Aware_Cut. With no tempo source the Current_Cut is kept.
+- Final BEAT_WEIGHT_RATIO: 0.5. It was not tuned.

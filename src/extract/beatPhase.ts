@@ -18,10 +18,12 @@ const SAMPLE_RATE = 30;
 export const BEAT_WEIGHT_RATIO = 0.5;
 
 /**
- * Whether the beat-aware cut is the default proposal. Requirement 22 decides
- * this in task 2.36; until then the Current_Cut stays the default.
+ * Whether the beat-aware cut is the default proposal. Set to true in task 2.36:
+ * the owner judged the Beat_Aware_Cut better on 3 of 3 pairs (from the numbers,
+ * not by watching). See show-me/M1-cut-comparison.md. With no tempo source the
+ * Current_Cut is still proposed.
  */
-export const BEAT_AWARE_DEFAULT = false;
+export const BEAT_AWARE_DEFAULT = true;
 
 export const BEAT_TERM_NOT_APPLIED_MESSAGE =
   'Beat term not fully applied because it worsened the pose match.';

@@ -266,7 +266,7 @@ Rules that apply to every stage:
     - Add `scripts/compareCuts.mjs` (or a test helper) that takes two pose JSON files and prints, for the Current_Cut and the Beat_Aware_Cut, the Transition_Settings, the Beat_Phase_Term and the Pose_Terms
     - _Requirements: 22.1, 22.2_
 
-  - [-] 2.36 Compare the cuts on 3 Clip pairs and set the default (done-when rule)
+  - [x] 2.36 Compare the cuts on 3 Clip pairs and set the default (done-when rule)
     - Run the helper on 3 pairs: the sample pair and 2 more pairs. Use `npm run export-samples` on the owner's clips to make the pose files, and ask the owner for the pairs. Do not commit the owner's clips
     - Ask the owner to judge, for each pair, which cut looks and sounds better, and record the settings, both terms and the judgement for each pair for `show-me/M1.md`
     - Done when: if the Beat_Aware_Cut is judged better on at least 2 of 3 pairs, set `BEAT_AWARE_DEFAULT` to true. Otherwise set it to false and keep the Beat_Aware_Cut as an option
