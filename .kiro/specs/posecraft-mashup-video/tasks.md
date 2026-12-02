@@ -257,12 +257,12 @@ Rules that apply to every stage:
     - Keep the `File` of each video, decode its audio, run the detector, show the separate-audio-file input when decoding fails, and add the audio option to the source selector (Cut-4)
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 13.3, 13.4, 14.1, 15.1, 15.2, 15.3_
 
-  - [~] 2.34 Extend the network test with the M1 scenarios
+  - [x] 2.34 Extend the network test with the M1 scenarios
     - Add scenarios to `test/noNetwork.test.ts`: select a local audio file, decode a Clip's audio track, run beat detection, and run the tempo flow on the sample pair. Assert no request carries audio or landmark data
     - Keep the existing scenarios passing
     - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
-  - [~] 2.35 Build the cut comparison helper
+  - [x] 2.35 Build the cut comparison helper
     - Add `scripts/compareCuts.mjs` (or a test helper) that takes two pose JSON files and prints, for the Current_Cut and the Beat_Aware_Cut, the Transition_Settings, the Beat_Phase_Term and the Pose_Terms
     - _Requirements: 22.1, 22.2_
 
@@ -273,7 +273,7 @@ Rules that apply to every stage:
     - Tune the beat-term weight ratio on these pairs and record the final value
     - _Requirements: 22.1, 22.2, 22.3, 22.4_
 
-  - [~] 2.37 Write the tempo accuracy test with Hand_Count and Provisional_Count handling
+  - [x] 2.37 Write the tempo accuracy test with Hand_Count and Provisional_Count handling
     - Create `test/handCounts.ts` with a `null` Hand_Count per sample Clip and an automated test that runs the estimator on both sample files
     - When a Hand_Count exists, assert the BPM is within `TEMPO_TOLERANCE` (3 percent) of it. Report an exact double or half as an Octave_Error and not a pass, and state whether x2 or /2 corrects it
     - When no Hand_Count exists, the test reports "no Hand_Count supplied" and does not fail, and the Provisional_Count comparison is printed as "agrees with provisional guess (not independent)" and never counted as a pass of the independent check
