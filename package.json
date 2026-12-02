@@ -11,6 +11,7 @@
     "export-samples": "node scripts/exportSamples.mjs",
     "make-songs": "node scripts/makeTestSongs.mjs",
     "compare-cuts": "node scripts/compareCuts.mjs",
+    "show-me": "node scripts/showMeScreenshot.mjs",
     "check-tracking": "node scripts/checkTracking.mjs",
     "typecheck": "tsc --noEmit"
   },

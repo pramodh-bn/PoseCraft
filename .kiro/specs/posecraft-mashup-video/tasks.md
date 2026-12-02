@@ -280,7 +280,7 @@ Rules that apply to every stage:
     - Keep the BPM of a Provisional_Count only in `show-me/M1.md`, never in the requirements
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.6, 23.7, 23.11, 23.12, 23.13_
 
-  - [~] 2.38 Write show-me/M1.md
+  - [x] 2.38 Write show-me/M1.md
     - Add a screenshot or short recording of the sample pair (no copyrighted music, no private footage) and a plain-English note on what was built and decided
     - Include the Provisional_Count table from the design, labelled provisional and "not independent", with the evidence, the statement that a count from the same motion analysis is not an independent check, the owner's delegation verbatim ("hand counts you guess the standard counts"), and the estimate next to its nearest Standard_Tempo_Range. Record that no Hand_Count has been supplied while that is true, and ask the owner for tap counts
     - Include the "Sample pair fallback" section: the explanation text as the running app shows it, the Clip_BPM and Confidence of both Clips taken from the app, and the owner's decision "keep the rule"
