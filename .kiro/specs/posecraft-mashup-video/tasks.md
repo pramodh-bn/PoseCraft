@@ -289,7 +289,7 @@ Rules that apply to every stage:
     - Make no request for a stage to be marked done because tests pass
     - _Requirements: 11.1, 11.2, 11.4, 20.13, 20.14, 22.2, 23.1, 23.6, 23.9, 23.10, 23.11, 23.12, 21.2_
 
-  - [~] 2.39 Run all checks and open the M1 pull request
+  - [x] 2.39 Run all checks and open the M1 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m1-beat-alignment` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 8.3, 11.3, 42.6_
