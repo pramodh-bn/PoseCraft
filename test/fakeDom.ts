@@ -8,6 +8,8 @@ const noopCtx = new Proxy({}, {
   set: () => true,
 });
 
+let idRegistry: Map<string, FakeElement> | null = null;
+
 export class FakeElement {
   textContent = '';
   innerHTML = '';
@@ -47,7 +49,10 @@ export class FakeElement {
   hidden = false;
   options: FakeElement[] = [];
   attributes: Record<string, string> = {};
-  setAttribute(name: string, value: string): void { this.attributes[name] = value; }
+  setAttribute(name: string, value: string): void {
+    this.attributes[name] = value;
+    if (name === 'id') idRegistry?.set(value, this); // lets tests reach controls built with createElement
+  }
   append(...cs: unknown[]): void { for (const c of cs) this.children.push(c as FakeElement); }
   getContext(): unknown { return noopCtx; }
 }
@@ -63,6 +68,7 @@ export function installFakeDom(): { byId: (id: string) => FakeElement; uninstall
     if (!e) { e = new FakeElement(); elements.set(id, e); }
     return e;
   };
+  idRegistry = elements;
   const define = (n: string, value: unknown): void => {
     Object.defineProperty(globalThis, n, { value, configurable: true, writable: true });
   };
@@ -73,6 +79,7 @@ export function installFakeDom(): { byId: (id: string) => FakeElement; uninstall
   return {
     byId,
     uninstall(): void {
+      idRegistry = null;
       for (const [n, d] of saved) {
         if (d) Object.defineProperty(globalThis, n, d); else delete g[n];
       }
