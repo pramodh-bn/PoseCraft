@@ -56,7 +56,7 @@ Rules that apply to every stage:
     - Confidence arbitraries always range over 0 to 1, and no test pins Clip B's Confidence to one number
     - _Requirements: 12.4, 13.1, 16.2_
 
-  - [~] 1.7 Run checks and open the setup pull request
+  - [x] 1.7 Run checks and open the setup pull request
     - Run `npm test`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-setup` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 42.6_
