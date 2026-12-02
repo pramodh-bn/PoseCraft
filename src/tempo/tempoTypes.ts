@@ -73,6 +73,10 @@ export interface WorkingTempo {
   derivedFrom: 'A' | 'B' | 'both' | 'user' | null;
   /** Carries the computed scales for display. */
   warning: 'out-of-range' | null;
+  /** Speed_Scale_A computed before the fallback reset it to 1. Null unless `warning` is set. */
+  computedScaleA: number | null;
+  /** Speed_Scale_B computed before the fallback reset it to 1. Null unless `warning` is set. */
+  computedScaleB: number | null;
   /** Why `bpm` was chosen in the fallback (20.13). */
   fallbackReason: 'higher-confidence-clip' | 'override' | null;
   /** The clip whose Clip_BPM was used, when fallbackReason is 'higher-confidence-clip'. */
