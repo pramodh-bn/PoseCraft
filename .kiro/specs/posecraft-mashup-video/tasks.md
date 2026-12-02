@@ -18,11 +18,11 @@ Rules that apply to every stage:
 ## Tasks
 
 - [ ] 1. Shared setup: branch, tracking check, steering, hooks, network-test harness
-  - [ ] 1.1 Create the setup branch from `dev`
+  - [~] 1.1 Create the setup branch from `dev`
     - Create `feature/mashup-setup` from the current `dev`
     - _Requirements: 7.1, 42.1_
 
-  - [ ] 1.2 Add the tracking-rule check and type-check scripts
+  - [~] 1.2 Add the tracking-rule check and type-check scripts
     - Add `scripts/checkTracking.mjs` that runs `git check-ignore -v` on `clips` and a file inside `clips`, and asserts both are ignored
     - Run `git check-ignore -v` on `.kiro`, `.kiro/specs/posecraft-mashup-video/requirements.md`, `PRODUCT-BRIEF.md`, `KICKOFF.md`, `notebooks`, `public/samples/a.json`, `README.md` and `.github/workflows/deploy.yml`, and assert that none is ignored
     - Run `git ls-files clips` and assert empty output
@@ -30,14 +30,14 @@ Rules that apply to every stage:
     - Make no change to `.gitignore` unless the check shows it deviates from the list in Requirement 42.2
     - _Requirements: 7.2, 7.4, 42.2, 42.3, 42.4, 42.5, 42.6_
 
-  - [ ] 1.3 Create the steering file after the owner approves it
-    - Ask the owner to approve the proposal in the design's "Steering and hooks" section, then create `.kiro/steering/posecraft-mashup-constraints.md` (always included)
+  - [ ] 1.3 Create the steering file (approved by the owner on Dec 2)
+    - Create `.kiro/steering/posecraft-mashup-constraints.md` (always included) as proposed in the design's "Steering and hooks" section. The owner approved it on Dec 2 ("Approve all three")
     - State the hard constraints: no network request carries video, audio or landmark data, no copyrighted music, no invented tempo, and the Speed_Scale_Range of 0.85 to 1.15
-    - Create nothing the owner does not approve
+    - Create nothing beyond what the owner approved
     - _Requirements: 2.1, 4.1, 10.1, 12.8_
 
-  - [ ] 1.4 Create the hooks after the owner approves them
-    - Ask the owner to approve hooks 2 and 3 of the design's "Steering and hooks" section
+  - [ ] 1.4 Create the hooks (approved by the owner on Dec 2)
+    - Create the hooks described in the design's "Steering and hooks" section. The owner approved them on Dec 2 ("Approve all three")
     - Hook 1: `PostFileSave` on `\.ts$` running `npm run typecheck`
     - Hook 2: `PostFileSave` on paths under `clips/`, `.kiro/` and `.gitignore` running `npm run check-tracking`
     - Do not add a hook that runs the property tests on save
@@ -191,13 +191,28 @@ Rules that apply to every stage:
     - **Property 8: Beat-aware cut never worsens pose terms beyond tolerance**
     - **Validates: Requirements 19.4**
 
-  - [ ] 2.26 Compare the beat-detection libraries on at least 2 real audio clips (Cut-4, the first audio sub-task)
-    - The design owes this comparison (Requirement 21.1). Check whether `clips/a.mp4` and `clips/b.mp4` carry audio, and ask the owner for at least 2 audio-bearing clips the owner owns if they do not. Do not commit those clips
-    - Install `web-audio-beat-detector` and `@audio/beat` in a temporary folder outside the project, run both on the sample clips and on at least 2 audio-bearing clips, and compare BPM, beat times, time taken and failures
+  - [ ] 2.41 Generate original test songs (owner-requested, Cut-4; 2.26 depends on this task)
+    - The owner asked for this in these words: "for M1 can you make up some songs I know you can do it"
+    - Write `scripts/makeTestSongs.mjs`, a dependency-free Node script that synthesises at least 4 short original songs, 15 to 30 seconds each, as 44.1 kHz mono or stereo 16-bit WAV files
+    - Use oscillators and noise only: kick, snare or clap, hi-hat, a bass line, and a simple melody over a chord progression that the script defines. Use no samples, no recordings, no vocals and no existing melodies
+    - Give each song a known tempo chosen to span the Standard_Tempo_Range list, for example 92, 105, 128 and 140 BPM with a half-time feel
+    - Include one song with a tempo-ambiguous pattern (for example a strong half-time feel) and one with swing or syncopation, so the detectors are tested beyond a metronome
+    - Write the songs to `test-assets/songs/` together with `test-assets/songs/manifest.json`, which gives for each song its true BPM, its beat times and the generator settings (seed, patterns, chords, swing amount)
+    - Add the npm script `make-songs` (`node scripts/makeTestSongs.mjs`)
+    - Commit the generated files (owner rule: track everything except `clips/`). State the size of each file and the total in the pull request. If the total exceeds 5 MB, lower the sample rate until it fits and record the rate in the manifest
+    - State in the script header and in `show-me/M1.md` that these are synthetic songs whose true tempo is known exactly. They are a precise check of tempo accuracy but an easier test than recorded music, and they do NOT replace a real audio-bearing dance clip for the judged check
+    - Add a Vitest check that the script's output is deterministic, that each file is a valid WAV of 15 to 30 seconds, and that the manifest beat times match the manifest BPM
+    - _Requirements: 4.1, 21.1, 42.1_
+
+  - [ ] 2.26 Compare the beat-detection libraries on audio input (Cut-4, the first audio sub-task, depends on 2.41)
+    - The design owes this comparison (Requirement 21.1). Use the synthetic songs from task 2.41 as the audio inputs, plus the sample clips (note in the record that the sample clips have no audio, so they give no audio result). Record the songs as "synthetic songs (owner-requested)"
+    - Still ask the owner for real audio-bearing dance clips the owner owns (at least 2), without blocking on the answer. Do not commit those clips. If they arrive, add their results to the record, and say that the synthetic songs do not replace a real clip for the judged check
+    - Install `web-audio-beat-detector` and `@audio/beat` in a temporary folder outside the project, run both on the songs (and on any real clips), and compare BPM, beat times, time taken and failures
+    - Report each detector's BPM error against the true BPM in `test-assets/songs/manifest.json`, per song, and note that the true tempo is exact, so this is a precise but easier test than recorded music
     - Check the raw confidence range of `@audio/beat` on real clips and set the mapping constant that replaces the provisional `raw / 0.5`
     - Record the library chosen, the results and the reason in `design.md` under Spike 2, and remove the temporary folder
     - If Cut-4 is applied instead, record in `design.md` that no Beat_Detector library was added
-    - _Requirements: 14.1, 21.1, 21.2, 21.4, 4.1_
+    - _Requirements: 14.1, 21.1, 21.2, 21.4, 4.1, 42.1_
 
   - [ ] 2.27 Implement audio decoding and beat detection (Cut-4)
     - Add the chosen library as a dependency
@@ -411,6 +426,7 @@ Rules that apply to every stage:
   - [ ] 4.15 Write show-me/M3.md
     - Add a screenshot or short recording of the sample pair with the generated beat (no copyrighted music) and a plain-English note on what was built and decided
     - Ask the owner to listen to the cut with the generated beat and, if Cut-4 was built, with clip audio, and record the listening judgement for both
+    - The synthetic songs in `test-assets/songs/` (task 2.41) are a convenient "uploaded track" input for this check
     - Record which cuttable items (Cut-2, Cut-4) were built or cut
     - _Requirements: 11.1, 11.2, 11.4, 32.4_
 
@@ -461,6 +477,7 @@ Rules that apply to every stage:
 
   - [ ] 5.8 Write show-me/M4.md (Cut-1)
     - Add a recording of the mashup and a plain-English note on what was built and decided, including the format choice
+    - Use a song from `test-assets/songs/` (task 2.41) as the "uploaded track" for the recording
     - Ask the owner to play the downloaded file in a clean browser profile and record that it plays with video and audio. Check each committed recording against the 50 MB Large_Asset_Threshold and ask the owner before committing a larger one. Commit no copyrighted music and no private footage
     - _Requirements: 11.1, 11.2, 11.4, 36.4, 42.7, 42.8_
 
@@ -541,7 +558,7 @@ Rules that apply to every stage:
 
 - Tasks marked with `*` are optional property-based tests and can be skipped for a faster MVP. They use fast-check with at least 100 runs and carry a comment `Feature: posecraft-mashup-video, Property N: title`.
 - Example, integration and regression checks are not optional, because they come from the Testing Strategy of the design and the blend-test-page invariants of Requirement 8.
-- Cut markers: Cut-1 share video (Stage M4), Cut-2 accent placement (task 4.4 and the accent toggle), Cut-3 comparison view (tasks 3.5 to 3.7), Cut-4 audio beat detection and clip-audio crossfade (tasks 2.26 to 2.28, the audio parts of 2.33 and 4.9 to 4.11).
+- Cut markers: Cut-1 share video (Stage M4), Cut-2 accent placement (task 4.4 and the accent toggle), Cut-3 comparison view (tasks 3.5 to 3.7), Cut-4 audio beat detection and clip-audio crossfade (tasks 2.26 to 2.28 and 2.41, the audio parts of 2.33 and 4.9 to 4.11).
 - Never cut: the motion tempo estimate (2.3), manual tempo (2.10), the generated beat (4.3 and 4.7) and the Frankenstein figure (3.2).
 - The agent opens pull requests and never merges them. The merge to `main` and the `v1.0.0` tag each need an explicit owner go-ahead.
 - Provisional counts appear only in `show-me/M1.md`, labelled provisional and not independent.
@@ -560,7 +577,7 @@ Rules that apply to every stage:
     { "id": 6, "tasks": ["2.2"] },
     { "id": 7, "tasks": ["2.3", "2.7", "2.10"] },
     { "id": 8, "tasks": ["2.4", "2.5", "2.6", "2.8", "2.9", "2.11", "2.12", "2.18"] },
-    { "id": 9, "tasks": ["2.13", "2.14", "2.19", "2.20", "2.21", "2.22"] },
+    { "id": 9, "tasks": ["2.13", "2.14", "2.19", "2.20", "2.21", "2.22", "2.41"] },
     { "id": 10, "tasks": ["2.15", "2.16", "2.17", "2.23", "2.24", "2.25", "2.26", "2.29"] },
     { "id": 11, "tasks": ["2.27", "2.30", "2.31"] },
     { "id": 12, "tasks": ["2.28", "2.32"] },
