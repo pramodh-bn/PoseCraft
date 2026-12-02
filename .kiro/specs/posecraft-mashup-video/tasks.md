@@ -220,7 +220,7 @@ Rules that apply to every stage:
     - On no BPM, fall through to the next source and name the Clip. On decode failure, return a message naming the Clip and the file. On an unsupported format, return a message naming the file and the supported formats
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 15.1, 15.2, 15.3, 5.2, 5.3, 2.2_
 
-  - [~] 2.28 Write tests for the audio detector wrapper (Cut-4)
+  - [x] 2.28 Write tests for the audio detector wrapper (Cut-4)
     - Vitest: synthetic click tracks at 90, 120 and 133 BPM give a BPM within 3 percent, beat times and a mapped Confidence in 0 to 1
     - Cover the no-BPM fall-through and the decode-failure message
     - Run the detector once on the 2 real audio clips from 2.26 outside the repository, and note the result for `show-me/M1.md`
@@ -246,7 +246,7 @@ Rules that apply to every stage:
     - Mount the tempo panel. Re-map hand-edited Transition_Settings by source time when a scale changes, and tell the user
     - _Requirements: 3.4, 9.4, 12.1, 20.5, 20.8, 20.11_
 
-  - [~] 2.32 Wire the beat-aware cut into the page
+  - [x] 2.32 Wire the beat-aware cut into the page
     - Run the search when the tempo, Working_BPM, override or Beat_Offset changes (debounced 100 ms, shown as "updating cut")
     - Show the Beat_Phase_Term, the Pose_Terms, the distance to the nearest beat in milliseconds, and the "beat term not applied" message
     - Add the `BEAT_AWARE_DEFAULT` constant, a cut-style selector, the restore control behaviour (Beat_Aware_Cut when it exists, else Current_Cut), and the bar-boundary button with its "not enough beats" message
