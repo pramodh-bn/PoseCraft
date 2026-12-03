@@ -369,7 +369,7 @@ Rules that apply to every stage:
     - Use one constant interval of `60 / workingBpm` through the whole Output_Timeline with no special case in the Transition_Window. Start the first kick on Clip A's first beat at or after time 0, mapped through Speed_Scale_A and shifted by the Beat_Offset
     - _Requirements: 28.3, 28.4, 28.7, 31.1, 31.2, 31.3_
 
-  - [~] 4.4 Add accent kicks to the schedule (Cut-2)
+  - [x] 4.4 Add accent kicks to the schedule (Cut-2)
     - Extend `buildBeatSchedule` with the `accentPoints` argument: add an `'accent-kick'` at each Accent_Point of Clip A before the Transition_Window and each of Clip B after it, mapped through the Speed_Scale of the Clip, within 50 ms of the Accent_Point
     - With accent placement off, or if Cut-2 is applied, only the regular loop plays
     - _Requirements: 29.1, 29.2, 29.3, 29.4_
@@ -382,7 +382,7 @@ Rules that apply to every stage:
     - **Property 14: Accent kicks land exactly on their mapped Accent_Point**
     - **Validates: Requirements 29.1, 29.2**
 
-  - [~] 4.7 Implement the generated drum synth and player (never cut)
+  - [x] 4.7 Implement the generated drum synth and player (never cut)
     - Create `src/audio/generatedBeat.ts` with a kick (sine with pitch and gain envelopes), a clap (band-passed noise bursts) and a hi-hat (high-passed noise burst). Build the noise buffer in memory at runtime
     - Add `startGeneratedBeat(ctx, schedule, startAtSeconds)` with a 25 ms lookahead scheduler, `stop()` within 100 ms and `seekTo(seconds)`. Resume in phase after a pause and pick up a new Working_BPM at the next beat
     - Load no audio file and no sample. Report a Web Audio start failure with the browser's message
@@ -403,7 +403,7 @@ Rules that apply to every stage:
     - **Property 15: Crossfade gains are equal-power, bounded by the endpoints and monotonic**
     - **Validates: Requirements 30.4**
 
-  - [~] 4.11 Write example tests for the crossfade (Cut-4)
+  - [x] 4.11 Write example tests for the crossfade (Cut-4)
     - Endpoints: gains 1 and 0 at the start, 0 and 1 at the end, and `gainA² + gainB²` within 0.9 to 1.1 at every frame of a sample Transition_Window
     - Rates equal the Speed_Scale values in range and equal 1 under the out-of-range warning
     - _Requirements: 10.3, 30.3, 30.4, 30.5_
