@@ -460,18 +460,18 @@ Rules that apply to every stage:
     - After completion, run the three checks (video element with `videoWidth` above 0, duration within 0.5 seconds of the recorded length, audio decodes) and name the failed check, or say the check could not run
     - _Requirements: 33.1, 33.2, 33.3, 33.4, 33.5, 33.6, 33.7, 33.8, 36.1, 36.2, 36.3, 5.4_
 
-  - [~] 5.5 Wire the record controls into the page (Cut-1)
+  - [x] 5.5 Wire the record controls into the page (Cut-1)
     - Add the record button, the format radio group with the MP4 note, the progress display (elapsed against the 20-second maximum), cancel, the download link and the produced-format report
     - Disable the Transition_Settings controls and the format picker until the recording ends. Hide the record control and show the message when recording is unsupported
     - Use native keyboard-operable controls with accessible names and visible focus
     - _Requirements: 5.1, 33.4, 33.5, 33.9, 34.1, 34.4, 34.5, 34.6, 35.1, 35.2_
 
-  - [~] 5.6 Write the recording integration test (Cut-1)
+  - [-] 5.6 Write the recording integration test (Cut-1)
     - In headless Chrome or Edge with puppeteer-core, record the sample pair with the generated beat for a short run. Assert the file has a video track and an audio track, plays with `videoWidth` above 0, and has a duration within 0.5 seconds of the recorded length. Cap a longer timeline at 20 seconds
     - Skip with a visible message when no browser is found
     - _Requirements: 33.2, 33.3, 36.1, 36.2, 36.3_
 
-  - [~] 5.7 Extend the network test with the M4 scenarios (Cut-1)
+  - [-] 5.7 Extend the network test with the M4 scenarios (Cut-1)
     - Add scenarios: complete a Recording and trigger its download. Assert no request carries video or audio data and that the Recording stays in the browser
     - _Requirements: 2.1, 2.3, 2.4, 33.6_
 
