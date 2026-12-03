@@ -1068,7 +1068,7 @@ Before listing the final properties, redundant candidates from the prework are c
 
 ### Property 16: Depth cue order, width range and determinism
 
-*For any* sequence of Pose_Frames (with any mix of `unfilled` frames) and any frame index, `computeDepthCue` returns an order in which the mean Smoothed_Depth of the Bones never decreases from the first Bone to the last (ties in `SKELETON_BONES` order), every `widthMul` lies in `[0.6, 1.0]`, every `darken` lies in `[0, 0.4]`, every Smoothed_Depth lies in `[-0.5, 0.5]`, and calling it twice on the same input returns identical results. For any two consecutive frames, no Bone's `widthMul` changes by more than 0.1 when the previous cue is passed in.
+*For any* sequence of Pose_Frames (with any mix of `unfilled` frames) and any frame index, `computeDepthCue` returns an order in which Bones are drawn furthest first: the mean Smoothed_Depth of the Bones never increases from the first drawn Bone to the last (ties in `SKELETON_BONES` order), as Requirement 43.9 states, every `widthMul` lies in `[0.6, 1.0]`, every `darken` lies in `[0, 0.4]`, every Smoothed_Depth lies in `[-0.5, 0.5]`, and calling it twice on the same input returns identical results. For any two consecutive frames, no Bone's `widthMul` changes by more than 0.1 when the previous cue is passed in.
 
 **Validates: Requirements 43.9, 43.15, 43.16, 43.17**
 

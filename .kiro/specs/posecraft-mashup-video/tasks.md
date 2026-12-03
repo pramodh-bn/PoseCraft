@@ -302,7 +302,7 @@ Rules that apply to every stage:
     - Create `feature/mashup-m2-frankenstein-figure` from the current `dev`, after the M1 pull request is merged
     - _Requirements: 8.4_
 
-  - [ ] 3.2 Implement the Frankenstein figure renderer (never cut)
+  - [x] 3.2 Implement the Frankenstein figure renderer (never cut)
     - Create `src/ui/frankensteinFigure.ts` with `patchStyleFor` (deterministic per Bone and side) and `drawFrankensteinFigure`
     - Reuse `projectPose`, `keepInside` and `viewScale` unchanged so the Follow_Camera, Drawing_Scale and Keep_Inside_Margin rules match the Stick_Figure
     - Draw limb panels with different patterns for left and right, a seam and a row of stitches at every joint (a stitched cap at end joints), a rounded head, and no neck bolts. Use an abstract patchwork palette with no reference to any studio's character
@@ -481,58 +481,58 @@ Rules that apply to every stage:
     - Ask the owner to play the downloaded file in a clean browser profile and record that it plays with video and audio. Check each committed recording against the 50 MB Large_Asset_Threshold and ask the owner before committing a larger one. Commit no copyrighted music and no private footage
     - _Requirements: 11.1, 11.2, 11.4, 36.4, 42.7, 42.8_
 
-  - [ ] 5.9 Run all checks and open the M4 pull request
+  - [~] 5.9 Run all checks and open the M4 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m4-share-video` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
 
-  - [ ] 5.10 Checkpoint - the owner reviews the M4 show-me check
+  - [~] 5.10 Checkpoint - the owner reviews the M4 show-me check
     - Ask the owner to play the recording, read `show-me/M4.md` and merge the M4 pull request into `dev` before M5 starts. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 6. Stage M5: packaging and release
-  - [ ] 6.1 Create the M5 branch from `dev`
+  - [~] 6.1 Create the M5 branch from `dev`
     - Create `feature/mashup-m5-packaging` from the current `dev`, after the M4 pull request is merged
     - _Requirements: 8.4_
 
-  - [ ] 6.2 Write the README
+  - [~] 6.2 Write the README
     - Create `README.md` listing `npm install`, `npm run fetch-model` and `npm start` in that order, a short note on how Kiro was used, the GitHub Pages URL of the Judged_App, the MIT licence statement, and the statement that the app runs in the browser and no video, audio or landmark data leaves the device
     - Take the Pages URL from the repository and deploy configuration, and ask the owner if it cannot be determined
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.5_
 
-  - [ ] 6.3 Write the deploy-workflow test
+  - [~] 6.3 Write the deploy-workflow test
     - Add a test that reads `.github/workflows/deploy.yml` and asserts it deploys only from `main` and has no trigger for any other branch
     - Make no change to the workflow unless the test finds a deviation
     - _Requirements: 6.1, 6.2, 6.5_
 
-  - [ ] 6.4 Write the repository-content tests
+  - [~] 6.4 Write the repository-content tests
     - Assert that no tracked file is an audio file (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`) and that no source file loads an audio file at run time
     - Run the tracking-rule check and assert `.gitignore` has no entry that matches `.kiro`
     - Assert the repository has a `LICENSE` file that states MIT
     - _Requirements: 4.1, 4.2, 7.1, 7.2, 28.6, 41.1, 42.2, 42.5_
 
-  - [ ] 6.5 Write show-me/M5.md
+  - [~] 6.5 Write show-me/M5.md
     - List the public app URL, the public repository URL, the Release_Tag `v1.0.0`, the location of the description and Kiro write-up, and the location of the demo video
     - Record which cut items were applied. Add empty "clean-browser check" and "blend-test-page task 8" sections that task 6.10 fills in
     - _Requirements: 11.1, 11.2, 41.2, 41.3_
 
-  - [ ] 6.6 Run all checks and open the M5 pull request
+  - [~] 6.6 Run all checks and open the M5 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m5-packaging` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
 
-  - [ ] 6.7 Checkpoint - the owner reviews the M5 show-me check
+  - [~] 6.7 Checkpoint - the owner reviews the M5 show-me check
     - Ask the owner to read `show-me/M5.md` and merge the M5 pull request into `dev`. Ensure all tests pass, ask the user if questions arise.
 
-  - [ ] 6.8 Owner go-ahead gate 1: ship `dev` to `main`
+  - [~] 6.8 Owner go-ahead gate 1: ship `dev` to `main`
     - Stop and ask the owner for an explicit go-ahead to ship. Merging into `main` redeploys the Judged_App. Proceed only on a clear yes, and do nothing on silence or a "maybe"
     - Remind the owner of the deadline: the official close is Friday 4 December 2026, 2:00 PM PT
     - _Requirements: 6.1, 6.2, 39.1, 39.3_
 
-  - [ ] 6.9 Open the `dev` to `main` pull request
+  - [~] 6.9 Open the `dev` to `main` pull request
     - After the go-ahead only, open a pull request from `dev` into `main`. Do not merge it. The owner merges it, and the deploy workflow then publishes the Judged_App
     - _Requirements: 39.1, 6.1_
 
-  - [ ] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
+  - [~] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
     - After the owner confirms the deploy finished, open the public URL in a clean browser profile (fresh user-data directory, no extensions)
     - Check that the page loads, that the Sample_Button loads the sample pair, plays the blend and starts the Generated_Beat, and that the model file, the WebAssembly files and the sample clip files load from the same origin. Ask the owner to confirm that the beat is audible
     - Record the result in `show-me/M5.md` on `dev`
@@ -540,43 +540,43 @@ Rules that apply to every stage:
     - Put no commit on `main` here
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 40.1, 40.2, 40.3_
 
-  - [ ] 6.11 Owner go-ahead gate 2: tag the release
+  - [~] 6.11 Owner go-ahead gate 2: tag the release
     - Ask the owner for an explicit go-ahead to create `v1.0.0`. If the owner wants the results of task 6.10 on `main`, open a second `dev` into `main` pull request that holds those documentation changes only, and let the owner merge it before tagging
     - Proceed only on a clear yes
     - _Requirements: 39.2, 39.3_
 
-  - [ ] 6.12 Create the `v1.0.0` tag
+  - [~] 6.12 Create the `v1.0.0` tag
     - After the go-ahead only, create the tag `v1.0.0` on the final merge commit on `main` and push it, no later than Friday 4 December 2026, 2:00 PM PT
     - Make no further change to `main` after the tag or after the official close. Keep any later work on another branch or repository at a different URL
     - _Requirements: 39.2, 39.3, 39.4, 6.2, 6.4_
 
-  - [ ] 6.13 Final checkpoint - confirm the submission
+  - [~] 6.13 Final checkpoint - confirm the submission
     - Ask the owner to confirm the public app URL, the repository URL, the tag, the write-up location and the demo video location listed in `show-me/M5.md`. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 41.1, 41.2, 41.3_
 
 - [ ] 7. Skeleton figure, depth cue and Follow-camera bounce (Requirement 43, owner request Dec 3)
   - This work is drawing only. It runs on the M4 branch `feature/mashup-m4-share-video` so it ships with M4, and it must be finished before task 5.9 opens the M4 pull request. It changes no Pose_Frame, Blend_Frame, Blender output, tempo, Speed_Scale or cut result (43.18).
-  - [ ] 7.1 Add the depth helper and the Follow-camera bounce, and use them in the Stick and Frankenstein renderers
+  - [x] 7.1 Add the depth helper and the Follow-camera bounce, and use them in the Stick and Frankenstein renderers
     - In `src/ui/projection.ts` add `smoothedDepth` and `computeDepthCue` (5-frame window, `unfilled` frames left out of the average, clamp to plus or minus 0.5 m, painter's order furthest first with ties in `SKELETON_BONES` order, `widthMul` 1.0 to 0.6, `darken` 0 to 0.4, change of `widthMul` capped at 0.1 per frame when a previous cue is passed). Read only z, so no x or y changes
     - Check the sign of world z on a `public/samples/b.json` frame where an arm reaches toward the camera. Flip only the sign in the `t` formula if needed and record the result for `show-me/M2.md`
     - Add the optional `hipBounce = 0` argument to `figureAnchor` (vertical anchor `heightPx * (0.5 + hipBounce)` with Follow_Camera on, `keepInside` still applied after it) and a `medianHipY` helper computed once per view when the Clips, Transition_Settings or Speed_Scale values change, with one value each for the A, B and blend views
     - Use the depth cue (draw order, line width, darkening) and the bounce in `drawStickFigure` and `drawFrankensteinFigure`, keeping the Frankenstein figure otherwise unchanged. Existing callers and results stay the same when no cue and no bounce are passed
     - _Requirements: 43.9, 43.10, 43.11, 43.12, 43.13, 43.14, 43.15, 43.16, 43.17, 43.18, 43.19_
 
-  - [ ] 7.2 Implement the Skeleton renderer
+  - [x] 7.2 Implement the Skeleton renderer
     - Create `src/ui/skeletonFigure.ts` with `drawSkeletonFigure(ctx, pose, area, scale, unfilled, followCamera, depth?, label?)` as in the design: skull with eye sockets and jaw, about 12 vertebrae, ribcage with sternum, pelvis bowl, long bones with knobbed ends, simple hand and foot bones
     - Call `projectPose` and `keepInside` and draw from the projected joints only, so every part stays inside the Keep_Inside_Margin. Apply the depth cue from the helper of 7.1 per limb Bone and to the trunk parts
     - Use canvas paths only, bone-white fill with a dark outline, no image asset, no copied artwork and no studio character
     - _Requirements: 43.1, 43.2, 43.3, 43.8, 43.9_
 
-  - [ ] 7.3 Add the three-state Figure_Style_Toggle with Skeleton as the default
+  - [x] 7.3 Add the three-state Figure_Style_Toggle with Skeleton as the default
     - In `src/ui/blendPage.ts` hold `figureStyle` (initially `'skeleton'`) and cycle skeleton, frankenstein, stick, then skeleton on each press. Label the button "Figure: Skeleton", "Figure: Frankenstein" or "Figure: Stick figure". Keep it a native, keyboard-operable button with a visible focus ring
     - Redraw the A, B and blend views and every Comparison_View panel in the chosen style from the held frame within 100 ms, without touching playback state, position, Transition_Settings or Audio_Source
     - Pass the per-view `medianHipY`, the hip bounce and the depth cue to all three renderers
     - Update the screenshots and the screenshot script (`scripts/showMeScreenshot.mjs`) so they show the default Skeleton style
     - _Requirements: 43.4, 43.5, 43.6, 43.7, 43.19, 24.4, 24.5_
 
-  - [ ] 7.4 Write tests for the depth cue, the bounce, the skeleton renderer and the toggle
+  - [x] 7.4 Write tests for the depth cue, the bounce, the skeleton renderer and the toggle
     - Property 16 as an example test: depth cue order, width range, darkening range, clamp, determinism, the 0.1 step limit, and an `unfilled` frame left out of the average
     - Property 17 as an example test: projected x and y are the same with and without the cue
     - Property 18 as an example test: with a stub canvas context, every point drawn in all three styles, with Follow_Camera on and off, lies inside the Drawing_Area under the Keep_Inside_Margin
@@ -586,7 +586,7 @@ Rules that apply to every stage:
     - Leave the blend and cut tests unchanged and confirm they still pass (A-with-A identity, constant bone lengths, Beat_Aware_Cut, tempo tests)
     - _Requirements: 43.1, 43.2, 43.4, 43.5, 43.6, 43.8, 43.9, 43.10, 43.11, 43.14, 43.15, 43.16, 43.17, 43.18_
 
-  - [ ] 7.5 Record the change in show-me/M4.md and show-me/M2.md and push to the M4 branch
+  - [-] 7.5 Record the change in show-me/M4.md and show-me/M2.md and push to the M4 branch
     - Add a before and after image of Clip B frames (stick figure without the cue against the Skeleton figure with the depth cue and bounce, using the turn and the knee lifts found in `show-me/B-diagnosis.png`) to `show-me/M2.md`, with a plain-English note on what changed, the original and generic design decisions (43.3), and the world z sign check
     - Add a short note and the same image to `show-me/M4.md` saying that the Skeleton default, depth cue and bounce ship with M4, and record the deviation from blend-test-page Requirement 7.17
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`, then commit to `feature/mashup-m4-share-video` and push it. Do not merge and do not touch `main`
