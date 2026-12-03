@@ -270,3 +270,17 @@ describe('A-with-A identity on the plain interpolation view (Requirement 8.1)', 
     });
   });
 });
+
+describe('comparison view writes nothing back into the Clip data (Requirements 8.1 to 8.3)', () => {
+  it('leaves both input Clips and the scaled Clips unchanged after building the views', () => {
+    const cut = requireCut(sampleClipA, sampleClipB);
+    const sA = scaleClip(sampleClipA, 0.9);
+    const sB = scaleClip(sampleClipB, 1.1);
+    const sCut = requireCut(sA, sB);
+    const before = JSON.stringify([sampleClipA, sampleClipB, sA, sB]);
+    const views = buildComparisonViews(sampleClipA, sampleClipB, cut, sCut, { a: sA, b: sB, cut: sCut });
+    comparisonFramesAt(views, 0);
+    comparisonFramesAt(views, comparisonLength(views) - 1);
+    expect(JSON.stringify([sampleClipA, sampleClipB, sA, sB])).toBe(before);
+  });
+});
