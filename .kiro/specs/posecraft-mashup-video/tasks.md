@@ -481,7 +481,7 @@ Rules that apply to every stage:
     - Ask the owner to play the downloaded file in a clean browser profile and record that it plays with video and audio. Check each committed recording against the 50 MB Large_Asset_Threshold and ask the owner before committing a larger one. Commit no copyrighted music and no private footage
     - _Requirements: 11.1, 11.2, 11.4, 36.4, 42.7, 42.8_
 
-  - [~] 5.9 Run all checks and open the M4 pull request
+  - [-] 5.9 Run all checks and open the M4 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m4-share-video` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
