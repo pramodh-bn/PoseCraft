@@ -40,6 +40,7 @@ import {
   type ComparisonViews,
 } from './comparisonView';
 import { drawFrankensteinFigure } from './frankensteinFigure';
+import { drawSkeletonFigure } from './skeletonFigure';
 import {
   advance,
   createPlaybackState,
@@ -76,6 +77,10 @@ export interface VideoSizes { a: VideoSize | null; b: VideoSize | null }
 /** The uploaded video File of each slot, or null for a sample Clip (sample pose JSON has no audio). */
 export interface ClipFiles { A: File | null; B: File | null }
 
+type FigureStyle = 'skeleton' | 'frankenstein' | 'stick';
+const FIGURE_STYLE_LABEL: Record<FigureStyle, string> = { skeleton: 'Figure: Skeleton', frankenstein: 'Figure: Frankenstein', stick: 'Figure: Stick figure' };
+const FIGURE_STYLE_NEXT: Record<FigureStyle, FigureStyle> = { skeleton: 'frankenstein', frankenstein: 'stick', stick: 'skeleton' };
+function nextFigureStyle(s: FigureStyle): FigureStyle { return FIGURE_STYLE_NEXT[s]; }
 const MAX_VIEW_W = 450;
 const MAX_VIEW_H = 640;
 const MIN_VIEW_H = 240;
@@ -100,7 +105,7 @@ const MARKUP = `
     </span>
     <span id="frame-readout"></span>
     <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
-    <button id="btn-figure" type="button" class="figure-style" aria-pressed="true" title="Draw the dancer as a patchwork Frankenstein figure (on) or a plain stick figure (off)">Frankenstein figure</button>
+    <button id="btn-figure" type="button" class="figure-style" data-figure-style="skeleton" title="Change the figure style: Skeleton, Frankenstein, Stick figure">Figure: Skeleton</button>
     <span id="scrub-legend" class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</span>
   </div>
   <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub" />
@@ -259,10 +264,15 @@ export function createBlendPage(
     lastCue.set(key, depth);
     return { depth, hipBounce, facing: computeFacing(frames, sources, index) };
   }
-  // Figure_Style_Toggle (24.4, 24.8): the Frankenstein figure is the default.
-  let frankenstein = true;
+  // Figure_Style_Toggle (24.4, 43.4, 43.5): the Skeleton figure is the default; Skeleton, Frankenstein, Stick figure, then Skeleton.
+  let figureStyle: FigureStyle = 'skeleton';
   // View switch: 'Clips and blend' (A, B, Blend) or 'Compare cuts' (Hard cut, Plain interpolation, Beat-aware blend).
   let compareMode = false;
+  function drawInStyle(ctx: CanvasRenderingContext2D, pose: PoseFrame, area: DrawingArea, scale: number, unfilled: boolean, label: string, extras: FigureExtras, blendWeight?: number): void {
+    if (figureStyle === 'skeleton') drawSkeletonFigure(ctx, pose, area, scale, unfilled, followCamera, blendWeight, label, extras);
+    else if (figureStyle === 'frankenstein') drawFrankensteinFigure(ctx, pose, area, scale, unfilled, followCamera, blendWeight, label, extras);
+    else drawStickFigure(ctx, pose, area, scale, unfilled, followCamera, label, extras);
+  }
   let compareViews: ComparisonViews | null = null;
   let compareUserCut = false;
   // True while the Recorder runs (33.9): the controls that change the cut are disabled.
@@ -449,8 +459,7 @@ export function createBlendPage(
         const unfilled = fr.source === 'unfilled';
         const label = `${name} frame ${fr.index}`;
         const extras = figureExtras(key, fr.pose, frames, sources, fr.index);
-        if (frankenstein) drawFrankensteinFigure(ctx, fr.pose, areaA, scaleA, unfilled, followCamera, w, label, extras);
-        else drawStickFigure(ctx, fr.pose, areaA, scaleA, unfilled, followCamera, label, extras);
+        drawInStyle(ctx, fr.pose, areaA, scaleA, unfilled, label, extras, w);
       };
       one(ctxs[0], 'hard', v.hardCut, v.hardCutSources, f.hardCut, HARD_CUT_LABEL);
       one(ctxs[1], 'plain', v.plainInterpolation.frames, v.plainInterpolation.sources, f.plainInterpolation, 'Plain', weight(v.cuts.plainInterpolation, f.plainInterpolation.index));
@@ -471,8 +480,7 @@ export function createBlendPage(
     const ctxBl = cvBlend.getContext('2d')!;
     for (const c of [ctxA, ctxB, ctxBl]) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
     const drawFigure = (ctx: CanvasRenderingContext2D, pose: PoseFrame, area: DrawingArea, scale: number, unfilled: boolean, label: string, extras: FigureExtras, blendWeight?: number): void => {
-      if (frankenstein) drawFrankensteinFigure(ctx, pose, area, scale, unfilled, followCamera, blendWeight, label, extras);
-      else drawStickFigure(ctx, pose, area, scale, unfilled, followCamera, label, extras);
+      drawInStyle(ctx, pose, area, scale, unfilled, label, extras, blendWeight);
     };
     drawFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', `A frame ${ia}`,
       figureExtras('a', clipA.frames[ia], clipA.frames, clipA.sources, ia));
@@ -869,8 +877,9 @@ export function createBlendPage(
   // Figure_Style_Toggle: redraws all views at the current frame; playback state is untouched.
   const figureBtn = q<HTMLButtonElement>('btn-figure');
   figureBtn.addEventListener('click', () => {
-    frankenstein = !frankenstein;
-    figureBtn.setAttribute('aria-pressed', String(frankenstein));
+    figureStyle = nextFigureStyle(figureStyle);
+    figureBtn.textContent = FIGURE_STYLE_LABEL[figureStyle];
+    figureBtn.dataset.figureStyle = figureStyle;
     dirty = true;
     draw();
   });

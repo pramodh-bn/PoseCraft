@@ -13,7 +13,7 @@ import { createServer } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(root, '.kiro', 'specs', 'posecraft-mashup-video', 'show-me');
-const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout, M2-figure, M2-compare, M3-audio, M4-share)';
+const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout, M2-figure, M2-compare, M3-audio, M4-share, M4-skeleton)';
 
 class UserError extends Error {}
 
@@ -79,6 +79,17 @@ async function shoot(page, selector, file) {
   console.log(`Saved ${path.relative(root, path.join(OUT_DIR, file))}`);
 }
 
+/** Presses the Figure_Style_Toggle until its label is the wanted one (at most three presses). Returns the label. */
+async function selectFigureStyle(page, wanted) {
+  for (let n = 0; n < 4; n++) {
+    const label = await page.$eval('#btn-figure', (b) => b.textContent.trim());
+    if (label === wanted) return label;
+    await page.click('#btn-figure');
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new UserError(`Figure style toggle never showed "${wanted}".`);
+}
+
 const STAGES = {
   // Layout check at a laptop viewport (1366x768): are Play and all three views visible without scrolling?
   async 'M1-layout'(page) {
@@ -99,13 +110,12 @@ const STAGES = {
     await page.screenshot({ path: path.join(OUT_DIR, 'M1-layout.png') });
     console.log('Saved .kiro/specs/posecraft-mashup-video/show-me/M1-layout.png');
   },
-  // M2: the three views with the Frankenstein figure on (the default), partway through the Transition_Window.
+  // M2: the three views with the Frankenstein figure selected explicitly, partway through the Transition_Window.
   async 'M2-figure'(page) {
     await page.click('#sample-button');
     await page.waitForFunction(() => document.querySelector('#cv-blend') && getComputedStyle(document.querySelector('#app')).display !== 'none' && document.querySelector('#btn-figure'), { timeout: 60000 });
     await new Promise((r) => setTimeout(r, 800));
-    const pressed = await page.$eval('#btn-figure', (b) => b.getAttribute('aria-pressed'));
-    if (pressed !== 'true') throw new UserError('Figure style toggle is not on the Frankenstein figure by default.');
+    const pressed = await selectFigureStyle(page, 'Figure: Frankenstein');
     // Scrub to the middle of the Transition_Window (paused), read from the scrub bar background is not needed:
     // the settings readout names Transition_Start and Transition_Length.
     const frame = await page.evaluate(() => {
@@ -117,7 +127,7 @@ const STAGES = {
       return mid;
     });
     await new Promise((r) => setTimeout(r, 400));
-    console.log(`Scrubbed to frame ${frame}; toggle aria-pressed=${pressed}`);
+    console.log(`Scrubbed to frame ${frame}; toggle label=${pressed}`);
     await page.evaluate(() => document.querySelector('.views')?.scrollIntoView({ block: 'start' }));
     await new Promise((r) => setTimeout(r, 200));
     await page.screenshot({ path: path.join(OUT_DIR, 'M2-figure.png') });
@@ -237,6 +247,34 @@ const STAGES = {
     console.log(`Size: ${size}`);
     console.log(`Verification: ${after.check}`);
     if (after.error) throw new UserError(`The page showed an error: ${after.error}`);
+  },
+  // M4: the three views mid-transition with the Skeleton default; checks the toggle cycle and that a press leaves playback alone.
+  async 'M4-skeleton'(page) {
+    await page.click('#sample-button');
+    await page.waitForFunction(() => document.querySelector('#cv-blend') && getComputedStyle(document.querySelector('#app')).display !== 'none' && document.querySelector('#btn-figure'), { timeout: 60000 });
+    await new Promise((r) => setTimeout(r, 800));
+    const first = await page.$eval('#btn-figure', (b) => b.textContent.trim());
+    if (first !== 'Figure: Skeleton') throw new UserError(`Default figure style is "${first}", expected Figure: Skeleton.`);
+    const frame = await page.evaluate(() => {
+      const m = /Transition_Start \d+\.\d+ s \((\d+) frames\), Transition_Length \d+\.\d+ s \((\d+) frames\)/.exec(document.querySelector('#settings-readout')?.textContent ?? '');
+      const mid = m ? Number(m[1]) + Math.floor(Number(m[2]) / 2) : 0;
+      const s = document.querySelector('#scrub');
+      s.value = String(mid);
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+      return mid;
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    const before = await page.$eval('#frame-readout', (e) => e.textContent);
+    const cycle = [first];
+    for (let n = 0; n < 3; n++) { await page.click('#btn-figure'); cycle.push(await page.$eval('#btn-figure', (b) => b.textContent.trim())); }
+    const after = await page.$eval('#frame-readout', (e) => e.textContent);
+    console.log(`Scrubbed to frame ${frame}; cycle: ${cycle.join(' -> ')}`);
+    if (cycle.join('|') !== 'Figure: Skeleton|Figure: Frankenstein|Figure: Stick figure|Figure: Skeleton') throw new UserError('Figure style cycle is wrong.');
+    if (before !== after) throw new UserError(`Playback readout changed: "${before}" -> "${after}".`);
+    await page.evaluate(() => document.querySelector('.views')?.scrollIntoView({ block: 'start' }));
+    await new Promise((r) => setTimeout(r, 200));
+    await page.screenshot({ path: path.join(OUT_DIR, 'M4-skeleton.png') });
+    console.log('Saved .kiro/specs/posecraft-mashup-video/show-me/M4-skeleton.png');
   },
   async M1(page) {
     await page.click('#sample-button');
