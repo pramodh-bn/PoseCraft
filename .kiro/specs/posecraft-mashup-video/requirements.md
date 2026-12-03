@@ -14,7 +14,7 @@ This spec is new. Its requirements are numbered from 1 within this document. The
 
 - **Cross-cutting (All stages):** Requirements 1 to 11 and Requirement 42.
 - **Stage M1, beat alignment:** Requirements 12 to 23.
-- **Stage M2, Frankenstein figure and comparison view:** Requirements 24 to 26.
+- **Stage M2, figure styles and comparison view:** Requirements 24 to 26 and Requirement 43.
 - **Stage M3, audio crossfade:** Requirements 27 to 32.
 - **Stage M4, share video:** Requirements 33 to 36.
 - **Stage M5, packaging:** Requirements 37 to 41.
@@ -26,7 +26,7 @@ This spec is new. Its requirements are numbered from 1 within this document. The
 3. Cut order 3: the comparison view (part of Stage M2).
 4. Cut order 4: audio beat detection and the crossfade between clip audio (part of Stage M3). The motion-driven generated beat stays.
 
-The following are never cut and are tagged Must: the motion-based tempo estimate, manual tempo, the generated beat, and the Frankenstein figure.
+The following are never cut and are tagged Must: the motion-based tempo estimate, manual tempo, the generated beat, and the Frankenstein figure. The Frankenstein figure stays available as one of three figure styles after Requirement 43 adds the Skeleton figure.
 
 **Out of scope.** This spec adds no requirements for video diffusion or any GPU render, FBX export, MP4 export beyond Stage M4, avatars, OpenPose, accounts, a database, a backend, a scorecard, Napster, or the Relate graph-memory work.
 
@@ -75,7 +75,17 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 - **Octave_Error**: A motion-estimate BPM that differs from the Hand_Count by a factor of exactly 2 or exactly one half.
 - **Frankenstein_Figure**: The stitched patchwork drawing of the Skeleton, with visible seams, stitches and mismatched limb panels.
 - **Stick_Figure**: The plain stick-figure drawing defined in blend-test-page Requirement 7.
-- **Figure_Style_Toggle**: The control that switches between the Frankenstein_Figure and the Stick_Figure.
+- **Skeleton_Figure**: The anatomical bone-figure drawing of the Skeleton, drawn procedurally on the canvas, with a skull, a spine of vertebrae, a ribcage, a pelvis, arm and leg bones and simple hand and foot bones (Requirement 43). It is the default Figure_Style.
+- **Figure_Style**: One of the three drawing styles of a figure: the Skeleton_Figure, the Frankenstein_Figure or the Stick_Figure.
+- **Figure_Style_Toggle**: The control that cycles through the three Figure_Styles in the order Skeleton_Figure, Frankenstein_Figure, Stick_Figure, and then back to the Skeleton_Figure.
+- **Depth_Cue**: The drawing effect that makes a Bone that lies further from the camera appear thinner and darker and that draws that Bone before nearer Bones, using the world z of its joints (Requirement 43.9). A smaller world z means a joint nearer to the camera.
+- **Smoothed_Depth**: The world z of a joint, relative to the pelvis, averaged over a window of 5 consecutive frames of the same view and clamped to the Depth_Range.
+- **Depth_Range**: The range of minus 0.5 to plus 0.5 metres of world z relative to the pelvis, to which the Smoothed_Depth is clamped. The proposed value is 0.5 metres.
+- **Depth_Thickness_Range**: The range of the Bone line-width multiplier of the Depth_Cue, from 0.6 for the furthest Bone to 1.0 for the nearest Bone.
+- **Depth_Darkening_Range**: The range of the Bone darkening of the Depth_Cue, from 0 percent for the nearest Bone to 40 percent for the furthest Bone.
+- **Max_Depth_Cue_Step**: The largest change of the Depth_Cue thickness multiplier of one Bone between two consecutive frames, 0.1.
+- **Median_Hip_Y**: The median of the normalised y value of the Hip_Screen_Position over all frames of one view that are not Unfilled_Frames. For the A view it covers Clip A, for the B view Clip B, and for the blend view the Blend_Frames of the Output_Timeline.
+- **Hip_Bounce**: The difference between the y value of the Hip_Screen_Position of a frame and the Median_Hip_Y.
 - **Comparison_View**: The view that plays the same Clip pair as a hard cut, as a plain interpolation and as a Beat_Aware_Cut, side by side.
 - **Hard_Cut**: The output that plays Clip A up to the Transition_Start and then Clip B from the B_Start, with no blending.
 - **Plain_Interpolation**: The output produced by the Blender with the Current_Cut Transition_Settings and no tempo scaling.
@@ -404,11 +414,11 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 1. THE Mashup_App SHALL draw the Frankenstein_Figure on the canvas from the same Skeleton joint data that the Stick_Figure uses, without new pose data.
 2. THE Frankenstein_Figure SHALL show a visible seam and a row of stitches at every joint where two Bones meet.
 3. THE Frankenstein_Figure SHALL draw the limb panels of the left and right limbs in different fill patterns or colours, so that the limbs look mismatched.
-4. THE Mashup_App SHALL provide a Figure_Style_Toggle that switches between the Frankenstein_Figure and the Stick_Figure.
+4. THE Mashup_App SHALL provide a Figure_Style_Toggle that cycles through the three Figure_Styles (Requirement 43.4 to 43.5).
 5. WHEN the user presses the Figure_Style_Toggle, THE Mashup_App SHALL redraw all views at the current playback position within 100 milliseconds.
-6. THE Frankenstein_Figure SHALL follow the same Follow_Camera, Drawing_Scale and Keep_Inside_Margin rules as the Stick_Figure in blend-test-page Requirement 7.
+6. THE Frankenstein_Figure SHALL follow the same Follow_Camera, Drawing_Scale and Keep_Inside_Margin rules as the Stick_Figure in blend-test-page Requirement 7, with the vertical Follow_Camera position of Requirement 43.10 in place of blend-test-page Requirement 7.17.
 7. WHILE the playback position lies inside the Transition_Window, THE Frankenstein_Figure of the blend view SHALL draw the panels of each Bone in the pattern of Clip A when the Blend_Weight is below 0.5 and in the pattern of Clip B when the Blend_Weight is 0.5 or above.
-8. THE Mashup_App SHALL set the Frankenstein_Figure as the default figure style.
+8. THE Mashup_App SHALL keep the Frankenstein_Figure available as a Figure_Style at all times, and SHALL set the Skeleton_Figure and not the Frankenstein_Figure as the default Figure_Style (Requirement 43.4).
 
 ### Requirement 25: Original figure design (Stage M2, Must)
 
@@ -637,6 +647,37 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 7. IF a demo video that the owner produces is larger than the Large_Asset_Threshold of 50 MB, THEN THE project SHALL flag the file to the owner and SHALL NOT commit the file until the owner confirms (stated assumption that the owner may change).
 8. THE project SHALL NOT commit any of the owner's own video files, and the rule of Requirement 11.4 on private footage and copyrighted music SHALL still apply to every committed recording.
 
+## Stage M2 addendum: Skeleton figure style, depth cue and bounce
+
+### Requirement 43: Skeleton figure style, depth cue and hip bounce (Stage M2, Must)
+
+**User Story:** As a user, I want an anatomical skeleton figure with a sense of depth and the dancer's own bounce, so that the direction the dancer faces and the lift of the knees are visible, and the figure looks striking.
+
+**Reason (recorded decision).** The Clip B diagnosis (`.kiro/specs/posecraft-mashup-video/show-me/B-diagnosis.png`) found that the turn collapsed to a side-on view with no cue for the facing direction, and that the knee lifts and the bounce of the running man were flattened. A depth cue and a bounce-preserving Follow_Camera address both findings. The owner decided on 3 December, in the owner's words: "Is it possible to put an actual skeleton there", "that would be really spooky", and then chose "Add Skeleton as a third style, default" together with "Also do the depth cue (fix 1)" and "Also keep the bounce in Follow camera (fix 2)".
+
+**Deviation from blend-test-page.** Criterion 10 replaces the fixed vertical pelvis position of blend-test-page Requirement 7.17 (pelvis at 50 percent of the Drawing_Area height) for the Mashup_App. The blend-test-page spec is not edited, and criterion 10 is the only place where this deviation is stated.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL draw the Skeleton_Figure procedurally on the canvas from the same Skeleton joint data that the Stick_Figure uses, without new pose data.
+2. THE Skeleton_Figure SHALL consist of a skull with eye sockets and a jaw, a spine of separate vertebrae, a ribcage, a pelvis, arm bones and leg bones with knobbed joint ends, and hands and feet drawn as simple bone shapes.
+3. THE Skeleton_Figure SHALL use no image asset, no copied artwork and no likeness of any studio character, and THE Show_Me_Check of Stage M2 SHALL state the design decisions that make the Skeleton_Figure original and generic.
+4. THE Mashup_App SHALL set the Skeleton_Figure as the default Figure_Style when the page loads.
+5. WHEN the user presses the Figure_Style_Toggle, THE Mashup_App SHALL change the Figure_Style to the next one in the order Skeleton_Figure, Frankenstein_Figure, Stick_Figure, and from the Stick_Figure back to the Skeleton_Figure.
+6. THE Figure_Style_Toggle SHALL be operable by keyboard, SHALL have a visible focus indicator, and SHALL display the name of the Figure_Style that is currently shown.
+7. WHEN the user presses the Figure_Style_Toggle, THE Mashup_App SHALL redraw the A view, the B view, the blend view and every view of the Comparison_View in the same Figure_Style at the current playback position, within 100 milliseconds, without changing the playback state, the playback position, the Transition_Settings or the Audio_Source.
+8. THE Skeleton_Figure SHALL keep every part of the drawing, including skull, vertebrae, ribcage, hands and feet, inside the Drawing_Area under the Keep_Inside_Margin of blend-test-page Requirement 7, by the same keep-inside rule as the Stick_Figure.
+9. WHILE a view is drawn in any of the three Figure_Styles, THE Mashup_App SHALL apply the Depth_Cue by these rules: draw Bones in order from the largest to the smallest Smoothed_Depth of the Bone (mean of its two joints) so that nearer Bones are drawn on top, with ties broken by the Bone order of the Skeleton; scale the line width of each Bone by a multiplier inside the Depth_Thickness_Range that falls linearly as the Smoothed_Depth rises across the Depth_Range; and darken the colour of each Bone by an amount inside the Depth_Darkening_Range that rises linearly as the Smoothed_Depth rises across the Depth_Range.
+10. WHILE Follow_Camera is on, THE Mashup_App SHALL place the pelvis of each figure at the horizontal centre of the Drawing_Area and at a vertical position equal to 50 percent of the Drawing_Area height plus the Hip_Bounce times the Drawing_Area height, in the A view, the B view and the blend view, so that the figure stays horizontally centred while the vertical position follows the hip bounce of the clip around the 50 percent line.
+11. WHILE Follow_Camera is on, THE Mashup_App SHALL keep every joint inside the Drawing_Area under the Keep_Inside_Margin after the Hip_Bounce is applied.
+12. WHILE Follow_Camera is off, THE Mashup_App SHALL draw each figure as blend-test-page Requirement 7.11 states.
+13. THE Mashup_App SHALL compute the Median_Hip_Y once for each view when the Clips, the Transition_Settings or the Speed_Scale values change, and SHALL use that value for every frame of the view.
+14. THE Depth_Cue SHALL change no x position and no y position of any joint, so that the drawn projection of every joint is the same with and without the Depth_Cue.
+15. THE Depth_Cue SHALL be deterministic: THE Mashup_App SHALL produce the same draw order, line widths and colours for the same Pose_Frames and the same Figure_Style on every run.
+16. THE Depth_Cue SHALL keep every Smoothed_Depth inside the Depth_Range and SHALL change the thickness multiplier of a Bone by no more than the Max_Depth_Cue_Step between two consecutive frames of one view.
+17. IF a frame of the Smoothed_Depth window is an Unfilled_Frame, THEN THE Mashup_App SHALL leave that frame out of the Smoothed_Depth average and SHALL average the remaining frames of the window.
+18. THE Figure_Style, the Depth_Cue and the Hip_Bounce placement SHALL change no Pose_Frame, no Blend_Frame, no output of the Blender, no Tempo_Estimate, no Working_BPM, no Speed_Scale and no Cut_Point_Search result, because they affect drawing only.
+19. THE Mashup_App SHALL keep the Frankenstein_Figure of Requirements 24 and 25 unchanged except for the Depth_Cue of criterion 9 and the vertical position of criterion 10.
 ## Open questions for the owner
 
 Status key: **Answered** means the owner has answered. **Open** means no answer is recorded.
@@ -655,3 +696,5 @@ Status key: **Answered** means the owner has answered. **Open** means no answer 
 12. **Release tag name. Answered.** Owner's answer, verbatim: "v1.0.0 sounds good". The Release_Tag is named `v1.0.0` (Requirement 39.2).
 13. **Uploaded track for the crossfade.** Should the "uploaded track" option take one file per clip (as drafted in Requirement 30.2) or one single track for the whole mashup?
 14. **Working BPM for the pair. Answered, interpretation awaits confirmation.** Owner's answer, verbatim: "For the tempo the program should be able to identify the ideal beat based on the dance movements." Interpretation implemented: the program chooses one Working_BPM for the pair from the motion-based estimates of both Clips and their x2 and /2 alternatives within 60 to 180 BPM. It picks the value that keeps both Clips inside 0.85x to 1.15x with the least total scaling, and prefers the higher-Confidence Clip on a tie. Each Clip is scaled to the Working_BPM, and the Generated_Beat plays at the Working_BPM through the whole blend and cut, so there is no ramp (Requirements 20 and 31). If no value fits the range, the warning and the Bar_Boundary_Cut offer apply, and the Working_BPM falls back to the Clip_BPM of the higher-Confidence Clip. Manual override, tap tempo, the BPM field and the x2 and /2 toggle stay available. Question for the owner: **please confirm that "ideal beat" means this selection rule.** Also confirm that in the fallback case the beat may not match the second Clip, because the Clips then play unscaled.
+15. **Skeleton figure style. Answered.** Owner's words, verbatim: "Is it possible to put an actual skeleton there", "that would be really spooky", then chose "Add Skeleton as a third style, default [Also do the depth cue (fix 1), Also keep the bounce in Follow camera (fix 2)]". Recorded as Requirement 43 and as amendments to Requirement 24.4, 24.6 and 24.8. The depth range, thickness range, darkening range and the 5-frame smoothing window are proposed values that the owner may change.
+15. **Skeleton figure style. Answered.** Owner's words, verbatim: "Is it possible to put an actual skeleton there", "that would be really spooky", then chose "Add Skeleton as a third style, default [Also do the depth cue (fix 1), Also keep the bounce in Follow camera (fix 2)]". Recorded as Requirement 43 and as amendments to Requirement 24.4, 24.6 and 24.8. The depth range, thickness range, darkening range and the 5-frame smoothing window are proposed values that the owner may change.

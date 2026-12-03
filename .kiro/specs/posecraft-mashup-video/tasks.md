@@ -1,4 +1,4 @@
-# Implementation Plan: PoseCraft Mashup Video
+﻿# Implementation Plan: PoseCraft Mashup Video
 
 ## Overview
 
@@ -302,7 +302,7 @@ Rules that apply to every stage:
     - Create `feature/mashup-m2-frankenstein-figure` from the current `dev`, after the M1 pull request is merged
     - _Requirements: 8.4_
 
-  - [x] 3.2 Implement the Frankenstein figure renderer (never cut)
+  - [ ] 3.2 Implement the Frankenstein figure renderer (never cut)
     - Create `src/ui/frankensteinFigure.ts` with `patchStyleFor` (deterministic per Bone and side) and `drawFrankensteinFigure`
     - Reuse `projectPose`, `keepInside` and `viewScale` unchanged so the Follow_Camera, Drawing_Scale and Keep_Inside_Margin rules match the Stick_Figure
     - Draw limb panels with different patterns for left and right, a seam and a row of stitches at every joint (a stitched cap at end joints), a rounded head, and no neck bolts. Use an abstract patchwork palette with no reference to any studio's character
@@ -404,7 +404,7 @@ Rules that apply to every stage:
     - **Validates: Requirements 30.4**
 
   - [x] 4.11 Write example tests for the crossfade (Cut-4)
-    - Endpoints: gains 1 and 0 at the start, 0 and 1 at the end, and `gainA² + gainB²` within 0.9 to 1.1 at every frame of a sample Transition_Window
+    - Endpoints: gains 1 and 0 at the start, 0 and 1 at the end, and `gainAÂ² + gainBÂ²` within 0.9 to 1.1 at every frame of a sample Transition_Window
     - Rates equal the Speed_Scale values in range and equal 1 under the out-of-range warning
     - _Requirements: 10.3, 30.3, 30.4, 30.5_
 
@@ -554,8 +554,47 @@ Rules that apply to every stage:
     - Ask the owner to confirm the public app URL, the repository URL, the tag, the write-up location and the demo video location listed in `show-me/M5.md`. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 41.1, 41.2, 41.3_
 
+- [ ] 7. Skeleton figure, depth cue and Follow-camera bounce (Requirement 43, owner request Dec 3)
+  - This work is drawing only. It runs on the M4 branch `feature/mashup-m4-share-video` so it ships with M4, and it must be finished before task 5.9 opens the M4 pull request. It changes no Pose_Frame, Blend_Frame, Blender output, tempo, Speed_Scale or cut result (43.18).
+  - [ ] 7.1 Add the depth helper and the Follow-camera bounce, and use them in the Stick and Frankenstein renderers
+    - In `src/ui/projection.ts` add `smoothedDepth` and `computeDepthCue` (5-frame window, `unfilled` frames left out of the average, clamp to plus or minus 0.5 m, painter's order furthest first with ties in `SKELETON_BONES` order, `widthMul` 1.0 to 0.6, `darken` 0 to 0.4, change of `widthMul` capped at 0.1 per frame when a previous cue is passed). Read only z, so no x or y changes
+    - Check the sign of world z on a `public/samples/b.json` frame where an arm reaches toward the camera. Flip only the sign in the `t` formula if needed and record the result for `show-me/M2.md`
+    - Add the optional `hipBounce = 0` argument to `figureAnchor` (vertical anchor `heightPx * (0.5 + hipBounce)` with Follow_Camera on, `keepInside` still applied after it) and a `medianHipY` helper computed once per view when the Clips, Transition_Settings or Speed_Scale values change, with one value each for the A, B and blend views
+    - Use the depth cue (draw order, line width, darkening) and the bounce in `drawStickFigure` and `drawFrankensteinFigure`, keeping the Frankenstein figure otherwise unchanged. Existing callers and results stay the same when no cue and no bounce are passed
+    - _Requirements: 43.9, 43.10, 43.11, 43.12, 43.13, 43.14, 43.15, 43.16, 43.17, 43.18, 43.19_
+
+  - [ ] 7.2 Implement the Skeleton renderer
+    - Create `src/ui/skeletonFigure.ts` with `drawSkeletonFigure(ctx, pose, area, scale, unfilled, followCamera, depth?, label?)` as in the design: skull with eye sockets and jaw, about 12 vertebrae, ribcage with sternum, pelvis bowl, long bones with knobbed ends, simple hand and foot bones
+    - Call `projectPose` and `keepInside` and draw from the projected joints only, so every part stays inside the Keep_Inside_Margin. Apply the depth cue from the helper of 7.1 per limb Bone and to the trunk parts
+    - Use canvas paths only, bone-white fill with a dark outline, no image asset, no copied artwork and no studio character
+    - _Requirements: 43.1, 43.2, 43.3, 43.8, 43.9_
+
+  - [ ] 7.3 Add the three-state Figure_Style_Toggle with Skeleton as the default
+    - In `src/ui/blendPage.ts` hold `figureStyle` (initially `'skeleton'`) and cycle skeleton, frankenstein, stick, then skeleton on each press. Label the button "Figure: Skeleton", "Figure: Frankenstein" or "Figure: Stick figure". Keep it a native, keyboard-operable button with a visible focus ring
+    - Redraw the A, B and blend views and every Comparison_View panel in the chosen style from the held frame within 100 ms, without touching playback state, position, Transition_Settings or Audio_Source
+    - Pass the per-view `medianHipY`, the hip bounce and the depth cue to all three renderers
+    - Update the screenshots and the screenshot script (`scripts/showMeScreenshot.mjs`) so they show the default Skeleton style
+    - _Requirements: 43.4, 43.5, 43.6, 43.7, 43.19, 24.4, 24.5_
+
+  - [ ] 7.4 Write tests for the depth cue, the bounce, the skeleton renderer and the toggle
+    - Property 16 as an example test: depth cue order, width range, darkening range, clamp, determinism, the 0.1 step limit, and an `unfilled` frame left out of the average
+    - Property 17 as an example test: projected x and y are the same with and without the cue
+    - Property 18 as an example test: with a stub canvas context, every point drawn in all three styles, with Follow_Camera on and off, lies inside the Drawing_Area under the Keep_Inside_Margin
+    - Property 19 as an example test: a constant hip height gives a bounce of 0 and the pelvis at 50 percent of the height, and otherwise the pelvis sits at 50 percent plus the bounce before `keepInside`
+    - Skeleton renderer test with a stub context: skull, vertebrae, ribcage, pelvis, long bones, hands and feet are all drawn, the pose data is not changed, and no image is drawn
+    - Toggle test: default is Skeleton, the cycle order is skeleton, frankenstein, stick, skeleton, the label names the current style, and a press leaves playback state, Transition_Settings and Audio_Source unchanged
+    - Leave the blend and cut tests unchanged and confirm they still pass (A-with-A identity, constant bone lengths, Beat_Aware_Cut, tempo tests)
+    - _Requirements: 43.1, 43.2, 43.4, 43.5, 43.6, 43.8, 43.9, 43.10, 43.11, 43.14, 43.15, 43.16, 43.17, 43.18_
+
+  - [ ] 7.5 Record the change in show-me/M4.md and show-me/M2.md and push to the M4 branch
+    - Add a before and after image of Clip B frames (stick figure without the cue against the Skeleton figure with the depth cue and bounce, using the turn and the knee lifts found in `show-me/B-diagnosis.png`) to `show-me/M2.md`, with a plain-English note on what changed, the original and generic design decisions (43.3), and the world z sign check
+    - Add a short note and the same image to `show-me/M4.md` saying that the Skeleton default, depth cue and bounce ship with M4, and record the deviation from blend-test-page Requirement 7.17
+    - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`, then commit to `feature/mashup-m4-share-video` and push it. Do not merge and do not touch `main`
+    - _Requirements: 43.3, 43.18, 11.1, 11.2, 11.4_
+
 ## Notes
 
+- Task 7 (Requirement 43) runs on the M4 branch after task 5.8, and task 5.9 depends on task 7.5.
 - Tasks marked with `*` are optional property-based tests and can be skipped for a faster MVP. They use fast-check with at least 100 runs and carry a comment `Feature: posecraft-mashup-video, Property N: title`.
 - Example, integration and regression checks are not optional, because they come from the Testing Strategy of the design and the blend-test-page invariants of Requirement 8.
 - Cut markers: Cut-1 share video (Stage M4), Cut-2 accent placement (task 4.4 and the accent toggle), Cut-3 comparison view (tasks 3.5 to 3.7), Cut-4 audio beat detection and clip-audio crossfade (tasks 2.26 to 2.28 and 2.41, the audio parts of 2.33 and 4.9 to 4.11).
@@ -609,19 +648,24 @@ Rules that apply to every stage:
     { "id": 38, "tasks": ["5.5"] },
     { "id": 39, "tasks": ["5.6", "5.7"] },
     { "id": 40, "tasks": ["5.8"] },
-    { "id": 41, "tasks": ["5.9"] },
-    { "id": 42, "tasks": ["5.10"] },
-    { "id": 43, "tasks": ["6.1"] },
-    { "id": 44, "tasks": ["6.2", "6.3", "6.4"] },
-    { "id": 45, "tasks": ["6.5"] },
-    { "id": 46, "tasks": ["6.6"] },
-    { "id": 47, "tasks": ["6.7"] },
-    { "id": 48, "tasks": ["6.8"] },
-    { "id": 49, "tasks": ["6.9"] },
-    { "id": 50, "tasks": ["6.10"] },
-    { "id": 51, "tasks": ["6.11"] },
-    { "id": 52, "tasks": ["6.12"] },
-    { "id": 53, "tasks": ["6.13"] }
+    { "id": 41, "tasks": ["7.1"] },
+    { "id": 42, "tasks": ["7.2"] },
+    { "id": 43, "tasks": ["7.3"] },
+    { "id": 44, "tasks": ["7.4"] },
+    { "id": 45, "tasks": ["7.5"] },
+    { "id": 46, "tasks": ["5.9"] },
+    { "id": 47, "tasks": ["5.10"] },
+    { "id": 48, "tasks": ["6.1"] },
+    { "id": 49, "tasks": ["6.2", "6.3", "6.4"] },
+    { "id": 50, "tasks": ["6.5"] },
+    { "id": 51, "tasks": ["6.6"] },
+    { "id": 52, "tasks": ["6.7"] },
+    { "id": 53, "tasks": ["6.8"] },
+    { "id": 54, "tasks": ["6.9"] },
+    { "id": 55, "tasks": ["6.10"] },
+    { "id": 56, "tasks": ["6.11"] },
+    { "id": 57, "tasks": ["6.12"] },
+    { "id": 58, "tasks": ["6.13"] }
   ]
 }
 ```
