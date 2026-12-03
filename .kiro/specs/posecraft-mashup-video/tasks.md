@@ -430,7 +430,7 @@ Rules that apply to every stage:
     - Record which cuttable items (Cut-2, Cut-4) were built or cut
     - _Requirements: 11.1, 11.2, 11.4, 32.4_
 
-  - [-] 4.16 Run all checks and open the M3 pull request
+  - [x] 4.16 Run all checks and open the M3 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m3-audio-crossfade` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
