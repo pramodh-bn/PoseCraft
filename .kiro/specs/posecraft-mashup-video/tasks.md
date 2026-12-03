@@ -419,11 +419,11 @@ Rules that apply to every stage:
     - Show Web Audio failure messages in the live region. Use native keyboard-operable controls
     - _Requirements: 5.1, 5.5, 27.1, 27.2, 27.5, 27.6, 28.5, 28.9, 29.3, 30.2, 31.5_
 
-  - [~] 4.14 Extend the network test with the M3 scenarios
+  - [x] 4.14 Extend the network test with the M3 scenarios
     - Add scenarios: start the Generated_Beat, play with an uploaded track, and switch sources. Assert no request carries audio data
     - _Requirements: 2.1, 2.3, 2.4_
 
-  - [~] 4.15 Write show-me/M3.md
+  - [-] 4.15 Write show-me/M3.md
     - Add a screenshot or short recording of the sample pair with the generated beat (no copyrighted music) and a plain-English note on what was built and decided
     - Ask the owner to listen to the cut with the generated beat and, if Cut-4 was built, with clip audio, and record the listening judgement for both
     - The synthetic songs in `test-assets/songs/` (task 2.41) are a convenient "uploaded track" input for this check
