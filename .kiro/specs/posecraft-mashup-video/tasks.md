@@ -520,19 +520,19 @@ Rules that apply to every stage:
     - Open a pull request from `feature/mashup-m5-packaging` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
 
-  - [ ] 6.7 Checkpoint - the owner reviews the M5 show-me check
+  - [x] 6.7 Checkpoint - the owner reviews the M5 show-me check
     - Ask the owner to read `show-me/M5.md` and merge the M5 pull request into `dev`. Ensure all tests pass, ask the user if questions arise.
 
-  - [ ] 6.8 Owner go-ahead gate 1: ship `dev` to `main`
+  - [x] 6.8 Owner go-ahead gate 1: ship `dev` to `main`
     - Stop and ask the owner for an explicit go-ahead to ship. Merging into `main` redeploys the Judged_App. Proceed only on a clear yes, and do nothing on silence or a "maybe"
     - Remind the owner of the deadline: the official close is Friday 4 December 2026, 2:00 PM PT
     - _Requirements: 6.1, 6.2, 39.1, 39.3_
 
-  - [ ] 6.9 Open the `dev` to `main` pull request
+  - [x] 6.9 Open the `dev` to `main` pull request
     - After the go-ahead only, open a pull request from `dev` into `main`. Do not merge it. The owner merges it, and the deploy workflow then publishes the Judged_App
     - _Requirements: 39.1, 6.1_
 
-  - [ ] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
+  - [-] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
     - After the owner confirms the deploy finished, open the public URL in a clean browser profile (fresh user-data directory, no extensions)
     - Check that the page loads, that the Sample_Button loads the sample pair, plays the blend and starts the Generated_Beat, and that the model file, the WebAssembly files and the sample clip files load from the same origin. Ask the owner to confirm that the beat is audible
     - Record the result in `show-me/M5.md` on `dev`
