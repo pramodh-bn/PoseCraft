@@ -494,23 +494,23 @@ Rules that apply to every stage:
     - Create `feature/mashup-m5-packaging` from the current `dev`, after the M4 pull request is merged
     - _Requirements: 8.4_
 
-  - [ ] 6.2 Write the README
+  - [x] 6.2 Write the README
     - Create `README.md` listing `npm install`, `npm run fetch-model` and `npm start` in that order, a short note on how Kiro was used, the GitHub Pages URL of the Judged_App, the MIT licence statement, and the statement that the app runs in the browser and no video, audio or landmark data leaves the device
     - Take the Pages URL from the repository and deploy configuration, and ask the owner if it cannot be determined
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.5_
 
-  - [ ] 6.3 Write the deploy-workflow test
+  - [x] 6.3 Write the deploy-workflow test
     - Add a test that reads `.github/workflows/deploy.yml` and asserts it deploys only from `main` and has no trigger for any other branch
     - Make no change to the workflow unless the test finds a deviation
     - _Requirements: 6.1, 6.2, 6.5_
 
-  - [ ] 6.4 Write the repository-content tests
+  - [x] 6.4 Write the repository-content tests
     - Assert that no tracked file is an audio file (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`) and that no source file loads an audio file at run time
     - Run the tracking-rule check and assert `.gitignore` has no entry that matches `.kiro`
     - Assert the repository has a `LICENSE` file that states MIT
     - _Requirements: 4.1, 4.2, 7.1, 7.2, 28.6, 41.1, 42.2, 42.5_
 
-  - [ ] 6.5 Write show-me/M5.md
+  - [-] 6.5 Write show-me/M5.md
     - List the public app URL, the public repository URL, the Release_Tag `v1.0.0`, the location of the description and Kiro write-up, and the location of the demo video
     - Record which cut items were applied. Add empty "clean-browser check" and "blend-test-page task 8" sections that task 6.10 fills in
     - _Requirements: 11.1, 11.2, 41.2, 41.3_
