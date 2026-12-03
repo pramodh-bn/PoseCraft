@@ -438,7 +438,7 @@ Rules that apply to every stage:
   - [x] 4.17 Checkpoint - the owner reviews the M3 show-me check
     - Ask the owner to listen, read `show-me/M3.md` and merge the M3 pull request into `dev` before M4 starts. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 5. Stage M4: share video (Cut-1: the whole stage is cuttable)
+- [x] 5. Stage M4: share video (Cut-1: the whole stage is cuttable)
   - [x] 5.1 Create the M4 branch from `dev`
     - Create `feature/mashup-m4-share-video` from the current `dev`, after the M3 pull request is merged
     - If Cut-1 is applied, skip this stage and record the cut in `design.md` and in the M5 show-me check
@@ -486,53 +486,53 @@ Rules that apply to every stage:
     - Open a pull request from `feature/mashup-m4-share-video` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
 
-  - [~] 5.10 Checkpoint - the owner reviews the M4 show-me check
+  - [x] 5.10 Checkpoint - the owner reviews the M4 show-me check
     - Ask the owner to play the recording, read `show-me/M4.md` and merge the M4 pull request into `dev` before M5 starts. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 6. Stage M5: packaging and release
-  - [~] 6.1 Create the M5 branch from `dev`
+  - [x] 6.1 Create the M5 branch from `dev`
     - Create `feature/mashup-m5-packaging` from the current `dev`, after the M4 pull request is merged
     - _Requirements: 8.4_
 
-  - [~] 6.2 Write the README
+  - [x] 6.2 Write the README
     - Create `README.md` listing `npm install`, `npm run fetch-model` and `npm start` in that order, a short note on how Kiro was used, the GitHub Pages URL of the Judged_App, the MIT licence statement, and the statement that the app runs in the browser and no video, audio or landmark data leaves the device
     - Take the Pages URL from the repository and deploy configuration, and ask the owner if it cannot be determined
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.5_
 
-  - [~] 6.3 Write the deploy-workflow test
+  - [x] 6.3 Write the deploy-workflow test
     - Add a test that reads `.github/workflows/deploy.yml` and asserts it deploys only from `main` and has no trigger for any other branch
     - Make no change to the workflow unless the test finds a deviation
     - _Requirements: 6.1, 6.2, 6.5_
 
-  - [~] 6.4 Write the repository-content tests
+  - [x] 6.4 Write the repository-content tests
     - Assert that no tracked file is an audio file (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`) and that no source file loads an audio file at run time
     - Run the tracking-rule check and assert `.gitignore` has no entry that matches `.kiro`
     - Assert the repository has a `LICENSE` file that states MIT
     - _Requirements: 4.1, 4.2, 7.1, 7.2, 28.6, 41.1, 42.2, 42.5_
 
-  - [~] 6.5 Write show-me/M5.md
+  - [x] 6.5 Write show-me/M5.md
     - List the public app URL, the public repository URL, the Release_Tag `v1.0.0`, the location of the description and Kiro write-up, and the location of the demo video
     - Record which cut items were applied. Add empty "clean-browser check" and "blend-test-page task 8" sections that task 6.10 fills in
     - _Requirements: 11.1, 11.2, 41.2, 41.3_
 
-  - [~] 6.6 Run all checks and open the M5 pull request
+  - [x] 6.6 Run all checks and open the M5 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m5-packaging` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
 
-  - [~] 6.7 Checkpoint - the owner reviews the M5 show-me check
+  - [ ] 6.7 Checkpoint - the owner reviews the M5 show-me check
     - Ask the owner to read `show-me/M5.md` and merge the M5 pull request into `dev`. Ensure all tests pass, ask the user if questions arise.
 
-  - [~] 6.8 Owner go-ahead gate 1: ship `dev` to `main`
+  - [ ] 6.8 Owner go-ahead gate 1: ship `dev` to `main`
     - Stop and ask the owner for an explicit go-ahead to ship. Merging into `main` redeploys the Judged_App. Proceed only on a clear yes, and do nothing on silence or a "maybe"
     - Remind the owner of the deadline: the official close is Friday 4 December 2026, 2:00 PM PT
     - _Requirements: 6.1, 6.2, 39.1, 39.3_
 
-  - [~] 6.9 Open the `dev` to `main` pull request
+  - [ ] 6.9 Open the `dev` to `main` pull request
     - After the go-ahead only, open a pull request from `dev` into `main`. Do not merge it. The owner merges it, and the deploy workflow then publishes the Judged_App
     - _Requirements: 39.1, 6.1_
 
-  - [~] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
+  - [ ] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
     - After the owner confirms the deploy finished, open the public URL in a clean browser profile (fresh user-data directory, no extensions)
     - Check that the page loads, that the Sample_Button loads the sample pair, plays the blend and starts the Generated_Beat, and that the model file, the WebAssembly files and the sample clip files load from the same origin. Ask the owner to confirm that the beat is audible
     - Record the result in `show-me/M5.md` on `dev`
@@ -540,17 +540,17 @@ Rules that apply to every stage:
     - Put no commit on `main` here
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 40.1, 40.2, 40.3_
 
-  - [~] 6.11 Owner go-ahead gate 2: tag the release
+  - [ ] 6.11 Owner go-ahead gate 2: tag the release
     - Ask the owner for an explicit go-ahead to create `v1.0.0`. If the owner wants the results of task 6.10 on `main`, open a second `dev` into `main` pull request that holds those documentation changes only, and let the owner merge it before tagging
     - Proceed only on a clear yes
     - _Requirements: 39.2, 39.3_
 
-  - [~] 6.12 Create the `v1.0.0` tag
+  - [ ] 6.12 Create the `v1.0.0` tag
     - After the go-ahead only, create the tag `v1.0.0` on the final merge commit on `main` and push it, no later than Friday 4 December 2026, 2:00 PM PT
     - Make no further change to `main` after the tag or after the official close. Keep any later work on another branch or repository at a different URL
     - _Requirements: 39.2, 39.3, 39.4, 6.2, 6.4_
 
-  - [~] 6.13 Final checkpoint - confirm the submission
+  - [ ] 6.13 Final checkpoint - confirm the submission
     - Ask the owner to confirm the public app URL, the repository URL, the tag, the write-up location and the demo video location listed in `show-me/M5.md`. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 41.1, 41.2, 41.3_
 
