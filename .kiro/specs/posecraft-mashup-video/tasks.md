@@ -297,7 +297,7 @@ Rules that apply to every stage:
   - [x] 2.40 Checkpoint - the owner reviews the M1 show-me check
     - Ask the owner to read `show-me/M1.md`, answer the open items (hand counts, the 3-pair judgement, the audio clips), and merge the M1 pull request into `dev` before M2 starts. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Stage M2: Frankenstein figure and comparison view
+- [x] 3. Stage M2: Frankenstein figure and comparison view
   - [x] 3.1 Create the M2 branch from `dev`
     - Create `feature/mashup-m2-frankenstein-figure` from the current `dev`, after the M1 pull request is merged
     - _Requirements: 8.4_
@@ -350,11 +350,11 @@ Rules that apply to every stage:
     - Open a pull request from `feature/mashup-m2-frankenstein-figure` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
 
-  - [~] 3.11 Checkpoint - the owner reviews the M2 show-me check
+  - [x] 3.11 Checkpoint - the owner reviews the M2 show-me check
     - Ask the owner to read `show-me/M2.md` and merge the M2 pull request into `dev` before M3 starts. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 4. Stage M3: audio crossfade
-  - [~] 4.1 Create the M3 branch from `dev`
+  - [x] 4.1 Create the M3 branch from `dev`
     - Create `feature/mashup-m3-audio-crossfade` from the current `dev`, after the M2 pull request is merged
     - _Requirements: 8.4_
 
