@@ -345,7 +345,7 @@ Rules that apply to every stage:
     - If Cut-3 was applied, record that the comparison view was cut
     - _Requirements: 11.1, 11.2, 11.4, 25.4_
 
-  - [~] 3.10 Run all checks and open the M2 pull request
+  - [x] 3.10 Run all checks and open the M2 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m2-frankenstein-figure` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
