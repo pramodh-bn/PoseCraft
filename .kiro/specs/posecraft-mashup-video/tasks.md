@@ -448,13 +448,13 @@ Rules that apply to every stage:
     - Create `src/share/recorder.ts` with `supportedRecordingFormats` (WebM first, then MP4, via `MediaRecorder.isTypeSupported`), `formatChoice` (picker only when both are supported, WebM default, the MP4 note), `recordingSupportStatus`, and a pure `describeProducedFormat(chosen, mimeType)` that returns the produced container, the file extension and, on a mismatch, both formats
     - _Requirements: 34.1, 34.2, 34.3, 34.4, 34.5, 34.6, 34.7, 35.1, 35.2_
 
-  - [~] 5.3 Write example tests for the formats (Cut-1)
+  - [x] 5.3 Write example tests for the formats (Cut-1)
     - With `isTypeSupported` stubs: both formats gives a picker with WebM selected and the MP4 note, one format gives no picker and that format named, none hides the record control
     - Check that a missing `MediaRecorder` or `captureStream` hides the control with the message
     - Check `describeProducedFormat` follows the produced `mimeType`, names the file by the produced extension, and shows both formats on a mismatch
     - _Requirements: 34.2, 34.4, 34.5, 34.6, 34.7, 35.1, 35.2_
 
-  - [~] 5.4 Implement the recorder (Cut-1)
+  - [x] 5.4 Implement the recorder (Cut-1)
     - Extend `src/share/recorder.ts` with `createRecorder(canvas, audioDestination, mimeType)`: capture the blend canvas at 30 frames per second, tap the active audio into a `MediaStreamAudioDestinationNode`, and record one video and one audio track
     - Restart the Output_Timeline at frame 0, stop at the end or at 20 seconds, report progress, support `cancel()` that discards the blob, and report browser errors with the cause while leaving playback usable
     - After completion, run the three checks (video element with `videoWidth` above 0, duration within 0.5 seconds of the recorded length, audio decodes) and name the failed check, or say the check could not run
