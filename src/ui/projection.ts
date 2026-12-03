@@ -188,6 +188,87 @@ export function computeDepthCue(
   return { order: entries.map((e) => e.bone), widthMul, darken };
 }
 
+/** Frames in the facing window, centred on the drawn frame (same size as the depth window). */
+export const FACING_WINDOW = 5;
+/** The facing turns to 'away' when the smoothed score falls below this. */
+export const FACING_AWAY_BELOW = -0.3;
+/** The facing turns back to 'toward' when the smoothed score rises above this (hysteresis). */
+export const FACING_TOWARD_ABOVE = 0.1;
+/** Frames replayed before the drawn frame so the hysteresis state is a pure function of the frames. */
+const FACING_REPLAY = 45;
+/** Metres of nose offset from the mid-shoulder z that count as a full facing vote. */
+const FACING_NOSE_M = 0.12;
+
+/** Which way a figure faces relative to the camera, as an optional cue for the Skeleton_Figure. */
+export interface Facing {
+  /** Smoothed score: +1 front to the camera, -1 back to the camera, about 0 side-on. */
+  score: number;
+  /** True while the back is toward the camera. */
+  away: boolean;
+}
+
+/**
+ * Facing score of one pose, from -1 (back to the camera) to +1 (front to the camera). Uses world x and z
+ * only. Smaller z is nearer the camera. The shoulder line (left to right) of a figure that faces the camera
+ * points toward negative x, so its facing is the negated x share of the line in the x-z plane; the hip line
+ * gives the same vote with less weight. The nose z against the mid-shoulder z is a third vote: a nose
+ * nearer the camera than the shoulders means the face is toward it.
+ */
+export function facingScoreOf(pose: PoseFrame): number {
+  const j = pose.joints;
+  const lineVote = (l: Vec3, r: Vec3): number => {
+    const dx = r.x - l.x;
+    const dz = r.z - l.z;
+    const h = Math.hypot(dx, dz);
+    return h > 1e-6 ? -dx / h : 0;
+  };
+  const shoulders = lineVote(j.leftShoulder, j.rightShoulder);
+  const hips = lineVote(j.leftHip, j.rightHip);
+  const midShoulderZ = (j.leftShoulder.z + j.rightShoulder.z) / 2;
+  const nose = Math.min(1, Math.max(-1, (midShoulderZ - j.head.z) / FACING_NOSE_M));
+  return 0.5 * shoulders + 0.25 * hips + 0.25 * nose;
+}
+
+/** Mean facing score over the 5 frames centred on `i`; 'unfilled' frames are left out. Null when none is left. */
+function smoothedFacingScore(
+  frames: readonly PoseFrame[],
+  sources: readonly FrameSource[],
+  i: number,
+): number | null {
+  const half = (FACING_WINDOW - 1) / 2;
+  let sum = 0;
+  let n = 0;
+  for (let k = Math.max(0, i - half); k <= Math.min(frames.length - 1, i + half); k++) {
+    if (sources[k] === 'unfilled') continue;
+    sum += facingScoreOf(frames[k]);
+    n++;
+  }
+  return n === 0 ? null : sum / n;
+}
+
+/**
+ * Facing of frame `i` of one view: the smoothed score with hysteresis, so a figure that is side-on does not
+ * flicker between front and back. It flips to 'away' below FACING_AWAY_BELOW and back above
+ * FACING_TOWARD_ABOVE, and holds in between. The state is replayed from up to 45 frames earlier, so the
+ * result is a pure function of the frames and `i` and a scrub gives the same answer as playback.
+ */
+export function computeFacing(
+  frames: readonly PoseFrame[],
+  sources: readonly FrameSource[],
+  i: number,
+): Facing {
+  let away = false;
+  let score = 0;
+  for (let k = Math.max(0, i - FACING_REPLAY); k <= i; k++) {
+    const s = smoothedFacingScore(frames, sources, k);
+    if (s === null) continue;
+    score = s;
+    if (s < FACING_AWAY_BELOW) away = true;
+    else if (s > FACING_TOWARD_ABOVE) away = false;
+  }
+  return { score, away };
+}
+
 /** Mixes a `#rgb` or `#rrggbb` colour toward black by `amount` (0 to 1), as `rgb(r, g, b)`. */
 export function darkenColor(hex: string, amount: number): string {
   const h = hex.replace('#', '');

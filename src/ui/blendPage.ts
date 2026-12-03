@@ -55,6 +55,7 @@ import {
 import {
   boneKey,
   computeDepthCue,
+  computeFacing,
   hipBounceOf,
   medianBoneLengths,
   medianHipY,
@@ -256,7 +257,7 @@ export function createBlendPage(
     if (!frames) return { hipBounce };
     const depth = computeDepthCue(frames, sources, index, playback.playing ? lastCue.get(key) : undefined);
     lastCue.set(key, depth);
-    return { depth, hipBounce };
+    return { depth, hipBounce, facing: computeFacing(frames, sources, index) };
   }
   // Figure_Style_Toggle (24.4, 24.8): the Frankenstein figure is the default.
   let frankenstein = true;

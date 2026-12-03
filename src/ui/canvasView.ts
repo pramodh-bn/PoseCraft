@@ -3,7 +3,7 @@ import type { JointName } from '../blend/skeleton';
 import type { PoseFrame, TransitionSettings } from '../blend/types';
 import type { Vec2 } from '../blend/geometry';
 import { boneKey, computeDrawingScale, darkenColor, figureAnchor, keepInside, projectJoint } from './projection';
-import type { BoneLengths, DepthCue, DrawingArea } from './projection';
+import type { BoneLengths, DepthCue, DrawingArea, Facing } from './projection';
 
 const BONE_COLOR = '#222';
 const JOINT_COLOR = '#d33';
@@ -53,6 +53,8 @@ export interface FigureExtras {
   depth?: DepthCue;
   /** Hip_Bounce of the frame for Follow_Camera (43.10), from hipBounceOf. Default 0. */
   hipBounce?: number;
+  /** Facing of the frame, from computeFacing. Only the Skeleton_Figure uses it (back of the skull, ribcage order). */
+  facing?: Facing;
 }
 
 /**
