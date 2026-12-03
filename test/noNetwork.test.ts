@@ -278,3 +278,96 @@ describe('source scan: no network API outside the known same-origin callers', ()
     }
   });
 });
+
+// ---- M3 (task 4.14): audio panel, generated beat, crossfade (Requirements 2.1, 2.3, 2.4) ----
+// The browser-side check of the generated beat (test/generatedBeatTiming.test.ts) already asserts
+// that no request leaves 127.0.0.1 while the beat renders, so it is not repeated here.
+describe('M3: audio panel flow on the sample pair (Requirements 2.1, 2.3, 2.4)', () => {
+  let dom: ReturnType<typeof installFakeDom>;
+  beforeEach(() => { dom = installFakeDom(); });
+  afterEach(() => { dom.uninstall(); });
+  const wait = async (until: () => boolean): Promise<void> => {
+    for (let i = 0; i < 500 && !until(); i++) await new Promise((r) => setTimeout(r, 10));
+  };
+  it('source select, volume, mute, accent toggle, Play and Pause make only the two sample fetches and no media data', async () => {
+    const files: Record<string, string> = { '/samples/a.json': sampleA, '/samples/b.json': sampleB };
+    net = installNoNetwork({
+      respond: (url) => (url in files ? new Response(files[url], { status: 200 }) : new Response('', { status: 404 })),
+    });
+    vi.resetModules();
+    const main = await import('../src/main');
+    dom.byId('sample-button').dispatch('click');
+    await wait(() => main.state.blendingEnabled);
+    expect(main.state.blendingEnabled).toBe(true);
+    const page = dom.byId('app');
+    const panel = page.querySelector('#audio-panel');
+    const el = (id: string) => panel.querySelector(`#${id}`);
+    const select = el('sel-audio-source');
+    for (const choice of ['uploaded track', 'clip audio', 'generated beat']) {
+      select.value = choice;
+      select.dispatch('change');
+    }
+    el('rng-audio-volume').value = '30';
+    el('rng-audio-volume').dispatch('input');
+    el('chk-audio-mute').checked = true;
+    el('chk-audio-mute').dispatch('change');
+    el('chk-audio-mute').checked = false;
+    el('chk-audio-mute').dispatch('change');
+    el('chk-accents').checked = false;
+    el('chk-accents').dispatch('change');
+    el('chk-accents').checked = true;
+    el('chk-accents').dispatch('change');
+    page.querySelector('#btn-play').dispatch('click');
+    page.querySelector('#btn-pause').dispatch('click');
+    // Node has no AudioContext, so Play reports audio unavailable and starts nothing.
+    expect(typeof (globalThis as { AudioContext?: unknown }).AudioContext).toBe('undefined');
+    expect(el('audio-error').textContent).toMatch(/not available/i);
+    expect(net.calls.map((c) => `${c.api} ${c.method} ${c.url}`).sort()).toEqual([
+      'fetch GET /samples/a.json',
+      'fetch GET /samples/b.json',
+    ]);
+    expect(net.calls.every((c) => c.body === null)).toBe(true);
+    net.assertNoMediaData();
+  }, 30000);
+});
+describe('M3: decodeLocalAudio decodes a local File only', () => {
+  it('reads the File in memory through a fake BaseAudioContext and makes no network call', async () => {
+    net = installNoNetwork({ respond: () => new Response('ok') });
+    const { decodeLocalAudio } = await import('../src/audio/crossfade');
+    const decoded: unknown[] = [];
+    const fakeBuffer = { duration: 2 } as unknown as AudioBuffer;
+    const ctx = {
+      decodeAudioData: async (data: ArrayBuffer) => { decoded.push(data); return fakeBuffer; },
+    } as unknown as BaseAudioContext;
+    const file = new File([new Uint8Array([1, 2, 3, 4])], 'song.wav', { type: 'audio/wav' });
+    expect(await decodeLocalAudio(ctx, file)).toBe(fakeBuffer);
+    expect(decoded).toHaveLength(1);
+    expect((decoded[0] as ArrayBuffer).byteLength).toBe(4);
+    const failing = { decodeAudioData: async () => { throw new Error('bad'); } } as unknown as BaseAudioContext;
+    expect(await decodeLocalAudio(failing, file)).toBeNull();
+    expect(net.calls).toEqual([]);
+    net.assertNoMediaData();
+  });
+});
+describe('M3: source scan of the audio panel, beat and crossfade modules', () => {
+  const files = [
+    'src/audio/audioSource.ts',
+    'src/audio/beatSchedule.ts',
+    'src/audio/crossfade.ts',
+    'src/audio/generatedBeat.ts',
+    'src/ui/audioPanel.ts',
+  ];
+  const entries = Object.entries(sources).map(([p, text]) => [p.replace('../', ''), text] as const);
+  const stripComments = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const FORBIDDEN = /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|importScripts|new\s+Audio\s*\(|\bHTMLAudioElement\b|https?:\/\/|\.(mp3|wav|ogg|m4a|aac|flac)\b/i;
+  it('scans all five files', () => {
+    for (const f of files) expect(entries.some(([p]) => p === f)).toBe(true);
+  });
+  it('uses no network API, new Audio or audio URL', () => {
+    const offenders = files
+      .map((f) => [f, stripComments(entries.find(([p]) => p === f)![1])] as const)
+      .filter(([, code]) => FORBIDDEN.test(code))
+      .map(([f]) => f);
+    expect(offenders).toEqual([]);
+  });
+});
