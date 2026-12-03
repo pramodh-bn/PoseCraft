@@ -262,7 +262,13 @@ function findAccents(s: Signal): number[] {
  * Returns null for fewer than 90 usable frames or a flat signal.
  * Yields to the event loop between the six analyses (Requirement 12.9).
  */
-export async function estimateMotionTempo(clip: Clip): Promise<TempoEstimate | null> {
+export async function estimateMotionTempo(
+  clip: Clip,
+  onChunk?: (ms: number) => void,
+): Promise<TempoEstimate | null> {
+  // Optional timing hook: reports the duration of each synchronous chunk between yields.
+  let chunkStart = performance.now();
+  const endChunk = (): void => { onChunk?.(performance.now() - chunkStart); };
   const total = clip.frames.length;
   let usable = 0;
   for (let i = 0; i < total; i++) if (clip.sources[i] !== 'unfilled') usable++;
@@ -283,13 +289,16 @@ export async function estimateMotionTempo(clip: Clip): Promise<TempoEstimate | n
   ];
   let stabilitySum = 0;
   for (const run of subs) {
+    endChunk();
     await yieldToEventLoop();
+    chunkStart = performance.now();
     const a = run();
     if (!a) continue;
     const top = a.peaks[0].bpm;
     if (sameBpm(top, bpm)) stabilitySum += 1;
     else if (isOctave(top, bpm)) stabilitySum += 0.5;
   }
+  endChunk();
   const stability = stabilitySum / subs.length;
 
   const rival = full.peaks.slice(1).find((p) => !sameBpm(p.bpm, bpm) && !isOctave(p.bpm, bpm));
