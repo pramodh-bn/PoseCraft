@@ -335,7 +335,7 @@ Rules that apply to every stage:
     - Add three labelled canvases, the Master_Control (play, pause, scrub) as native keyboard-operable controls, and the view labels. Use the figure style toggle on all three
     - _Requirements: 5.1, 26.1, 26.2, 26.3, 26.8_
 
-  - [~] 3.8 Re-run the blend regression checks with the new renderer
+  - [x] 3.8 Re-run the blend regression checks with the new renderer
     - Confirm the tests of 2.19 (A-with-A identity, constant bone lengths) still pass, and that the renderer and the comparison view write nothing back into the Clip data
     - _Requirements: 8.1, 8.2, 8.3_
 
