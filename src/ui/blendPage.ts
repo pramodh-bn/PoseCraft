@@ -1,4 +1,4 @@
-import { scaleClip } from '../blend/timeScale';
+import { scaleClip, toOutputFrames } from '../blend/timeScale';
 import { Blender, BlendError, FitConstraintError, TransitionLengthError } from '../blend/blender';
 import { MAX_TRANSITION_LENGTH } from '../blend/constants';
 import { SKELETON_BONES } from '../blend/skeleton';
@@ -15,6 +15,8 @@ import {
 } from '../extract/beatPhase';
 import type { ClipTempo } from '../tempo/tempoTypes';
 import { buildBeatInputs, type BeatInputs } from '../tempo/beatInputs';
+import { selectTempoSource } from '../tempo/tempoSource';
+import { AUDIO_PANEL_MARKUP, mountAudioPanel, type AudioPlan, type AudioPanel } from './audioPanel';
 import { createWorkerDetector, decodeClipAudio, detectSeparateAudioFile, type AudioOutcome } from '../audio/audioBeat';
 import { buildTempoPanelModel, mountTempoPanel, NO_BEAT_MESSAGE, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
 import {
@@ -93,6 +95,7 @@ const MARKUP = `
 </div>
 <div id="tempo-root"></div>
 <div id="tempo-note" class="clamp" role="status"></div>
+${AUDIO_PANEL_MARKUP}
 <section class="panel">
   <h2>Transition settings</h2>
   <div id="proposed" class="status"></div>
@@ -331,6 +334,7 @@ export function createBlendPage(
     const len = compareMode ? (compareViews ? comparisonLength(compareViews) : 0) : blendLen;
     updateViewLabels();
     playback = setLength(playback, len);
+    if (!playback.playing) audioPanel.pause();
     scrubEl.max = String(Math.max(len - 1, 0));
     scrubEl.value = String(playback.frame);
     // Compare mode: the three views have different windows, so no single band is drawn.
@@ -347,6 +351,7 @@ export function createBlendPage(
       q('boundary-warnings').appendChild(d);
     }
     dirty = true;
+    audioPanel.refresh();
   }
 
   function drawCompare(i: number): void {
@@ -418,7 +423,10 @@ export function createBlendPage(
     const dt = lastT ? t - lastT : 0;
     lastT = t;
     const before = playback;
-    playback = advance(playback, dt);
+    // While sound plays, the audio clock drives the frame (picture follows sound). Otherwise wall clock.
+    const clock = playback.playing ? audioPanel.clockSeconds() : null;
+    playback = clock !== null ? followAudioClock(playback, clock) : advance(playback, dt);
+    if (before.playing && !playback.playing) audioPanel.pause(); // reached the end
     if (playback !== before || dirty) {
       dirty = false;
       draw();
@@ -570,7 +578,7 @@ export function createBlendPage(
     tempoPanel.update(input);
     const w = buildTempoPanelModel(input).pair.working;
     scheduleCut();
-    if (w.scaleA === curScaleA && w.scaleB === curScaleB) return;
+    if (w.scaleA === curScaleA && w.scaleB === curScaleB) { audioPanel.refresh(); return; }
 
     const oldA = curScaleA;
     const oldB = curScaleB;
@@ -674,6 +682,66 @@ export function createBlendPage(
     },
   });
 
+  // ---- Audio (stage M3) ----
+  /** Accent_Points of a Clip on the Output_Timeline in seconds (Speed_Scale and Beat_Offset applied). */
+  function accentSeconds(id: ClipId): number[] {
+    const c = id === 'A' ? origA : origB;
+    const s = settings;
+    if (!c || !s) return [];
+    const ct = tempoOf(c);
+    const est = selectTempoSource(ct, hasAudio[id]).estimate ?? ct.motion ?? ct.audio;
+    const shifted = (est?.accentPoints ?? []).map((t) => t + ct.beatOffsetMs / 1000);
+    const frames = toOutputFrames(shifted, id === 'A' ? curScaleA : curScaleB);
+    return frames.map((f) => (id === 'A' ? f : s.transitionStart + f - s.bStart) / PLAYBACK_FPS);
+  }
+
+  /** Everything the audio players need, on the Output_Timeline. Null while no pair is loaded. */
+  function audioPlan(): AudioPlan | null {
+    if (!origA || !origB || !clipA || !clipB || !settings) return null;
+    const s = settings;
+    const w = buildTempoPanelModel(tempoInput()).pair.working;
+    const beats = beatInputs();
+    return {
+      workingBpm: w.bpm,
+      tempo: { scaleA: w.scaleA, scaleB: w.scaleB, warning: w.warning },
+      beatsA: beats ? beats.beatsA.beatFrames.map((f) => f / PLAYBACK_FPS) : [],
+      beatsB: beats ? beats.beatsB.beatFrames.map((f) => (s.transitionStart + f - s.bStart) / PLAYBACK_FPS) : [],
+      accentPoints: { a: accentSeconds('A'), b: accentSeconds('B') },
+      window: {
+        startSeconds: s.transitionStart / PLAYBACK_FPS,
+        endSeconds: (s.transitionStart + s.transitionLength) / PLAYBACK_FPS,
+      },
+      bStartSeconds: s.bStart / PLAYBACK_FPS,
+      totalSeconds: playback.length / PLAYBACK_FPS,
+    };
+  }
+
+  const audioPanel: AudioPanel = mountAudioPanel(q('audio-panel'), {
+    plan: audioPlan,
+    compare: () => compareMode,
+    frameSeconds: () => playback.frame / PLAYBACK_FPS,
+  });
+
+  /** Frame from the audio clock. Reaching the last frame stops playback, like `advance`. */
+  function followAudioClock(state: PlaybackState, seconds: number): PlaybackState {
+    const frame = Math.floor(seconds * PLAYBACK_FPS + 1e-6);
+    if (frame >= state.length - 1) return { ...state, frame: Math.max(state.length - 1, 0), playing: false, carryMs: 0 };
+    return frame === state.frame ? state : { ...state, frame, carryMs: 0 };
+  }
+
+  // Play runs inside the click (or Space key) handler, so the AudioContext is created or resumed in a user gesture.
+  function doPlay(): void {
+    const was = playback.playing;
+    playback = play(playback);
+    dirty = true;
+    if (playback.playing && !was) audioPanel.play(playback.frame / PLAYBACK_FPS);
+  }
+
+  function doPause(): void {
+    playback = pause(playback);
+    dirty = true;
+    audioPanel.pause();
+  }
   (Object.keys(inputs) as SettingControl[]).forEach((k) =>
     inputs[k].addEventListener('change', () => applyControl(k)),
   );
@@ -697,8 +765,7 @@ export function createBlendPage(
     const t = e.target as HTMLElement | null;
     if (t && (SPACE_IGNORED.test(t.tagName ?? '') || t.isContentEditable)) return;
     e.preventDefault();
-    playback = playback.playing ? pause(playback) : play(playback);
-    dirty = true;
+    if (playback.playing) doPause(); else doPlay();
   }
   if (typeof document.addEventListener === 'function') document.addEventListener('keydown', onKeyDown);
   // Keep the canvas size matched to the window.
@@ -711,9 +778,14 @@ export function createBlendPage(
   }
   q('btn-view-clips').addEventListener('click', () => setCompareMode(false));
   q('btn-view-compare').addEventListener('click', () => setCompareMode(true));
-  q('btn-play').addEventListener('click', () => { playback = play(playback); dirty = true; });
-  q('btn-pause').addEventListener('click', () => { playback = pause(playback); dirty = true; });
-  scrubEl.addEventListener('input', () => { playback = scrub(playback, scrubEl.valueAsNumber); dirty = true; });
+  q('btn-play').addEventListener('click', doPlay);
+  q('btn-pause').addEventListener('click', doPause);
+  scrubEl.addEventListener('input', () => {
+    playback = scrub(playback, scrubEl.valueAsNumber);
+    dirty = true;
+    if (playback.playing) audioPanel.seek(playback.frame / PLAYBACK_FPS);
+    else audioPanel.pause(); // paused, or scrubbed to the end
+  });
   q('sel-cut-style').addEventListener('change', onCutStyleChange);
   q('btn-restore').addEventListener('click', () => {
     // 22.4: the Beat_Aware_Cut when one exists, otherwise the Current_Cut.
@@ -743,6 +815,7 @@ export function createBlendPage(
       q('btn-view-compare').setAttribute('aria-pressed', 'false');
       updateViewLabels();
       q('compare-note').textContent = '';
+      audioPanel.reset({ isSamplePair: !files?.A && !files?.B });
       origA = a;
       origB = b;
       clipA = a;
@@ -771,6 +844,8 @@ export function createBlendPage(
       applyTempo();
       tempoPanel.dismissMessage();
       // Uploaded videos only: sample Clips have no File and no audio, so they stay on the motion estimate.
+      audioPanel.setClipFile('A', files?.A ?? null);
+      audioPanel.setClipFile('B', files?.B ?? null);
       if (files?.A) void analyseAudio('A', files.A, false);
       if (files?.B) void analyseAudio('B', files.B, false);
       lastT = 0;
@@ -792,6 +867,7 @@ export function createBlendPage(
       settings = proposed = defaults = null;
       blender = null;
       playback = createPlaybackState(0);
+      audioPanel.reset({ isSamplePair: true });
       compareMode = false;
       compareViews = null;
       root.style.display = 'none';

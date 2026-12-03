@@ -297,7 +297,7 @@ Rules that apply to every stage:
   - [x] 2.40 Checkpoint - the owner reviews the M1 show-me check
     - Ask the owner to read `show-me/M1.md`, answer the open items (hand counts, the 3-pair judgement, the audio clips), and merge the M1 pull request into `dev` before M2 starts. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Stage M2: Frankenstein figure and comparison view
+- [x] 3. Stage M2: Frankenstein figure and comparison view
   - [x] 3.1 Create the M2 branch from `dev`
     - Create `feature/mashup-m2-frankenstein-figure` from the current `dev`, after the M1 pull request is merged
     - _Requirements: 8.4_
@@ -350,26 +350,26 @@ Rules that apply to every stage:
     - Open a pull request from `feature/mashup-m2-frankenstein-figure` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
 
-  - [~] 3.11 Checkpoint - the owner reviews the M2 show-me check
+  - [x] 3.11 Checkpoint - the owner reviews the M2 show-me check
     - Ask the owner to read `show-me/M2.md` and merge the M2 pull request into `dev` before M3 starts. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 4. Stage M3: audio crossfade
-  - [~] 4.1 Create the M3 branch from `dev`
+  - [x] 4.1 Create the M3 branch from `dev`
     - Create `feature/mashup-m3-audio-crossfade` from the current `dev`, after the M2 pull request is merged
     - _Requirements: 8.4_
 
-  - [~] 4.2 Implement the audio source selection
+  - [x] 4.2 Implement the audio source selection
     - Create `src/audio/audioSource.ts` with `AudioSourceName`, `AudioSourceState` and `selectAudioSource`
     - One source at a time. Default to the generated beat for the sample pair and for any pair where a Clip lacks Usable_Audio. Reject "clip audio" with a message naming the Clip when a Clip has no Usable_Audio, and keep the previous source
     - Offer only the generated beat when Cut-4 is applied
     - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.7_
 
-  - [~] 4.3 Implement the beat schedule (never cut)
+  - [x] 4.3 Implement the beat schedule (never cut)
     - Create `src/audio/beatSchedule.ts` with `BeatEvent` and `buildBeatSchedule` for the regular grid: kick on every beat, clap on beats 2 and 4, hi-hat on half-beats
     - Use one constant interval of `60 / workingBpm` through the whole Output_Timeline with no special case in the Transition_Window. Start the first kick on Clip A's first beat at or after time 0, mapped through Speed_Scale_A and shifted by the Beat_Offset
     - _Requirements: 28.3, 28.4, 28.7, 31.1, 31.2, 31.3_
 
-  - [~] 4.4 Add accent kicks to the schedule (Cut-2)
+  - [x] 4.4 Add accent kicks to the schedule (Cut-2)
     - Extend `buildBeatSchedule` with the `accentPoints` argument: add an `'accent-kick'` at each Accent_Point of Clip A before the Transition_Window and each of Clip B after it, mapped through the Speed_Scale of the Clip, within 50 ms of the Accent_Point
     - With accent placement off, or if Cut-2 is applied, only the regular loop plays
     - _Requirements: 29.1, 29.2, 29.3, 29.4_
@@ -382,18 +382,18 @@ Rules that apply to every stage:
     - **Property 14: Accent kicks land exactly on their mapped Accent_Point**
     - **Validates: Requirements 29.1, 29.2**
 
-  - [~] 4.7 Implement the generated drum synth and player (never cut)
+  - [x] 4.7 Implement the generated drum synth and player (never cut)
     - Create `src/audio/generatedBeat.ts` with a kick (sine with pitch and gain envelopes), a clap (band-passed noise bursts) and a hi-hat (high-passed noise burst). Build the noise buffer in memory at runtime
     - Add `startGeneratedBeat(ctx, schedule, startAtSeconds)` with a 25 ms lookahead scheduler, `stop()` within 100 ms and `seekTo(seconds)`. Resume in phase after a pause and pick up a new Working_BPM at the next beat
     - Load no audio file and no sample. Report a Web Audio start failure with the browser's message
     - _Requirements: 28.1, 28.2, 28.6, 28.8, 31.4, 5.5, 4.2_
 
-  - [~] 4.8 Write the OfflineAudioContext timing test
+  - [x] 4.8 Write the OfflineAudioContext timing test
     - Render one kick, clap and hi-hat cycle in an `OfflineAudioContext` and check that each attack lands at its scheduled time within 1 ms. Node has no `OfflineAudioContext`, so run the render in headless Chrome or Edge with puppeteer-core as `scripts/exportSamples.mjs` does, and skip with a visible message when no browser is found
     - Check that no network request or audio file load happens during the render
     - _Requirements: 28.1, 28.2, 28.3, 28.6_
 
-  - [~] 4.9 Implement the clip-audio and uploaded-track crossfade (Cut-4)
+  - [x] 4.9 Implement the clip-audio and uploaded-track crossfade (Cut-4)
     - Create `src/audio/crossfade.ts` with `crossfadeGains(t)` (`cos` and `sin` equal-power law) and a player that plays the audio of Clip A, crossfades across the Transition_Window and plays Clip B, with `playbackRate` set to Speed_Scale_A and Speed_Scale_B
     - Use one uploaded file per Clip for the uploaded-track option, as drafted in Requirement 30.2
     - Force both rates to 1 when the Working_BPM selection carries the out-of-range warning
@@ -403,34 +403,34 @@ Rules that apply to every stage:
     - **Property 15: Crossfade gains are equal-power, bounded by the endpoints and monotonic**
     - **Validates: Requirements 30.4**
 
-  - [~] 4.11 Write example tests for the crossfade (Cut-4)
+  - [x] 4.11 Write example tests for the crossfade (Cut-4)
     - Endpoints: gains 1 and 0 at the start, 0 and 1 at the end, and `gainA² + gainB²` within 0.9 to 1.1 at every frame of a sample Transition_Window
     - Rates equal the Speed_Scale values in range and equal 1 under the out-of-range warning
     - _Requirements: 10.3, 30.3, 30.4, 30.5_
 
-  - [~] 4.12 Write the beat-jump test on the sample pair
+  - [x] 4.12 Write the beat-jump test on the sample pair
     - Call `buildBeatSchedule` with the sample pair's actual Working_BPM, beat times and Transition_Window, find the kick events just before and after the end of the window, and assert the gap equals the beat interval within 30 ms. Use the values the running app produces for the sample pair, including its fallback case
     - _Requirements: 32.1, 32.3_
 
-  - [~] 4.13 Wire the audio panel into the page
+  - [x] 4.13 Wire the audio panel into the page
     - Add the source selector (clip audio and uploaded track hidden if Cut-4 is applied), the active-source text, the accent toggle (Cut-2), the two upload inputs (Cut-4), and the line "generated beat plays at {Working_BPM} BPM"
     - Start, stop and seek the beat with play, pause and scrub of the shared `PlaybackState`. Switch sources within 200 ms at the current position
     - Start no beat and show the "set a tempo" message when there is no Working_BPM. Describe the beat as a basic drum loop, never as music production
     - Show Web Audio failure messages in the live region. Use native keyboard-operable controls
     - _Requirements: 5.1, 5.5, 27.1, 27.2, 27.5, 27.6, 28.5, 28.9, 29.3, 30.2, 31.5_
 
-  - [~] 4.14 Extend the network test with the M3 scenarios
+  - [x] 4.14 Extend the network test with the M3 scenarios
     - Add scenarios: start the Generated_Beat, play with an uploaded track, and switch sources. Assert no request carries audio data
     - _Requirements: 2.1, 2.3, 2.4_
 
-  - [~] 4.15 Write show-me/M3.md
+  - [x] 4.15 Write show-me/M3.md
     - Add a screenshot or short recording of the sample pair with the generated beat (no copyrighted music) and a plain-English note on what was built and decided
     - Ask the owner to listen to the cut with the generated beat and, if Cut-4 was built, with clip audio, and record the listening judgement for both
     - The synthetic songs in `test-assets/songs/` (task 2.41) are a convenient "uploaded track" input for this check
     - Record which cuttable items (Cut-2, Cut-4) were built or cut
     - _Requirements: 11.1, 11.2, 11.4, 32.4_
 
-  - [~] 4.16 Run all checks and open the M3 pull request
+  - [x] 4.16 Run all checks and open the M3 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m3-audio-crossfade` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_

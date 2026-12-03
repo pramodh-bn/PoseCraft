@@ -13,7 +13,7 @@ import { createServer } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(root, '.kiro', 'specs', 'posecraft-mashup-video', 'show-me');
-const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout, M2-figure, M2-compare)';
+const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout, M2-figure, M2-compare, M3-audio)';
 
 class UserError extends Error {}
 
@@ -148,7 +148,42 @@ const STAGES = {
     await page.screenshot({ path: path.join(OUT_DIR, 'M2-compare.png') });
     console.log('Saved .kiro/specs/posecraft-mashup-video/show-me/M2-compare.png');
   },
-  async M1(page) {
+  // M3: the audio panel after Play on the sample pair. Checks the AudioContext is running and that the
+  // generated beat hands kicks to Web Audio at the Working_BPM (kicks are the only oscillators it starts).
+  async 'M3-audio'(page) {
+    await page.click('#sample-button');
+    await page.waitForFunction(() => document.querySelector('#audio-panel') && getComputedStyle(document.querySelector('#app')).display !== 'none' && document.querySelector('#btn-play'), { timeout: 60000 });
+    // Wait for the motion estimate, so a Working_BPM exists.
+    await page.waitForFunction(() => /\d+\.\d BPM/.test(document.querySelector('#audio-beat-line')?.textContent ?? ''), { timeout: 60000 });
+    // Accent kicks are extra oscillators, so measure the regular kick grid with them off.
+    await page.click('#chk-accents');
+    await page.click('#btn-play');
+    await new Promise((r) => setTimeout(r, 4500));
+    const report = await page.evaluate(() => {
+      const w = window.__m3;
+      const kicks = w.kicks.slice().sort((a, b) => a - b);
+      const gaps = kicks.slice(1).map((t, i) => t - kicks[i]).filter((g) => g > 0.05);
+      gaps.sort((a, b) => a - b);
+      const interval = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
+      return {
+        contexts: w.contexts.length,
+        state: w.contexts[0]?.state ?? 'none',
+        kickCount: kicks.length,
+        medianKickIntervalSeconds: interval,
+        measuredBpm: interval ? 60 / interval : null,
+        panelBpmLine: document.querySelector('#audio-beat-line')?.textContent ?? '',
+        error: document.querySelector('#audio-error')?.textContent ?? '',
+        frameReadout: document.querySelector('#frame-readout')?.textContent ?? '',
+      };
+    });
+    console.log(JSON.stringify(report, null, 2));
+    const shown = /([\d.]+) BPM/.exec(report.panelBpmLine);
+    if (report.state !== 'running') throw new UserError(`AudioContext state is ${report.state}, expected running.`);
+    if (!shown || !report.measuredBpm || Math.abs(report.measuredBpm - Number(shown[1])) / Number(shown[1]) > 0.01) {
+      throw new UserError(`Generated beat BPM ${report.measuredBpm} does not match the panel (${report.panelBpmLine}) within 1 percent.`);
+    }
+    await shoot(page, '#audio-panel', 'M3-audio.png');
+  },  async M1(page) {
     await page.click('#sample-button');
     // Tempo panel with both estimates, the pair fallback explanation, and the cut area.
     await page.waitForFunction(
@@ -204,6 +239,19 @@ async function main() {
     const page = await browser.newPage();
     const size = stage === 'M1-layout' ? { width: 1366, height: 768 } : { width: 1280, height: 1000 };
     await page.setViewport({ ...size, deviceScaleFactor: 1 });
+    if (stage === 'M3-audio') {
+      // Records contexts and oscillator start times (kicks) without changing behaviour.
+      await page.evaluateOnNewDocument(() => {
+        const rec = { contexts: [], kicks: [] };
+        window.__m3 = rec;
+        const Native = window.AudioContext;
+        window.AudioContext = class extends Native {
+          constructor(...args) { super(...args); rec.contexts.push(this); }
+        };
+        const start = OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start = function (when) { rec.kicks.push(when ?? 0); return start.call(this, when); };
+      });
+    }
     page.on('pageerror', (e) => console.error(`Page error: ${e.message}`));
     await page.goto(`http://127.0.0.1:${port}/`);
     await STAGES[stage](page);
