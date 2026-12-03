@@ -475,7 +475,7 @@ Rules that apply to every stage:
     - Add scenarios: complete a Recording and trigger its download. Assert no request carries video or audio data and that the Recording stays in the browser
     - _Requirements: 2.1, 2.3, 2.4, 33.6_
 
-  - [-] 5.8 Write show-me/M4.md (Cut-1)
+  - [x] 5.8 Write show-me/M4.md (Cut-1)
     - Add a recording of the mashup and a plain-English note on what was built and decided, including the format choice
     - Use a song from `test-assets/songs/` (task 2.41) as the "uploaded track" for the recording
     - Ask the owner to play the downloaded file in a clean browser profile and record that it plays with video and audio. Check each committed recording against the 50 MB Large_Asset_Threshold and ask the owner before committing a larger one. Commit no copyrighted music and no private footage
