@@ -3,6 +3,7 @@ import type { Bone, JointName } from '../blend/skeleton';
 import type { PoseFrame } from '../blend/types';
 import type { Vec2 } from '../blend/geometry';
 import { projectPose } from './canvasView';
+import type { FigureExtras } from './canvasView';
 import { boneKey, keepInside } from './projection';
 import type { DrawingArea } from './projection';
 
@@ -246,6 +247,7 @@ function drawHead(
   head: Vec2,
   scale: number,
   tint: 'A' | 'B' | null,
+  darken = 0,
 ): void {
   const f = frameOf(neck, head);
   const u = f ? f.u : { x: 0, y: -1 };
@@ -285,6 +287,12 @@ function drawHead(
     paintPattern(ctx, style, centre, u, n, far);
     if (tint) paintTint(ctx, tint, far, centre);
     ctx.restore();
+  }
+  if (darken > 0) {
+    ctx.fillStyle = `rgba(0, 0, 0, ${darken})`;
+    ctx.beginPath();
+    ctx.ellipse(centre.x, centre.y, rx, ry, rotation, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.setLineDash([]);
   ctx.strokeStyle = OUTLINE;
@@ -355,12 +363,13 @@ export function drawFrankensteinFigure(
   followCamera: boolean,
   blendWeight?: number,
   label?: string,
+  extras: FigureExtras = {},
 ): void {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.fillStyle = BACKGROUND;
   ctx.fillRect(0, 0, area.widthPx, area.heightPx);
 
-  const raw = projectPose(pose, scale, area, followCamera);
+  const raw = projectPose(pose, scale, area, followCamera, extras.hipBounce ?? 0);
   const base = keepInside(raw, raw.pelvis, area);
 
   // Pad keepInside with the panel and head extents so the drawn shapes, not just the joints, stay inside.
@@ -391,13 +400,16 @@ export function drawFrankensteinFigure(
   ctx.lineJoin = 'round';
   if (unfilled) ctx.globalAlpha = 0.55;
 
-  // Panels.
-  for (const bone of SKELETON_BONES) {
+  const depth = extras.depth;
+  const widthMulOf = (bone: Bone): number => depth?.widthMul[boneKey(bone)] ?? 1;
+  const darkenOf = (bone: Bone): number => depth?.darken[boneKey(bone)] ?? 0;
+
+  const drawPanel = (bone: Bone): void => {
     const f = frameOf(p[bone.parent], p[bone.child]);
-    if (!f) continue;
+    if (!f) return;
     const side = limbSideOf(bone);
     const style = patchStyleFor(bone, side);
-    const hw0 = halfWidthPx(bone, scale);
+    const hw0 = halfWidthPx(bone, scale) * widthMulOf(bone);
     const torso = side === 'center';
     const hw1 = torso ? hw0 : hw0 * 0.85;
     ctx.save();
@@ -407,6 +419,11 @@ export function drawFrankensteinFigure(
     ctx.fillRect(f.a.x - f.length - hw0, f.a.y - f.length - hw0, (f.length + hw0) * 2, (f.length + hw0) * 2);
     paintPattern(ctx, style, f.a, f.u, f.n, f.length + hw0 * 2);
     if (tint) paintTint(ctx, tint, f.length + hw0 * 2, f.a);
+    const dark = darkenOf(bone);
+    if (dark > 0) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${dark})`;
+      ctx.fillRect(f.a.x - f.length - hw0, f.a.y - f.length - hw0, (f.length + hw0) * 2, (f.length + hw0) * 2);
+    }
     ctx.restore();
     tracePanel(ctx, f, hw0, hw1);
     ctx.strokeStyle = unfilled ? UNFILLED_COLOR : OUTLINE;
@@ -414,14 +431,14 @@ export function drawFrankensteinFigure(
     if (unfilled) ctx.setLineDash([6, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
-  }
+  };
 
-  // Seams and stitches on top of the panels: at every joint, or a stitched cap at an end joint.
-  for (const bone of SKELETON_BONES) {
+  // Seams and stitches: at every joint, or a stitched cap at an end joint.
+  const drawBoneSeams = (bone: Bone): void => {
     const f = frameOf(p[bone.parent], p[bone.child]);
-    if (!f) continue;
+    if (!f) return;
     const style = patchStyleFor(bone, limbSideOf(bone));
-    const hw0 = halfWidthPx(bone, scale);
+    const hw0 = halfWidthPx(bone, scale) * widthMulOf(bone);
     const hw1 = limbSideOf(bone) === 'center' ? hw0 : hw0 * 0.85;
     const ends: [Vec2, JointName, number, number][] = [
       [f.a, bone.parent, hw0, 1],
@@ -433,9 +450,23 @@ export function drawFrankensteinFigure(
       const centre = add(pos, f.u, inset * inward);
       drawSeam(ctx, centre, f.u, f.n, hw, style.stitchColor);
     }
-  }
+  };
 
-  drawHead(ctx, p.neck, p.head, scale, tint);
+  if (!depth) {
+    // No Depth_Cue: all panels, then all seams on top, then the head.
+    for (const bone of SKELETON_BONES) drawPanel(bone);
+    for (const bone of SKELETON_BONES) drawBoneSeams(bone);
+    drawHead(ctx, p.neck, p.head, scale, tint);
+  } else {
+    // Depth_Cue (43.9): furthest Bone first, each with its seams. The head goes with the neck>head Bone.
+    for (const bone of depth.order) {
+      drawPanel(bone);
+      drawBoneSeams(bone);
+      if (bone.parent === 'neck' && bone.child === 'head') {
+        drawHead(ctx, p.neck, p.head, scale, tint, darkenOf(bone));
+      }
+    }
+  }
   ctx.restore();
 
   ctx.font = '12px sans-serif';

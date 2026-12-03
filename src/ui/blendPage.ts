@@ -2,7 +2,7 @@ import { scaleClip, toOutputFrames } from '../blend/timeScale';
 import { Blender, BlendError, FitConstraintError, TransitionLengthError } from '../blend/blender';
 import { MAX_TRANSITION_LENGTH } from '../blend/constants';
 import { SKELETON_BONES } from '../blend/skeleton';
-import type { Clip, PoseFrame, TransitionSettings } from '../blend/types';
+import type { Clip, FrameSource, PoseFrame, TransitionSettings } from '../blend/types';
 import { easeInOut } from '../blend/easing';
 import { DEFAULT_TRANSITION_LENGTH } from '../extract/cutPointSearch';
 import { estimateMotionTempo } from '../extract/motionTempo';
@@ -23,6 +23,7 @@ import { buildTempoPanelModel, mountTempoPanel, NO_BEAT_MESSAGE, type ClipId, ty
 import {
   drawingAreaFor,
   drawStickFigure,
+  type FigureExtras,
   transitionWindowGradient,
   viewScale,
 } from './canvasView';
@@ -51,7 +52,16 @@ import {
   viewFrameIndexB,
   type PlaybackState,
 } from './playback';
-import { boneKey, medianBoneLengths, type BoneLengths, type DrawingArea } from './projection';
+import {
+  boneKey,
+  computeDepthCue,
+  hipBounceOf,
+  medianBoneLengths,
+  medianHipY,
+  type BoneLengths,
+  type DepthCue,
+  type DrawingArea,
+} from './projection';
 import {
   applySetting,
   remapSettingsByScale,
@@ -224,6 +234,30 @@ export function createBlendPage(
   let lastT = 0;
   let dirty = true;
   let followCamera = true;
+  // Depth_Cue and Hip_Bounce inputs (Requirement 43). One Median_Hip_Y per view, set in rebuild() whenever
+  // the Clips, Transition_Settings or Speed_Scale change (43.13). `blendFrames` holds the Blender output of
+  // the current settings so the 5-frame depth window can read the neighbours of a blend frame.
+  type ViewKey = 'a' | 'b' | 'blend' | 'hard' | 'plain' | 'beat';
+  const medianHip: Record<ViewKey, number> = { a: 0.5, b: 0.5, blend: 0.5, hard: 0.5, plain: 0.5, beat: 0.5 };
+  let blendFrames: PoseFrame[] | null = null;
+  let blendSourcesCache: FrameSource[] = [];
+  // Last Depth_Cue per view, used as `previous` only while playback is continuous (43.16).
+  const lastCue = new Map<ViewKey, DepthCue>();
+
+  /** Depth_Cue and Hip_Bounce for frame `index` of the view `key`, whose frames are `frames` (43.9, 43.10, 43.16). */
+  function figureExtras(
+    key: ViewKey,
+    pose: PoseFrame,
+    frames: readonly PoseFrame[] | null,
+    sources: readonly FrameSource[],
+    index: number,
+  ): FigureExtras {
+    const hipBounce = hipBounceOf(pose, medianHip[key]);
+    if (!frames) return { hipBounce };
+    const depth = computeDepthCue(frames, sources, index, playback.playing ? lastCue.get(key) : undefined);
+    lastCue.set(key, depth);
+    return { depth, hipBounce };
+  }
   // Figure_Style_Toggle (24.4, 24.8): the Frankenstein figure is the default.
   let frankenstein = true;
   // View switch: 'Clips and blend' (A, B, Blend) or 'Compare cuts' (Hard cut, Plain interpolation, Beat-aware blend).
@@ -345,6 +379,7 @@ export function createBlendPage(
     scrubEl.style.background = compareMode ? '' : transitionWindowGradient(s, len);
     scaleA = viewScale(referenceBoneLengths(), areaA);
     scaleB = viewScale(medianBoneLengths(clipB), areaB);
+    updateDepthInputs(s);
     for (const k of Object.keys(inputs) as SettingControl[]) inputs[k].value = String(s[k]);
     q('settings-readout').textContent =
       `Current: Transition_Start ${fmt(s.transitionStart)}, Transition_Length ${fmt(s.transitionLength)}, B_Start ${fmt(s.bStart)}. Output timeline ${blendLen} frames.`;
@@ -359,6 +394,36 @@ export function createBlendPage(
     sharePanel.refresh();
   }
 
+  /** Recomputes the Median_Hip_Y of every view and the blend frames the depth window reads (43.13). */
+  function updateDepthInputs(s: TransitionSettings): void {
+    lastCue.clear();
+    blendFrames = null;
+    blendSourcesCache = [];
+    if (!clipA || !clipB) return;
+    medianHip.a = medianHipY(clipA.frames, clipA.sources);
+    medianHip.b = medianHipY(clipB.frames, clipB.sources);
+    if (blender) {
+      try {
+        blendFrames = blender.blendClip();
+        const end = s.transitionStart + s.transitionLength;
+        blendSourcesCache = blendFrames.map((_, i) => {
+          const aUnf = i < end && clipA!.sources[Math.min(i, clipA!.frames.length - 1)] === 'unfilled';
+          const bUnf = i >= s.transitionStart && clipB!.sources[viewFrameIndexB(i, clipB!, s)] === 'unfilled';
+          return aUnf || bUnf ? 'unfilled' : 'detected';
+        });
+        medianHip.blend = medianHipY(blendFrames, blendSourcesCache);
+      } catch {
+        blendFrames = null; // the draw call reports the Blender error
+      }
+    }
+    const v = compareMode ? compareViews : null;
+    if (v) {
+      medianHip.hard = medianHipY(v.hardCut, v.hardCutSources);
+      medianHip.plain = medianHipY(v.plainInterpolation.frames, v.plainInterpolation.sources);
+      medianHip.beat = medianHipY(v.beatAwareBlend.frames, v.beatAwareBlend.sources);
+    }
+  }
+
   function drawCompare(i: number): void {
     const ctxs = [cvA, cvB, cvBlend].map((c) => c.getContext('2d')!);
     for (const c of ctxs) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
@@ -371,15 +436,24 @@ export function createBlendPage(
         index >= cut.transitionStart && index < cut.transitionStart + cut.transitionLength
           ? easeInOut((index - cut.transitionStart) / cut.transitionLength)
           : undefined;
-      const one = (ctx: CanvasRenderingContext2D, fr: ComparisonFrame, name: string, w?: number): void => {
+      const one = (
+        ctx: CanvasRenderingContext2D,
+        key: ViewKey,
+        frames: readonly PoseFrame[],
+        sources: readonly FrameSource[],
+        fr: ComparisonFrame,
+        name: string,
+        w?: number,
+      ): void => {
         const unfilled = fr.source === 'unfilled';
         const label = `${name} frame ${fr.index}`;
-        if (frankenstein) drawFrankensteinFigure(ctx, fr.pose, areaA, scaleA, unfilled, followCamera, w, label);
-        else drawStickFigure(ctx, fr.pose, areaA, scaleA, unfilled, followCamera, label);
+        const extras = figureExtras(key, fr.pose, frames, sources, fr.index);
+        if (frankenstein) drawFrankensteinFigure(ctx, fr.pose, areaA, scaleA, unfilled, followCamera, w, label, extras);
+        else drawStickFigure(ctx, fr.pose, areaA, scaleA, unfilled, followCamera, label, extras);
       };
-      one(ctxs[0], f.hardCut, HARD_CUT_LABEL);
-      one(ctxs[1], f.plainInterpolation, 'Plain', weight(v.cuts.plainInterpolation, f.plainInterpolation.index));
-      one(ctxs[2], f.beatAwareBlend, 'Beat-aware', weight(v.cuts.beatAwareBlend, f.beatAwareBlend.index));
+      one(ctxs[0], 'hard', v.hardCut, v.hardCutSources, f.hardCut, HARD_CUT_LABEL);
+      one(ctxs[1], 'plain', v.plainInterpolation.frames, v.plainInterpolation.sources, f.plainInterpolation, 'Plain', weight(v.cuts.plainInterpolation, f.plainInterpolation.index));
+      one(ctxs[2], 'beat', v.beatAwareBlend.frames, v.beatAwareBlend.sources, f.beatAwareBlend, 'Beat-aware', weight(v.cuts.beatAwareBlend, f.beatAwareBlend.index));
     }
     q('frame-readout').textContent = ` frame ${i} / ${Math.max(playback.length - 1, 0)} ${playback.playing ? '(playing)' : '(paused)'}`;
     scrubEl.value = String(i);
@@ -395,12 +469,14 @@ export function createBlendPage(
     const ctxB = cvB.getContext('2d')!;
     const ctxBl = cvBlend.getContext('2d')!;
     for (const c of [ctxA, ctxB, ctxBl]) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
-    const drawFigure = (ctx: CanvasRenderingContext2D, pose: PoseFrame, area: DrawingArea, scale: number, unfilled: boolean, label: string, blendWeight?: number): void => {
-      if (frankenstein) drawFrankensteinFigure(ctx, pose, area, scale, unfilled, followCamera, blendWeight, label);
-      else drawStickFigure(ctx, pose, area, scale, unfilled, followCamera, label);
+    const drawFigure = (ctx: CanvasRenderingContext2D, pose: PoseFrame, area: DrawingArea, scale: number, unfilled: boolean, label: string, extras: FigureExtras, blendWeight?: number): void => {
+      if (frankenstein) drawFrankensteinFigure(ctx, pose, area, scale, unfilled, followCamera, blendWeight, label, extras);
+      else drawStickFigure(ctx, pose, area, scale, unfilled, followCamera, label, extras);
     };
-    drawFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', `A frame ${ia}`);
-    drawFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', `B frame ${ib}`);
+    drawFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', `A frame ${ia}`,
+      figureExtras('a', clipA.frames[ia], clipA.frames, clipA.sources, ia));
+    drawFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', `B frame ${ib}`,
+      figureExtras('b', clipB.frames[ib], clipB.frames, clipB.sources, ib));
     if (blender) {
       const { transitionStart: st, transitionLength: tl } = settings;
       let frame: PoseFrame | null = null;
@@ -414,7 +490,8 @@ export function createBlendPage(
         const bUnf = i >= st && clipB.sources[ib] === 'unfilled';
         // 24.7: inside the Transition_Window the Frankenstein panels follow the Blend_Weight.
         const inWindow = i >= st && i < st + tl;
-        drawFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, `Blend frame ${i}`, inWindow ? blender.weightAt(i) : undefined);
+        drawFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, `Blend frame ${i}`,
+          figureExtras('blend', frame, blendFrames, blendSourcesCache, i), inWindow ? blender.weightAt(i) : undefined);
       }
     } else {
       ctxBl.clearRect(0, 0, areaA.widthPx, areaA.heightPx);
