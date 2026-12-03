@@ -80,6 +80,7 @@ export class Blender {
     private readonly clipA: Clip,
     private readonly clipB: Clip,
     private readonly settings: TransitionSettings,
+    options?: { referenceClip?: Clip },
   ) {
     const { transitionStart: start, transitionLength: length, bStart } = settings;
 
@@ -123,7 +124,9 @@ export class Blender {
     checkFinite(clipA, 'A');
     checkFinite(clipB, 'B');
 
-    const detected = clipA.frames.filter((_, i) => clipA.sources[i] === 'detected');
+    // Reference_Lengths come from the original Clip A when a reference is given.
+    const reference = options?.referenceClip ?? clipA;
+    const detected = reference.frames.filter((_, i) => reference.sources[i] === 'detected');
     if (detected.length === 0) {
       throw new BlendError('Clip A has no detected frames to take Reference_Lengths from', 'A', 0);
     }

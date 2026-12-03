@@ -1,0 +1,11 @@
+{
+  "_readme": "Tempo counts for the sample Clips (Requirement 23). To supply a real tap count, set `hand` for a Clip to { \"bpm\": 128, \"nearestStandardTempo\": \"120-130\", \"date\": \"YYYY-MM-DD\" }. A Hand_Count replaces the provisional guess in the check (23.13). `provisional` values are assistant guesses made at the owner's request ('hand counts you guess the standard counts'). They come from the same motion analysis as the estimator, so they are NOT an independent check. Standard ranges: 85-95, 100-110, 120-130, 140, 160-200.",
+  "a.json": {
+    "hand": null,
+    "provisional": { "bpm": 130, "range": "120-130" }
+  },
+  "b.json": {
+    "hand": null,
+    "provisional": { "bpm": 93, "range": "85-95" }
+  }
+}

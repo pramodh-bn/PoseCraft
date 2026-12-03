@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check tracking on .gitignore save",
+      "trigger": "PostFileSave",
+      "description": "Runs npm run check-tracking after .gitignore is saved.",
+      "matcher": "(^|[\\\\/])\\.gitignore$",
+      "action": {
+        "type": "command",
+        "command": "npm run check-tracking",
+        "timeout": 60
+      }
+    }
+  ]
+}

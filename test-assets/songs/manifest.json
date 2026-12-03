@@ -1,0 +1,577 @@
+{
+  "note": "Synthetic songs whose true tempo is known exactly. A precise check of tempo accuracy but an easier test than recorded music. They do NOT replace a real audio-bearing dance clip for the judged check.",
+  "generator": "scripts/makeTestSongs.mjs",
+  "sampleRate": 22050,
+  "channels": 1,
+  "bitDepth": 16,
+  "songs": [
+    {
+      "id": "moss-lantern",
+      "name": "Moss Lantern",
+      "file": "moss-lantern.wav",
+      "trueBpm": 92,
+      "feel": "straight",
+      "durationSeconds": 18.2609,
+      "beatsPerBar": 4,
+      "firstBeatSeconds": 0,
+      "beatTimes": [
+        0,
+        0.652174,
+        1.304348,
+        1.956522,
+        2.608696,
+        3.26087,
+        3.913043,
+        4.565217,
+        5.217391,
+        5.869565,
+        6.521739,
+        7.173913,
+        7.826087,
+        8.478261,
+        9.130435,
+        9.782609,
+        10.434783,
+        11.086957,
+        11.73913,
+        12.391304,
+        13.043478,
+        13.695652,
+        14.347826,
+        15,
+        15.652174,
+        16.304348,
+        16.956522,
+        17.608696
+      ],
+      "peakDbfs": -1.01,
+      "bytes": 805348,
+      "settings": {
+        "seed": 9201,
+        "swing": 0.5,
+        "bars": 7,
+        "barSeconds": 2.608696,
+        "keyMidi": 57,
+        "chords": [
+          {
+            "semitonesAboveKey": 0,
+            "quality": "m"
+          },
+          {
+            "semitonesAboveKey": 8,
+            "quality": "M"
+          },
+          {
+            "semitonesAboveKey": 3,
+            "quality": "M"
+          },
+          {
+            "semitonesAboveKey": 10,
+            "quality": "M"
+          }
+        ],
+        "patterns": {
+          "kick": [
+            "X..x..x...x.....",
+            "X.....x...x..x.."
+          ],
+          "snare": [
+            "....X.......X..."
+          ],
+          "clap": [],
+          "hat": [
+            "x.xxx.xxx.xxx.xx"
+          ],
+          "bass": [
+            "r..r..f...r.o...",
+            "r.....f...r..f.."
+          ]
+        },
+        "melody": [
+          [
+            "0:12:4",
+            "6:15:2",
+            "8:19:4"
+          ],
+          [
+            "0:20:4",
+            "8:19:2",
+            "12:15:4"
+          ],
+          [
+            "0:17:4",
+            "6:15:2",
+            "8:12:6"
+          ],
+          [
+            "0:14:2",
+            "4:15:2",
+            "8:12:8"
+          ]
+        ],
+        "melodyWave": "triangle"
+      }
+    },
+    {
+      "id": "paper-comet",
+      "name": "Paper Comet",
+      "file": "paper-comet.wav",
+      "trueBpm": 105,
+      "feel": "straight, syncopated bass",
+      "durationSeconds": 18.2857,
+      "beatsPerBar": 4,
+      "firstBeatSeconds": 0,
+      "beatTimes": [
+        0,
+        0.571429,
+        1.142857,
+        1.714286,
+        2.285714,
+        2.857143,
+        3.428571,
+        4,
+        4.571429,
+        5.142857,
+        5.714286,
+        6.285714,
+        6.857143,
+        7.428571,
+        8,
+        8.571429,
+        9.142857,
+        9.714286,
+        10.285714,
+        10.857143,
+        11.428571,
+        12,
+        12.571429,
+        13.142857,
+        13.714286,
+        14.285714,
+        14.857143,
+        15.428571,
+        16,
+        16.571429,
+        17.142857,
+        17.714286
+      ],
+      "peakDbfs": -1.01,
+      "bytes": 806444,
+      "settings": {
+        "seed": 10502,
+        "swing": 0.5,
+        "bars": 8,
+        "barSeconds": 2.285714,
+        "keyMidi": 52,
+        "chords": [
+          {
+            "semitonesAboveKey": 0,
+            "quality": "m"
+          },
+          {
+            "semitonesAboveKey": 5,
+            "quality": "M"
+          },
+          {
+            "semitonesAboveKey": 7,
+            "quality": "M"
+          },
+          {
+            "semitonesAboveKey": 3,
+            "quality": "M"
+          }
+        ],
+        "patterns": {
+          "kick": [
+            "X.....x...x.....",
+            "X...x.......x..."
+          ],
+          "snare": [],
+          "clap": [
+            "....x.......x..."
+          ],
+          "hat": [
+            "x.x.x.x.x.x.x.xx"
+          ],
+          "bass": [
+            "r..r..r...f..o..",
+            "r..r....f..r..f."
+          ]
+        },
+        "melody": [
+          [
+            "2:19:2",
+            "6:22:2",
+            "10:24:4"
+          ],
+          [
+            "2:22:2",
+            "6:19:2",
+            "10:17:4"
+          ],
+          [
+            "2:19:2",
+            "6:24:2",
+            "10:26:4"
+          ],
+          [
+            "2:22:4",
+            "8:19:4"
+          ]
+        ],
+        "melodyWave": "square"
+      }
+    },
+    {
+      "id": "neon-orchard",
+      "name": "Neon Orchard",
+      "file": "neon-orchard.wav",
+      "trueBpm": 128,
+      "feel": "four on the floor",
+      "durationSeconds": 18.75,
+      "beatsPerBar": 4,
+      "firstBeatSeconds": 0,
+      "beatTimes": [
+        0,
+        0.46875,
+        0.9375,
+        1.40625,
+        1.875,
+        2.34375,
+        2.8125,
+        3.28125,
+        3.75,
+        4.21875,
+        4.6875,
+        5.15625,
+        5.625,
+        6.09375,
+        6.5625,
+        7.03125,
+        7.5,
+        7.96875,
+        8.4375,
+        8.90625,
+        9.375,
+        9.84375,
+        10.3125,
+        10.78125,
+        11.25,
+        11.71875,
+        12.1875,
+        12.65625,
+        13.125,
+        13.59375,
+        14.0625,
+        14.53125,
+        15,
+        15.46875,
+        15.9375,
+        16.40625,
+        16.875,
+        17.34375,
+        17.8125,
+        18.28125
+      ],
+      "peakDbfs": -1.01,
+      "bytes": 826920,
+      "settings": {
+        "seed": 12803,
+        "swing": 0.5,
+        "bars": 10,
+        "barSeconds": 1.875,
+        "keyMidi": 50,
+        "chords": [
+          {
+            "semitonesAboveKey": 0,
+            "quality": "m"
+          },
+          {
+            "semitonesAboveKey": 10,
+            "quality": "M"
+          },
+          {
+            "semitonesAboveKey": 8,
+            "quality": "M"
+          },
+          {
+            "semitonesAboveKey": 7,
+            "quality": "M"
+          }
+        ],
+        "patterns": {
+          "kick": [
+            "X...x...x...x..."
+          ],
+          "snare": [],
+          "clap": [
+            "....x.......x..."
+          ],
+          "hat": [
+            "..x...x...x...x.",
+            "..x...x...x.x.xx"
+          ],
+          "bass": [
+            ".r.r.r.r.r.r.r.f"
+          ]
+        },
+        "melody": [
+          [
+            "0:19:2",
+            "4:22:2",
+            "8:24:2",
+            "12:22:2"
+          ],
+          [
+            "0:21:2",
+            "4:24:2",
+            "8:26:4"
+          ],
+          [
+            "0:19:2",
+            "4:22:2",
+            "8:24:2",
+            "12:26:2"
+          ],
+          [
+            "0:24:4",
+            "8:22:4",
+            "12:19:4"
+          ]
+        ],
+        "melodyWave": "saw"
+      }
+    },
+    {
+      "id": "slow-tide-glass",
+      "name": "Slow Tide Glass",
+      "file": "slow-tide-glass.wav",
+      "trueBpm": 140,
+      "feel": "half-time (tempo-ambiguous: 140 or 70)",
+      "alsoPlausibleBpm": 70,
+      "durationSeconds": 17.1429,
+      "beatsPerBar": 4,
+      "firstBeatSeconds": 0,
+      "beatTimes": [
+        0,
+        0.428571,
+        0.857143,
+        1.285714,
+        1.714286,
+        2.142857,
+        2.571429,
+        3,
+        3.428571,
+        3.857143,
+        4.285714,
+        4.714286,
+        5.142857,
+        5.571429,
+        6,
+        6.428571,
+        6.857143,
+        7.285714,
+        7.714286,
+        8.142857,
+        8.571429,
+        9,
+        9.428571,
+        9.857143,
+        10.285714,
+        10.714286,
+        11.142857,
+        11.571429,
+        12,
+        12.428571,
+        12.857143,
+        13.285714,
+        13.714286,
+        14.142857,
+        14.571429,
+        15,
+        15.428571,
+        15.857143,
+        16.285714,
+        16.714286
+      ],
+      "peakDbfs": -1.01,
+      "bytes": 756044,
+      "settings": {
+        "seed": 14004,
+        "swing": 0.5,
+        "bars": 10,
+        "barSeconds": 1.714286,
+        "keyMidi": 46,
+        "chords": [
+          {
+            "semitonesAboveKey": 0,
+            "quality": "m"
+          },
+          {
+            "semitonesAboveKey": 0,
+            "quality": "m"
+          },
+          {
+            "semitonesAboveKey": 8,
+            "quality": "M"
+          },
+          {
+            "semitonesAboveKey": 10,
+            "quality": "M"
+          }
+        ],
+        "patterns": {
+          "kick": [
+            "X.......x.x.....",
+            "X.....x........."
+          ],
+          "snare": [
+            "........X......."
+          ],
+          "clap": [],
+          "hat": [
+            "x.x.x.x.x.x.x.x.",
+            "x.x.x.x.x.xxx.x."
+          ],
+          "bass": [
+            "r.......r.r.....",
+            "r.....f........."
+          ]
+        },
+        "melody": [
+          [
+            "0:24:8",
+            "8:22:8"
+          ],
+          [
+            "0:19:8",
+            "8:22:4",
+            "12:24:4"
+          ],
+          [
+            "0:27:8",
+            "8:24:8"
+          ],
+          [
+            "0:22:12"
+          ]
+        ],
+        "melodyWave": "triangle"
+      }
+    },
+    {
+      "id": "wobble-kettle",
+      "name": "Wobble Kettle",
+      "file": "wobble-kettle.wav",
+      "trueBpm": 112,
+      "feel": "swing, syncopated kick",
+      "durationSeconds": 17.1429,
+      "beatsPerBar": 4,
+      "firstBeatSeconds": 0,
+      "beatTimes": [
+        0,
+        0.535714,
+        1.071429,
+        1.607143,
+        2.142857,
+        2.678571,
+        3.214286,
+        3.75,
+        4.285714,
+        4.821429,
+        5.357143,
+        5.892857,
+        6.428571,
+        6.964286,
+        7.5,
+        8.035714,
+        8.571429,
+        9.107143,
+        9.642857,
+        10.178571,
+        10.714286,
+        11.25,
+        11.785714,
+        12.321429,
+        12.857143,
+        13.392857,
+        13.928571,
+        14.464286,
+        15,
+        15.535714,
+        16.071429,
+        16.607143
+      ],
+      "peakDbfs": -1.01,
+      "bytes": 756044,
+      "settings": {
+        "seed": 11205,
+        "swing": 0.62,
+        "bars": 8,
+        "barSeconds": 2.142857,
+        "keyMidi": 55,
+        "chords": [
+          {
+            "semitonesAboveKey": 0,
+            "quality": "M"
+          },
+          {
+            "semitonesAboveKey": 5,
+            "quality": "M"
+          },
+          {
+            "semitonesAboveKey": 0,
+            "quality": "M"
+          },
+          {
+            "semitonesAboveKey": 7,
+            "quality": "M"
+          }
+        ],
+        "patterns": {
+          "kick": [
+            "X.....x...x.....",
+            "X..x......x..x.."
+          ],
+          "snare": [
+            "....x.......x..."
+          ],
+          "clap": [],
+          "hat": [
+            "x.xxx.xxx.xxx.xx"
+          ],
+          "bass": [
+            "r.....f...r.....",
+            "r..r..o...f....."
+          ]
+        },
+        "melody": [
+          [
+            "0:12:2",
+            "2:16:2",
+            "4:19:2",
+            "8:16:4"
+          ],
+          [
+            "0:17:2",
+            "2:21:2",
+            "4:24:2",
+            "8:21:4"
+          ],
+          [
+            "0:19:2",
+            "2:16:2",
+            "4:12:2",
+            "8:16:4"
+          ],
+          [
+            "0:14:2",
+            "2:17:2",
+            "4:19:8"
+          ]
+        ],
+        "melodyWave": "square"
+      }
+    }
+  ]
+}
