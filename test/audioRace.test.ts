@@ -162,6 +162,32 @@ describe('audio request generation per slot', () => {
     expect(bpm('b')).toContain('100.0');
   });
 
+  it('does not re-show a dismissed message when the other clip fails later', async () => {
+    page.show(clipA, clipB, { A: file('a.mp4'), B: file('b.mp4') });
+    video[0].resolve(failed('A audio failed.'));
+    await settle();
+    expect(live()).toContain('A audio failed.');
+    dom.byId('tempo-dismiss').dispatch('click');
+    expect(live()).toBe('');
+    video[1].resolve(failed('B audio failed.'));
+    await settle();
+    expect(live()).toContain('B audio failed.');
+    expect(live()).not.toContain('A audio failed.');
+  });
+
+  it('shows a new failure on the same clip after dismissal', async () => {
+    page.show(clipA, clipB, { A: file('a.mp4'), B: null });
+    video[0].resolve(failed('First failure.'));
+    await settle();
+    dom.byId('tempo-dismiss').dispatch('click');
+    expect(live()).toBe('');
+    pickSeparate('a', 'y.wav');
+    separate[0].resolve(failed('Second failure.'));
+    await settle();
+    expect(live()).toContain('Second failure.');
+    expect(live()).not.toContain('First failure.');
+  });
+
   it('still drops results from an earlier show()', async () => {
     page.show(clipA, clipB, { A: file('a.mp4'), B: null });
     page.show(clipA, clipB);

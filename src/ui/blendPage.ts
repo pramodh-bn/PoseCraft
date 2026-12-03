@@ -524,6 +524,10 @@ export function createBlendPage(
     applyTempo();
   }
   const tempoPanel: TempoPanel = mountTempoPanel(q('tempo-root'), {
+    // A dismissed message must not come back when the other slot later fails.
+    onMessageDismissed(): void {
+      audioMessages.A = audioMessages.B = null;
+    },
     onClipTempoChange(id: ClipId, next: ClipTempo): void {
       const c = id === 'A' ? origA : origB;
       if (!c) return;

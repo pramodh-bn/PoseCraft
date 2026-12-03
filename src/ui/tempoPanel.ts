@@ -336,6 +336,8 @@ export interface TempoPanelHandlers {
   /** Separate audio file for a Clip (15.1). */
   onAudioFile?(id: ClipId, file: File): void;
   onBarBoundaryCut?(): void;
+  /** The message was dismissed (Dismiss button or a new action), so the owner can drop what it stored. */
+  onMessageDismissed?(): void;
 }
 
 export interface TempoPanel {
@@ -429,6 +431,7 @@ export function mountTempoPanel(root: HTMLElement, handlers: TempoPanelHandlers)
   const dismissMessage = (): void => {
     liveText.textContent = '';
     live.hidden = true;
+    handlers.onMessageDismissed?.();
   };
   dismiss.addEventListener('click', dismissMessage);
 
