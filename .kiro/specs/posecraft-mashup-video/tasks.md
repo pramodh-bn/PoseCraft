@@ -532,7 +532,7 @@ Rules that apply to every stage:
     - After the go-ahead only, open a pull request from `dev` into `main`. Do not merge it. The owner merges it, and the deploy workflow then publishes the Judged_App
     - _Requirements: 39.1, 6.1_
 
-  - [-] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
+  - [~] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
     - After the owner confirms the deploy finished, open the public URL in a clean browser profile (fresh user-data directory, no extensions)
     - Check that the page loads, that the Sample_Button loads the sample pair, plays the blend and starts the Generated_Beat, and that the model file, the WebAssembly files and the sample clip files load from the same origin. Ask the owner to confirm that the beat is audible
     - Record the result in `show-me/M5.md` on `dev`
@@ -540,17 +540,17 @@ Rules that apply to every stage:
     - Put no commit on `main` here
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 40.1, 40.2, 40.3_
 
-  - [ ] 6.11 Owner go-ahead gate 2: tag the release
+  - [~] 6.11 Owner go-ahead gate 2: tag the release
     - Ask the owner for an explicit go-ahead to create `v1.0.0`. If the owner wants the results of task 6.10 on `main`, open a second `dev` into `main` pull request that holds those documentation changes only, and let the owner merge it before tagging
     - Proceed only on a clear yes
     - _Requirements: 39.2, 39.3_
 
-  - [ ] 6.12 Create the `v1.0.0` tag
+  - [~] 6.12 Create the `v1.0.0` tag
     - After the go-ahead only, create the tag `v1.0.0` on the final merge commit on `main` and push it, no later than Friday 4 December 2026, 2:00 PM PT
     - Make no further change to `main` after the tag or after the official close. Keep any later work on another branch or repository at a different URL
     - _Requirements: 39.2, 39.3, 39.4, 6.2, 6.4_
 
-  - [ ] 6.13 Final checkpoint - confirm the submission
+  - [~] 6.13 Final checkpoint - confirm the submission
     - Ask the owner to confirm the public app URL, the repository URL, the tag, the write-up location and the demo video location listed in `show-me/M5.md`. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 41.1, 41.2, 41.3_
 
@@ -592,8 +592,27 @@ Rules that apply to every stage:
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`, then commit to `feature/mashup-m4-share-video` and push it. Do not merge and do not touch `main`
     - _Requirements: 43.3, 43.18, 11.1, 11.2, 11.4_
 
+- [ ] 8. RTMW pose-tracker spike (owner request Dec 3, throwaway, never ships)
+  - This is a research spike. Its code lives only on `spike/rtmw` and is never merged. Only the report and one image go onto the release branch.
+  - [~] 8.1 Run the RTMW spike and write the report
+    - Owner's words, verbatim: "is mediapipe the only game in town, can we experiment with others?" and "Yes, lets do RTMW spike and see where we land"
+    - Time box: 90 minutes. Stop at the limit and report what was reached
+    - Create a separate git worktree on a new branch `spike/rtmw` from `dev`. Never merge it and do not touch `main`. Make no change to `src/` on the release branch
+    - Check the RTMW model licence (whole-body, 133 keypoints including fingers and toes) and confirm it is Apache 2.0 before using it. Record the licence source and the exact model file used
+    - Run RTMW in the browser with onnxruntime-web in headless Edge (puppeteer-core, as `scripts/exportSamples.mjs` does) on the owner's local `clips/a.mp4` and `clips/b.mp4`. Never commit the clips or any frame of them. Fetch the model and runtime once, outside the app, and upload nothing
+    - Compare with the existing MediaPipe sample poses (`public/samples/a.json`, `public/samples/b.json`) and report numbers for:
+      - per-frame speed of the shared joints
+      - finger and toe keypoints and their confidence
+      - Clip B's turn (frames 81 to 117) and running man (frames 132 to 216)
+      - left/right swaps
+      - what is lost without 3D, meaning the depth and facing cues
+    - Write `.kiro/specs/posecraft-mashup-video/spikes/rtmw.md` with the numbers, the licence finding, a recommendation, and exactly one skeleton-only comparison image (no video frames, no faces)
+    - The orchestrator commits the report and the image to the release branch. The spike code stays on `spike/rtmw`
+    - _Requirements: 4.1, 42.1_
+
 ## Notes
 
+- Task 8 is a throwaway spike. It changes nothing in `src/` and adds no dependency to the release branch.
 - Task 7 (Requirement 43) runs on the M4 branch after task 5.8, and task 5.9 depends on task 7.5.
 - Tasks marked with `*` are optional property-based tests and can be skipped for a faster MVP. They use fast-check with at least 100 runs and carry a comment `Feature: posecraft-mashup-video, Property N: title`.
 - Example, integration and regression checks are not optional, because they come from the Testing Strategy of the design and the blend-test-page invariants of Requirement 8.
@@ -665,7 +684,8 @@ Rules that apply to every stage:
     { "id": 55, "tasks": ["6.10"] },
     { "id": 56, "tasks": ["6.11"] },
     { "id": 57, "tasks": ["6.12"] },
-    { "id": 58, "tasks": ["6.13"] }
+    { "id": 58, "tasks": ["6.13"] },
+    { "id": 59, "tasks": ["8.1"] }
   ]
 }
 ```

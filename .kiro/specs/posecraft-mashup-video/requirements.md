@@ -13,22 +13,26 @@ This spec is new. Its requirements are numbered from 1 within this document. The
 **Stages.** Each requirement title carries its stage and its priority.
 
 - **Cross-cutting (All stages):** Requirements 1 to 11 and Requirement 42.
-- **Stage M1, beat alignment:** Requirements 12 to 23.
+- **Stage M1, beat alignment:** Requirements 12 to 23, Requirement 47 (GPU extraction) and Requirement 48 (trim long clips).
 - **Stage M2, figure styles and comparison view:** Requirements 24 to 26 and Requirement 43.
-- **Stage M3, audio crossfade:** Requirements 27 to 32.
-- **Stage M4, share video:** Requirements 33 to 36.
+- **Stage M3, audio crossfade:** Requirements 27 to 32 and Requirement 44 (Spooky beat).
+- **Stage M4, share video:** Requirements 33 to 36, Requirement 45 (recording centred on the cut) and Requirement 46 (record from here).
 - **Stage M5, packaging:** Requirements 37 to 41.
 
 **Priority.** Every requirement is tagged Must or Cuttable (cut order n). If time runs short, work is cut in this order:
 
-1. Cut order 1: share video (Stage M4).
+1. Cut order 1: share video (Stage M4), including Requirements 45 and 46.
 2. Cut order 2: placing beat accents on detected movement accents (the plain tempo-driven loop stays).
 3. Cut order 3: the comparison view (part of Stage M2).
 4. Cut order 4: audio beat detection and the crossfade between clip audio (part of Stage M3). The motion-driven generated beat stays.
+5. Cut order 5: faster extraction with the GPU delegate (Requirement 47). The CPU delegate stays.
+6. Cut order 6: trimming of long clips before analysis (Requirement 48). Without trimming, the whole clip is analysed, as before.
+
+**Release plan (owner decisions of 3 December).** The owner decided, in the owner's words: "the sound still doesn't sound spooooky like scary", "And remember I also asked the sound to be a lot more spookier", "for long videos it takes a really long time to process the frames. is there a way to fix that?" and "So, the video download cut the video, say if A is long clip and B is long clip, sometimes only A clip is shown and only last few seconds has B clip, What is needed to make them look uniform?". The owner then chose "Live check first, then one release with: [Spooky beat as default (Classic kept), Centre the recording on the cut, GPU for faster frame processing, Add a 'Record from here' button, Trim long clips before analysis (bigger change)]". This reverses the earlier owner answer "Not now" on a spookier sound. Requirements 44 to 48 record these five items. The owner checks the live site for the current release first. All five items then reach `main` in one release before the official close, Friday 4 December 2026, 2:00 PM PT (Requirement 39.5).
 
 The following are never cut and are tagged Must: the motion-based tempo estimate, manual tempo, the generated beat, and the Frankenstein figure. The Frankenstein figure stays available as one of three figure styles after Requirement 43 adds the Skeleton figure.
 
-**Out of scope.** This spec adds no requirements for video diffusion or any GPU render, FBX export, MP4 export beyond Stage M4, avatars, OpenPose, accounts, a database, a backend, a scorecard, Napster, or the Relate graph-memory work.
+**Out of scope.** This spec adds no requirements for video diffusion or any GPU video render (the MediaPipe GPU delegate for pose extraction in Requirement 47 is not a video render), FBX export, MP4 export beyond Stage M4, avatars, OpenPose, accounts, a database, a backend, a scorecard, Napster, or the Relate graph-memory work.
 
 **Preconditions already met.** The MIT `LICENSE` file is on `main` of the public repository `pramodh-bn/PoseCraft` and GitHub detects it as MIT. This spec treats that as done and adds no work for it.
 
@@ -91,7 +95,7 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 - **Plain_Interpolation**: The output produced by the Blender with the Current_Cut Transition_Settings and no tempo scaling.
 - **Master_Control**: The single play, pause and scrub control that drives all views of the Comparison_View.
 - **Audio_Source**: The origin of the sound: "clip audio", "uploaded track" or "generated beat".
-- **Generated_Beat**: A drum loop of kick, clap and hi-hat sounds, synthesised in the browser with the Web Audio API at the Working_BPM.
+- **Generated_Beat**: A drum loop synthesised in the browser with the Web Audio API at the Working_BPM, in the active Beat_Style: the Classic_Beat (kick, clap and hi-hat) or the Spooky_Beat (Requirement 44).
 - **Backing_Beat_Tolerance**: The largest allowed relative difference between the BPM at which the Generated_Beat plays and the Working_BPM. The proposed value is 1 percent.
 - **Crossfade**: The equal-power transition in which the gain of the A audio (gainA) falls from 1 to 0 and the gain of the B audio (gainB) rises from 0 to 1 across the Transition_Window, with gainA squared plus gainB squared between 0.9 and 1.1 throughout (Requirement 30.4). Both audio tracks play at their own Speed_Scale, so that both are at the Working_BPM at the cut.
 - **Beat_Jump**: A time shift between the beat grid before the cut and the beat grid after the cut larger than Beat_Jump_Tolerance.
@@ -104,6 +108,21 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 - **Judged_App**: The deployed Mashup_App at the public GitHub Pages URL that is judged, which stays unchanged and free to test through 29 January 2027.
 - **Release_Tag**: The git tag `v1.0.0` that marks the submission.
 - **Existing_Network_Test**: The existing test or check that verifies that no network request carries video data or landmark data, as required by blend-test-page Requirement 2.2.
+- **Beat_Style**: The sound style of the Generated_Beat: Spooky (default) or Classic.
+- **Classic_Beat**: The current Generated_Beat loop of kick, clap and hi-hat, unchanged by this spec.
+- **Spooky_Beat**: The Generated_Beat style defined in Requirement 44, synthesised from oscillators and generated noise only.
+- **Drone_Chord_Pattern**: The cycle of minor chords that the drone of the Spooky_Beat plays: A minor, D minor, A minor, E minor, each held for 2 bars, which gives an 8-bar cycle (proposed, open question 19). A bar has 4 beats at the Working_BPM.
+- **Beat_Peak_Limit**: The highest allowed peak level of the Generated_Beat, minus 1 dBFS (proposed).
+- **Record_Window**: The span of the Output_Timeline that a Recording covers, with a start time and an end time. Requirement 45 defines the Record_Window of the record control and Requirement 46 defines the Record_Window of the Record_From_Here control.
+- **Record_From_Here**: The control that records from the current playback position (Requirement 46).
+- **Minimum_Recording_Length**: The shortest Record_Window that Record_From_Here accepts, 1 second (proposed).
+- **GPU_Delegate**: The MediaPipe delegate that runs pose extraction on the graphics processor.
+- **CPU_Delegate**: The MediaPipe delegate that runs pose extraction on the main processor, which is the delegate used before this spec.
+- **GPU_Tolerance**: The largest allowed landmark difference between GPU_Delegate and CPU_Delegate extraction of the same video: a mean 2D difference of 0.01 and a 95th-percentile 2D difference of 0.03 in normalised image coordinates, and a mean world-coordinate difference of 0.03 metres (proposed, open question 21).
+- **Analysis_Length**: The longest part of one video that the Mashup_App extracts, analyses and plays, 15 seconds (proposed, open question 16).
+- **Minimum_Clip_Length**: The shortest video that the Mashup_App accepts, 3 seconds (proposed, open question 17).
+- **Trim_Window**: The span of a source video that is kept when the video is longer than the Analysis_Length: the last Analysis_Length of Clip A or the first Analysis_Length of Clip B.
+- **Trimmed_Clip**: A Clip that holds only the Trim_Window of its source video. In every requirement of this spec, "Clip" means the Trimmed_Clip when trimming applies. The time 0 of a Trimmed_Clip is the start of its Trim_Window.
 
 ## Requirements
 
@@ -468,11 +487,11 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 
 #### Acceptance Criteria
 
-1. THE Generated_Beat SHALL consist of a kick, a clap and a hi-hat drum loop synthesised in the browser with the Web Audio API.
+1. THE Generated_Beat SHALL consist of a drum loop synthesised in the browser with the Web Audio API: a kick, a clap and a hi-hat in the Classic_Beat, or the sounds listed in Requirement 44 in the Spooky_Beat.
 2. THE Generated_Beat SHALL use no audio samples, no recordings and no vocals.
 3. THE Generated_Beat SHALL play at the Working_BPM through the whole Output_Timeline, with a difference from the Working_BPM of at most the Backing_Beat_Tolerance.
 4. THE Generated_Beat SHALL take its tempo from the Working_BPM, which derives from the motion estimates, the audio estimates or the manual entries of the user, and SHALL NOT take its tempo from any external track.
-5. THE Mashup_App SHALL describe the Generated_Beat as a basic drum loop and SHALL NOT describe the Generated_Beat as music production, a song or a full mix.
+5. THE Mashup_App SHALL describe the Generated_Beat as a basic drum loop in the Classic_Beat and as a generated spooky drum loop with a drone in the Spooky_Beat, and SHALL NOT describe the Generated_Beat as music production, a song or a full mix.
 6. THE repository SHALL contain no audio file that the Generated_Beat loads at run time.
 7. WHILE the Output_Timeline plays, THE Generated_Beat SHALL start its first kick on the first beat time of Clip A at or after output time 0, placed on the Output_Timeline through the Speed_Scale_A and shifted by the Beat_Offset of Clip A.
 8. WHEN the user pauses playback, THE Generated_Beat SHALL stop within 100 milliseconds, and WHEN the user presses play, THE Generated_Beat SHALL resume in phase with the playback position.
@@ -520,7 +539,7 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 
 1. WHEN the sample pair plays with the Generated_Beat, THE Mashup_App SHALL produce no Beat_Jump at the cut, with the time between the last beat before the Transition_Window end and the first beat after it equal to the beat interval at the Working_BPM within the Beat_Jump_Tolerance.
 2. WHEN a Clip pair plays with the clips' own audio, THE Mashup_App SHALL produce no Beat_Jump at the cut within the Beat_Jump_Tolerance, where the Beat_Offset values and the Speed_Scale values of both Clips are applied.
-3. THE project SHALL include an automated test that schedules the Generated_Beat events for the sample pair and checks criterion 1 on the scheduled event times.
+3. THE project SHALL include an automated test that schedules the Generated_Beat events for the sample pair and checks criterion 1 on the scheduled event times, once for each Beat_Style (Requirement 44.10).
 4. THE M3 Show_Me_Check SHALL record a listening judgement of the cut for both the Generated_Beat and a clip-audio source, as the brief requires.
 
 ## Stage M4: Share video
@@ -532,8 +551,8 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 #### Acceptance Criteria
 
 1. THE Mashup_App SHALL provide a record control that records the blend view canvas together with the active Audio_Source into one Recording with `MediaRecorder`.
-2. WHEN the user presses the record control, THE Recorder SHALL play the Output_Timeline from the start and SHALL record until the Output_Timeline ends or the Max_Recording_Length is reached.
-3. THE Recorder SHALL stop recording at the Max_Recording_Length of 20 seconds when the Output_Timeline is longer than 20 seconds.
+2. WHEN the user presses the record control, THE Recorder SHALL play the Output_Timeline from the start of the Record_Window of Requirement 45 and SHALL record until the end of the Record_Window. This amends the earlier criterion that recording starts from frame 0; the Record_Window starts at frame 0 only when Requirement 45.2 or 45.1 gives a start of 0.
+3. THE Recorder SHALL stop recording at the end of the Record_Window, which lies at most the Max_Recording_Length of 20 seconds after the start of the Record_Window.
 4. WHILE the Recorder records, THE Mashup_App SHALL display a progress indicator that shows the elapsed time and the Max_Recording_Length.
 5. WHEN the Recording is complete, THE Mashup_App SHALL provide a download link for the Recording.
 6. THE Mashup_App SHALL keep the Recording in the browser and SHALL NOT upload the Recording, as required by Requirement 2.
@@ -571,7 +590,7 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 #### Acceptance Criteria
 
 1. THE Recording SHALL contain one video track and one audio track.
-2. THE Recording SHALL have a duration within 0.5 seconds of the recorded Output_Timeline length, or of the Max_Recording_Length when the Output_Timeline is longer.
+2. THE Recording SHALL have a duration within 0.5 seconds of the length of the Record_Window.
 3. WHEN the Recording is complete, THE Mashup_App SHALL verify that the Recording has a video track and an audio track by three browser-observable checks: the recorded file loads in a video element with a videoWidth above 0, the duration of the file is within 0.5 seconds of the recorded length, and the audio of the file decodes successfully, and SHALL display a message that names the failed check when a check fails, and IF the browser cannot run these checks, THEN THE Mashup_App SHALL display a message that the check could not run instead of reporting a missing track.
 4. THE M4 Show_Me_Check SHALL record that the Recording plays with video and audio in a clean browser profile.
 ## Stage M5: Packaging
@@ -609,6 +628,8 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 2. WHEN the merge into `main` is complete, THE project SHALL create the Release_Tag, named `v1.0.0`, on the merge commit.
 3. THE project SHALL create the Release_Tag no later than the official close, Friday 4 December 2026, 2:00 PM PT.
 4. THE project SHALL make no change to `main` after the official close.
+5. THE project SHALL merge Requirements 44, 45, 46, 47 and 48 into `main` together as one release before the official close, and only after the owner has checked the live site of the current release.
+6. IF the Release_Tag `v1.0.0` already exists when the release of criterion 5 is merged, THEN THE project SHALL create the Release_Tag of that release under the next free patch version and SHALL report the tag name to the owner (open question 24).
 
 ### Requirement 40: Close task 8 of the existing spec (Stage M5, Must)
 
@@ -678,6 +699,110 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 17. IF a frame of the Smoothed_Depth window is an Unfilled_Frame, THEN THE Mashup_App SHALL leave that frame out of the Smoothed_Depth average and SHALL average the remaining frames of the window.
 18. THE Figure_Style, the Depth_Cue and the Hip_Bounce placement SHALL change no Pose_Frame, no Blend_Frame, no output of the Blender, no Tempo_Estimate, no Working_BPM, no Speed_Scale and no Cut_Point_Search result, because they affect drawing only.
 19. THE Mashup_App SHALL keep the Frankenstein_Figure of Requirements 24 and 25 unchanged except for the Depth_Cue of criterion 9 and the vertical position of criterion 10.
+## Stage M3 addendum: Spooky beat
+
+### Requirement 44: Spooky beat style (Stage M3, Must)
+
+**User Story:** As a user, I want the generated beat to sound dark and scary, so that the mashup has a spooky mood.
+
+**Reason (recorded decision).** The owner said "the sound still doesn't sound spooooky like scary" and "And remember I also asked the sound to be a lot more spookier". The owner chose "Spooky beat as default (Classic kept)". This requirement amends Requirement 28.1 and 28.5 to allow the Spooky_Beat, and changes no other part of Requirement 28.
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL provide a Beat_Style choice with the options Spooky and Classic, operable by keyboard, with a visible focus indicator, an accessible name and a display of the active Beat_Style.
+2. WHEN the page loads, THE Mashup_App SHALL set the Beat_Style to Spooky.
+3. WHERE the Beat_Style is Classic, THE Generated_Beat SHALL play the Classic_Beat with the same sounds and the same scheduled events as before this requirement was added.
+4. WHERE the Beat_Style is Spooky, THE Generated_Beat SHALL play a kick synthesised by a sine oscillator whose pitch falls from 120 Hz to 45 Hz and whose level decays over 0.5 seconds, as a deep booming kick (values proposed, open question 20).
+5. WHERE the Beat_Style is Spooky, THE Generated_Beat SHALL play a clap of band-pass filtered generated noise, with a repeat at half a beat later at 40 percent of the level, and with a reverb whose impulse response is generated noise with a decaying tail of 1.5 seconds (values proposed, open question 20).
+6. WHERE the Beat_Style is Spooky, THE Generated_Beat SHALL play a hi-hat of high-pass filtered generated noise ticks or bone-like clicks, sent to no reverb and no repeat.
+7. WHERE the Beat_Style is Spooky, THE Generated_Beat SHALL play a low dark drone from oscillators that follows the Drone_Chord_Pattern, holds each chord without retriggering across the bars of that chord, and changes chord at a bar start without a gap in the sound.
+8. WHERE the Beat_Style is Spooky, THE Generated_Beat SHALL play an eerie bell of two sine oscillators detuned by 12 cents with a pitch wobble of plus or minus 20 cents at 5 Hz, at the start of every 4th bar, on the root of the current chord two octaves above the drone root (values proposed, open question 19).
+9. WHERE the Beat_Style is Spooky, THE Generated_Beat SHALL play kick, clap and hi-hat events at the same times as the matching Classic_Beat events, within 1 millisecond, and SHALL play at the Working_BPM within the Backing_Beat_Tolerance.
+10. WHERE the Beat_Style is Spooky, THE Mashup_App SHALL produce no Beat_Jump at the cut under Requirement 32.1, and the automated test of Requirement 32.3 SHALL check the scheduled events of the Spooky_Beat as well as of the Classic_Beat.
+11. THE Spooky_Beat SHALL use only oscillators and generated noise, and SHALL use no audio sample, no recording, no vocal, no existing melody and no audio file loaded at run time; the Drone_Chord_Pattern and the bell notes SHALL be chord tones of the current chord.
+12. THE volume control, the mute control, the accent kicks of Requirement 29 and the Recording of Requirements 33 to 36 SHALL apply to both Beat_Styles, and the accent kicks of the Spooky_Beat SHALL use the Spooky kick sound.
+13. WHEN an offline render of 16 bars of the Spooky_Beat at the sample-pair Working_BPM is analysed, THE Spooky_Beat SHALL have a peak level at or below the Beat_Peak_Limit.
+14. WHEN the user pauses playback, THE Generated_Beat SHALL silence every voice of the active Beat_Style, including the drone, the reverb tail and the repeat, within 100 milliseconds.
+15. WHEN the user changes the Beat_Style during playback, THE Mashup_App SHALL stop the previous style and start the new style in phase with the playback position within 200 milliseconds.
+16. FOR ALL Working_BPM values, THE Spooky_Beat SHALL schedule the same event times and pitches on every run, with the noise generated from a fixed seed.
+17. THE Mashup_App SHALL describe the Spooky_Beat as a generated spooky drum loop with a drone, and SHALL NOT describe the Spooky_Beat as music production, a song or a full mix.
+18. THE M3 Show_Me_Check SHALL record the owner's listening judgement of the Spooky_Beat against the Classic_Beat, including whether the owner judges the Spooky_Beat to sound scary.
+19. IF no Working_BPM exists, THEN THE Mashup_App SHALL start no Spooky_Beat, under Requirement 28.9.
+
+## Stage M4 addendum: Recording window
+
+### Requirement 45: Recording centred on the cut (Stage M4, Cuttable cut order 1)
+
+**User Story:** As a user with long clips, I want the recording to show both clips around the transition, so that the video does not show only Clip A with a few seconds of Clip B.
+
+**Reason (recorded decision).** The owner reported that a recording of long clips showed only Clip A and the last few seconds of Clip B. The owner chose "Centre the recording on the cut". This requirement amends Requirement 33.2, 33.3 and 36.2.
+
+#### Acceptance Criteria
+
+1. WHEN the Output_Timeline is longer than the Max_Recording_Length, THE Mashup_App SHALL set the start of the Record_Window of the record control to the larger of 0 and the output time of the Transition_Start minus half of the Max_Recording_Length, and SHALL set the end to the smaller of the start plus the Max_Recording_Length and the end of the Output_Timeline.
+2. WHEN the Output_Timeline is not longer than the Max_Recording_Length, THE Mashup_App SHALL set the Record_Window of the record control to the whole Output_Timeline from frame 0.
+3. WHEN the user opens the page with a Clip pair, THE Mashup_App SHALL show the Record_Window of the record control on the scrub bar before recording, with its start time and end time, and the seconds of the Record_Window before the Transition_Start and after the Transition_Window.
+4. WHEN a Clip, a Transition_Setting, a Speed_Scale or a Trim_Window changes, THE Mashup_App SHALL update the displayed Record_Window within 200 milliseconds.
+5. WHEN the user presses the record control, THE Recorder SHALL play and record exactly the Record_Window, with the Generated_Beat or the clip audio in phase with the playback position (Requirement 28.8).
+6. FOR ALL Output_Timelines longer than the Max_Recording_Length whose Transition_Start lies at least half of the Max_Recording_Length after the start and at least half of the Max_Recording_Length before the end, THE Record_Window SHALL hold 10 seconds before the Transition_Start and 10 seconds after the Transition_Start, within 1 frame.
+7. IF the Transition_Start lies less than half of the Max_Recording_Length after the start of the Output_Timeline, THEN THE Mashup_App SHALL start the Record_Window at 0 and SHALL display the shorter share of Clip A in the Record_Window under criterion 3.
+8. IF the end of the Output_Timeline lies less than half of the Max_Recording_Length after the Transition_Start, THEN THE Mashup_App SHALL end the Record_Window at the end of the Output_Timeline and SHALL display the shorter share of Clip B in the Record_Window under criterion 3.
+
+### Requirement 46: Record from here (Stage M4, Cuttable cut order 1)
+
+**User Story:** As a user, I want to record from the playback position I choose, so that I can capture exactly the moment I like.
+
+**Reason (recorded decision).** The owner chose "Add a 'Record from here' button".
+
+#### Acceptance Criteria
+
+1. THE Mashup_App SHALL provide a Record_From_Here control next to the record control, operable by keyboard, with a visible focus indicator and an accessible name.
+2. WHEN the user presses the Record_From_Here control, THE Recorder SHALL set the start of the Record_Window to the current playback position and the end to the smaller of the start plus the Max_Recording_Length and the end of the Output_Timeline, and SHALL record that Record_Window.
+3. WHILE no Recording is in progress, THE Mashup_App SHALL show the Record_From_Here Record_Window on the scrub bar, updated at the playback position within 200 milliseconds of each change.
+4. IF the Record_Window of Record_From_Here is shorter than the Minimum_Recording_Length, THEN THE Mashup_App SHALL disable the Record_From_Here control and SHALL display a message that states the Minimum_Recording_Length.
+5. THE Record_From_Here control SHALL follow the progress indicator (Requirement 33.4), the download link (Requirement 33.5), the cancel control (Requirement 33.7), the failure handling (Requirements 33.8 and 5.4), the format choice and report (Requirement 34), the unsupported-browser rule (Requirement 35) and the checks of video and audio (Requirement 36) of the record control.
+6. WHEN a Recording starts through either control, THE Mashup_App SHALL disable the controls that change the Transition_Settings, the recording-format picker, the record control and the Record_From_Here control until the recording ends, under Requirement 33.9.
+
+## Stage M1 addendum: Extraction speed
+
+### Requirement 47: Faster extraction with the GPU delegate (Stage M1, Cuttable cut order 5)
+
+**User Story:** As a user, I want pose extraction to run on the graphics processor, so that a clip finishes sooner.
+
+**Reason (recorded decision).** The owner asked "is there a way to fix that?" about slow frame processing of long videos and chose "GPU for faster frame processing". This requirement extends the extraction behaviour of blend-test-page and leaves blend-test-page requirement numbers unchanged (Requirement 8.3).
+
+#### Acceptance Criteria
+
+1. WHEN pose extraction starts, THE Pose_Extractor SHALL request the GPU_Delegate.
+2. IF the GPU_Delegate fails to initialise, THEN THE Pose_Extractor SHALL start the CPU_Delegate and SHALL continue the extraction without further user input.
+3. WHEN extraction starts, THE Mashup_App SHALL display which delegate is in use, and WHEN the Pose_Extractor falls back to the CPU_Delegate, THE Mashup_App SHALL display that fallback and the cause reported by the browser.
+4. WHEN the same video is extracted with the GPU_Delegate and with the CPU_Delegate, THE Pose_Extractor SHALL produce landmarks that differ by no more than the GPU_Tolerance, and the Motion_Tempo_Estimator SHALL produce BPM values that differ by no more than the Tempo_Tolerance.
+5. THE M1 Show_Me_Check SHALL record the result of criterion 4 and the extraction time of the same clip with each delegate, measured on the owner's machine; the owner's videos stay uncommitted (Requirement 42).
+6. THE Mashup_App SHALL NOT re-export the sample pose files `public/samples/a.json` and `public/samples/b.json`, and the Sample_Button flow SHALL read them as before.
+7. THE GPU_Delegate SHALL load its files from the same origin as the model and the WebAssembly files, and SHALL send no request that carries video data or landmark data (Requirement 2).
+
+## Stage M1 addendum: Clip trimming
+
+### Requirement 48: Trim long clips before analysis (Stage M1, Cuttable cut order 6)
+
+**User Story:** As a user with long videos, I want only the part around the cut to be analysed, so that processing finishes quickly and the output stays uniform.
+
+**Reason (recorded decision).** The owner chose "Trim long clips before analysis (bigger change)". This requirement extends the loading and extraction behaviour of blend-test-page and leaves blend-test-page requirement numbers unchanged (Requirement 8.3).
+
+#### Acceptance Criteria
+
+1. WHEN Clip A is longer than the Analysis_Length, THE Mashup_App SHALL set the Trim_Window of Clip A to the last Analysis_Length of the source video.
+2. WHEN Clip B is longer than the Analysis_Length, THE Mashup_App SHALL set the Trim_Window of Clip B to the first Analysis_Length of the source video.
+3. WHEN a Clip is not longer than the Analysis_Length, THE Mashup_App SHALL use the whole source video as the Clip.
+4. THE Pose_Extractor SHALL extract only frames inside the Trim_Window, which gives at most the Analysis_Length times the Sample_Rate plus 1 extracted frames per Clip.
+5. THE Mashup_App SHALL run the Motion_Tempo_Estimator, the audio beat detection (Requirements 14 and 15), the Cut_Point_Search with the Fit_Constraint, the Blender, the Comparison_View, the audio playback and the Recording on the Trimmed_Clip only.
+6. WHEN a Clip is loaded, THE Mashup_App SHALL display within 200 milliseconds for each Clip either that the Clip was trimmed, with the start and end seconds of the Trim_Window and the length of the source video, or that no trimming applied.
+7. IF a source video is shorter than the Minimum_Clip_Length, or shorter than any larger minimum that blend-test-page requires, THEN THE Mashup_App SHALL reject the video, SHALL display a message that names the file and the minimum length, and SHALL keep the previous Clip.
+8. THE Mashup_App SHALL use the fixed Trim_Window of criteria 1 and 2, and a manual choice of the Trim_Window is out of scope for this release (open question 18).
+9. WHEN the sample pair loads, THE Mashup_App SHALL apply no trimming, because the sample Clips of 7.3 seconds and 9.1 seconds are shorter than the Analysis_Length, and SHALL give the same results as before this requirement.
+10. THE Output_Timeline of a trimmed pair SHALL be at most 2 times the Analysis_Length divided by 0.85 long, which is the Analysis_Length of each Clip at the lowest Speed_Scale of the Speed_Scale_Range, and Requirement 45 SHALL centre the Record_Window of at most 20 seconds on the Transition_Start within that Output_Timeline.
+11. THE M1 Show_Me_Check SHALL record the extraction time of one source video longer than the Analysis_Length with and without trimming, measured on the owner's machine.
+
 ## Open questions for the owner
 
 Status key: **Answered** means the owner has answered. **Open** means no answer is recorded.
@@ -690,7 +815,7 @@ Status key: **Answered** means the owner has answered. **Open** means no answer 
 6. **Low-confidence threshold.** Is a Low_Confidence_Threshold of 0.5 acceptable? (Proposed value.)
 7. **Beat jump tolerance.** Is a Beat_Jump_Tolerance of 30 milliseconds acceptable? (Proposed value.)
 8. **Sample pair audio.** The samples are pose JSON only, so the sample pair has no clip audio and always uses the Generated_Beat. Is that correct, or will you supply audio that you own for the samples?
-9. **Maximum clip lengths for the 20-second recording.** What are the longest expected input clip lengths, and should a longer Output_Timeline be cut at 20 seconds from the start, or centred on the Transition_Window?
+9. **Maximum clip lengths for the 20-second recording.** What are the longest expected input clip lengths, and should a longer Output_Timeline be cut at 20 seconds from the start, or centred on the Transition_Window? Partly answered on 3 December by the choice "Centre the recording on the cut" (Requirement 45); the longest expected input clip length still matters for Requirement 48.
 10. **Recording format preference. Answered.** Owner's answer, verbatim: "Provide both options, I think webm you can play directly on the browser where as mp4 you have to download and play on a local mp4 player." Implemented in Requirement 34: when the browser can record both, the user chooses the format before recording and WebM is the default; the UI notes that MP4 is better for TikTok upload and iPhone playback; when only one format is supported, that format is used and named. Accuracy note: in current browsers both formats generally play directly in Chrome, Edge and Firefox. Safari records MP4 only, and its WebM playback is limited. The owner's reasoning therefore holds mainly for Safari, and the choice stays with the user.
 11. **Scope of the demo video, README and write-up. Answered.** Owner's answer, verbatim: "Yes track everything until and unless specified specifically. for instance I don't want to store the files present under clips folder". Interpretation: everything is committed by default, and the only exclusions are `clips/` and the generated or downloaded artefacts that `.gitignore` already lists. Recorded as Requirement 42. Assumption the owner may change: a demo video larger than 50 MB is flagged to the owner and not committed silently.
 12. **Release tag name. Answered.** Owner's answer, verbatim: "v1.0.0 sounds good". The Release_Tag is named `v1.0.0` (Requirement 39.2).
@@ -698,3 +823,13 @@ Status key: **Answered** means the owner has answered. **Open** means no answer 
 14. **Working BPM for the pair. Answered, interpretation awaits confirmation.** Owner's answer, verbatim: "For the tempo the program should be able to identify the ideal beat based on the dance movements." Interpretation implemented: the program chooses one Working_BPM for the pair from the motion-based estimates of both Clips and their x2 and /2 alternatives within 60 to 180 BPM. It picks the value that keeps both Clips inside 0.85x to 1.15x with the least total scaling, and prefers the higher-Confidence Clip on a tie. Each Clip is scaled to the Working_BPM, and the Generated_Beat plays at the Working_BPM through the whole blend and cut, so there is no ramp (Requirements 20 and 31). If no value fits the range, the warning and the Bar_Boundary_Cut offer apply, and the Working_BPM falls back to the Clip_BPM of the higher-Confidence Clip. Manual override, tap tempo, the BPM field and the x2 and /2 toggle stay available. Question for the owner: **please confirm that "ideal beat" means this selection rule.** Also confirm that in the fallback case the beat may not match the second Clip, because the Clips then play unscaled.
 15. **Skeleton figure style. Answered.** Owner's words, verbatim: "Is it possible to put an actual skeleton there", "that would be really spooky", then chose "Add Skeleton as a third style, default [Also do the depth cue (fix 1), Also keep the bounce in Follow camera (fix 2)]". Recorded as Requirement 43 and as amendments to Requirement 24.4, 24.6 and 24.8. The depth range, thickness range, darkening range and the 5-frame smoothing window are proposed values that the owner may change.
 15. **Skeleton figure style. Answered.** Owner's words, verbatim: "Is it possible to put an actual skeleton there", "that would be really spooky", then chose "Add Skeleton as a third style, default [Also do the depth cue (fix 1), Also keep the bounce in Follow camera (fix 2)]". Recorded as Requirement 43 and as amendments to Requirement 24.4, 24.6 and 24.8. The depth range, thickness range, darkening range and the 5-frame smoothing window are proposed values that the owner may change.
+
+16. **Analysis_Length. Open.** Proposed value: 15 seconds (last 15 s of Clip A, first 15 s of Clip B). Is 15 seconds acceptable?
+17. **Minimum_Clip_Length. Open.** Proposed value: 3 seconds. A shorter video is rejected with a message (Requirement 48.7). Is 3 seconds acceptable?
+18. **Manual Trim_Window. Open.** Proposed: out of scope for this release, with fixed windows only (Requirement 48.8). Do you want a manual choice of the window later?
+19. **Drone chord pattern and bell. Open.** Proposed: A minor, D minor, A minor, E minor, each held for 2 bars (8-bar cycle), and a detuned bell at the start of every 4th bar on the chord root two octaves up. Are these acceptable?
+20. **Spooky sound values. Open.** Proposed: kick pitch 120 Hz falling to 45 Hz with a 0.5 s decay, clap repeat at half a beat and 40 percent level, reverb tail 1.5 s, Beat_Peak_Limit minus 1 dBFS. The owner's listening judgement decides the final values (Requirement 44.18).
+21. **GPU_Tolerance. Open.** Proposed: mean 2D landmark difference 0.01, 95th percentile 0.03 (normalised image coordinates), mean world difference 0.03 m. Is this acceptable?
+22. **Record window near the end of the output. Open.** Proposed: follow the owner's rule, so a cut near the end gives a Record_Window shorter than 20 seconds with less of Clip B (Requirement 45.8). The alternative is to move the start earlier to keep 20 seconds. Which do you prefer?
+23. **Minimum_Recording_Length. Open.** Proposed value: 1 second for Record_From_Here (Requirement 46.4).
+24. **Release tag. Open.** Has `v1.0.0` already been created? If yes, the proposed tag of the final release is the next free patch version, `v1.0.1` (Requirement 39.6).
