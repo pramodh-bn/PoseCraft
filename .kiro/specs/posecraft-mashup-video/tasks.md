@@ -302,7 +302,7 @@ Rules that apply to every stage:
     - Create `feature/mashup-m2-frankenstein-figure` from the current `dev`, after the M1 pull request is merged
     - _Requirements: 8.4_
 
-  - [~] 3.2 Implement the Frankenstein figure renderer (never cut)
+  - [x] 3.2 Implement the Frankenstein figure renderer (never cut)
     - Create `src/ui/frankensteinFigure.ts` with `patchStyleFor` (deterministic per Bone and side) and `drawFrankensteinFigure`
     - Reuse `projectPose`, `keepInside` and `viewScale` unchanged so the Follow_Camera, Drawing_Scale and Keep_Inside_Margin rules match the Stick_Figure
     - Draw limb panels with different patterns for left and right, a seam and a row of stitches at every joint (a stitched cap at end joints), a rounded head, and no neck bolts. Use an abstract patchwork palette with no reference to any studio's character
@@ -321,7 +321,7 @@ Rules that apply to every stage:
     - Pass the Blend_Weight to the blend view inside the Transition_Window
     - _Requirements: 5.1, 24.4, 24.5, 24.7, 24.8_
 
-  - [~] 3.5 Implement the comparison view builder (Cut-3)
+  - [x] 3.5 Implement the comparison view builder (Cut-3)
     - Create `src/ui/comparisonView.ts` with `buildComparisonViews`: the Hard_Cut frames, the Plain_Interpolation (existing Blender, unscaled Clips, Current_Cut) and the beat-aware blend (scaled Clips, Beat_Aware_Cut, or the Current_Cut when no Tempo_Source applies)
     - Drive all three views from one `PlaybackState` whose length is the longest view, hold the last frame of shorter views, and pause at the end
     - _Requirements: 26.1, 26.3, 26.4, 26.6, 26.7, 26.8_
