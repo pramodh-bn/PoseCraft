@@ -13,7 +13,7 @@ import { createServer } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(root, '.kiro', 'specs', 'posecraft-mashup-video', 'show-me');
-const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout, M2-figure)';
+const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout, M2-figure, M2-compare)';
 
 class UserError extends Error {}
 
@@ -122,6 +122,31 @@ const STAGES = {
     await new Promise((r) => setTimeout(r, 200));
     await page.screenshot({ path: path.join(OUT_DIR, 'M2-figure.png') });
     console.log('Saved .kiro/specs/posecraft-mashup-video/show-me/M2-figure.png');
+  },
+  // M2: "Compare cuts" view (Hard cut, Plain interpolation, Beat-aware blend) scrubbed to mid-transition.
+  async 'M2-compare'(page) {
+    await page.click('#sample-button');
+    await page.waitForFunction(() => document.querySelector('#cv-blend') && getComputedStyle(document.querySelector('#app')).display !== 'none' && document.querySelector('#btn-view-compare'), { timeout: 60000 });
+    // Let the motion estimate and the debounced beat-aware cut settle before switching.
+    await new Promise((r) => setTimeout(r, 1500));
+    await page.click('#btn-view-compare');
+    await new Promise((r) => setTimeout(r, 400));
+    const info = await page.evaluate(() => {
+      const m = /Transition_Start \d+\.\d+ s \((\d+) frames\), Transition_Length \d+\.\d+ s \((\d+) frames\)/.exec(document.querySelector('#settings-readout')?.textContent ?? '');
+      const mid = m ? Number(m[1]) + Math.floor(Number(m[2]) / 2) : 0;
+      const s = document.querySelector('#scrub');
+      s.value = String(mid);
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+      return { mid, max: s.max };
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    const labels = await page.evaluate(() => ['#lbl-a', '#lbl-b', '#lbl-blend'].map((s) => document.querySelector(s)?.textContent));
+    console.log(`Compare cuts: scrubbed to frame ${info.mid} of ${info.max}; labels: ${labels.join(' | ')}`);
+    console.log(`Readout: ${await page.$eval('#frame-readout', (e) => e.textContent)}`);
+    await page.evaluate(() => document.querySelector('.views')?.scrollIntoView({ block: 'start' }));
+    await new Promise((r) => setTimeout(r, 200));
+    await page.screenshot({ path: path.join(OUT_DIR, 'M2-compare.png') });
+    console.log('Saved .kiro/specs/posecraft-mashup-video/show-me/M2-compare.png');
   },
   async M1(page) {
     await page.click('#sample-button');
