@@ -54,6 +54,14 @@ export interface AudioPanelHost {
   compare(): boolean;
   /** Current transport position in seconds (frame / 30). */
   frameSeconds(): number;
+  /** The source, the uploads or the texts changed (called from refresh). Optional. */
+  onChange?(): void;
+}
+
+/** What the share panel records from: a node fed by the master gain. */
+export interface RecordingTap {
+  destination: MediaStreamAudioDestinationNode;
+  release(): void;
 }
 
 export interface AudioPanel {
@@ -69,6 +77,15 @@ export interface AudioPanel {
   refresh(): void;
   /** Audio clock position while sound plays, otherwise null. */
   clockSeconds(): number | null;
+  /** Why a recording would have no sound right now, or null when the active source can sound. */
+  recordingBlocker(): string | null;
+  /**
+   * Call inside the Record click. Creates or resumes the AudioContext and connects a
+   * MediaStreamAudioDestinationNode to the master gain, so the recording hears what the page plays.
+   */
+  openRecordingTap(): RecordingTap | { error: string };
+  /** AudioContext time in milliseconds (0 before the context exists). */
+  contextTimeMs(): number;
 }
 
 export const AUDIO_PANEL_MARKUP = `
@@ -427,6 +444,7 @@ export function mountAudioPanel(root: HTMLElement, host: AudioPanelHost): AudioP
 
   function refresh(): void {
     updateTexts();
+    host.onChange?.();
     if (!playing) return;
     const plan = host.plan();
     if (!plan) { stopSound(); return; }
@@ -449,8 +467,45 @@ export function mountAudioPanel(root: HTMLElement, host: AudioPanelHost): AudioP
     return anchorOut + (ctx.currentTime - anchorCtx);
   }
 
+  // ---- recording (stage M4) ----
+  function recordingBlocker(): string | null {
+    if (!audioContextCtor()) return NO_WEB_AUDIO + ' A recording needs sound, so Record is off.';
+    const plan = host.plan();
+    if (!plan) return 'Load a pair of clips before recording.';
+    if (host.compare()) return 'Switch to "Clips and blend" to record. Compare cuts plays only the generated beat and shows three cuts.';
+    if (muteEl.checked) return 'Untick Mute to record. The recording takes its sound from the page, so it would be silent.';
+    const source = effectiveSource();
+    if (source === 'generated beat') {
+      return plan.workingBpm === null ? 'There is no sound to record yet. ' + NO_TEMPO_MESSAGE : null;
+    }
+    const bufs = trackBuffers();
+    if (!bufs || !bufs.A || !bufs.B) {
+      return `There is no sound to record: the ${source} is not available for both Clips. Pick the generated beat or add the missing audio.`;
+    }
+    return null;
+  }
+
+  function openRecordingTap(): RecordingTap | { error: string } {
+    const c = ensureContext();
+    if (!c || !master) return { error: 'Recording failed: audio could not start. ' + (q('audio-error').textContent || NO_WEB_AUDIO) };
+    try {
+      const destination = c.createMediaStreamDestination();
+      const m = master;
+      m.connect(destination);
+      return {
+        destination,
+        release(): void {
+          try { m.disconnect(destination); } catch { /* already disconnected */ }
+        },
+      };
+    } catch (e) {
+      return { error: `Recording failed: the audio could not be captured (${messageOf(e)}).` };
+    }
+  }
+
   // ---- events ----
   selectEl.addEventListener('change', onSourceChange);
+  muteEl.addEventListener('change', () => host.onChange?.());
   volumeEl.addEventListener('input', applyLevel);
   muteEl.addEventListener('change', applyLevel);
   accentEl.addEventListener('change', refresh);
@@ -506,5 +561,8 @@ export function mountAudioPanel(root: HTMLElement, host: AudioPanelHost): AudioP
     },
     refresh,
     clockSeconds,
+    recordingBlocker,
+    openRecordingTap,
+    contextTimeMs: () => (ctx ? ctx.currentTime * 1000 : 0),
   };
 }

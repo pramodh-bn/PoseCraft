@@ -13,7 +13,7 @@ import { createServer } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(root, '.kiro', 'specs', 'posecraft-mashup-video', 'show-me');
-const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout, M2-figure, M2-compare, M3-audio)';
+const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout, M2-figure, M2-compare, M3-audio, M4-share)';
 
 class UserError extends Error {}
 
@@ -183,7 +183,62 @@ const STAGES = {
       throw new UserError(`Generated beat BPM ${report.measuredBpm} does not match the panel (${report.panelBpmLine}) within 1 percent.`);
     }
     await shoot(page, '#audio-panel', 'M3-audio.png');
-  },  async M1(page) {
+  },
+  // M4: record the sample pair with the generated beat for about 3 seconds, press Stop, wait for the
+  // report, and print the produced format, the size and the verification result. The clip stays in the page.
+  async 'M4-share'(page) {
+    await page.click('#sample-button');
+    await page.waitForFunction(() => document.querySelector('#share-panel') && getComputedStyle(document.querySelector('#app')).display !== 'none' && document.querySelector('#btn-record'), { timeout: 60000 });
+    // A Working_BPM is needed for the generated beat, so wait for the motion estimate.
+    await page.waitForFunction(() => /\d+\.\d BPM/.test(document.querySelector('#audio-beat-line')?.textContent ?? ''), { timeout: 60000 });
+    const state = await page.evaluate(() => ({
+      controlsHidden: document.querySelector('#share-controls')?.hidden ?? null,
+      support: document.querySelector('#share-support-message')?.textContent ?? '',
+      pickerShown: !(document.querySelector('#share-format')?.hidden ?? true),
+      recordDisabled: document.querySelector('#btn-record')?.disabled ?? null,
+      note: document.querySelector('#share-record-note')?.textContent ?? '',
+    }));
+    console.log(`Share panel before recording: ${JSON.stringify(state)}`);
+    if (state.controlsHidden) throw new UserError(`Recording is unsupported here: ${state.support}`);
+    if (state.recordDisabled) throw new UserError(`Record is disabled: ${state.note}`);
+    await page.click('#btn-record');
+    await new Promise((r) => setTimeout(r, 3000));
+    const during = await page.evaluate(() => ({
+      progress: document.querySelector('#share-progress')?.textContent ?? '',
+      startDisabled: document.querySelector('#in-start')?.disabled,
+      lengthDisabled: document.querySelector('#in-length')?.disabled,
+      bStartDisabled: document.querySelector('#in-bstart')?.disabled,
+      formatDisabled: document.querySelector('#rad-format-webm')?.disabled,
+      error: document.querySelector('#share-error')?.textContent ?? '',
+    }));
+    console.log(`While recording: ${JSON.stringify(during)}`);
+    await page.click('#btn-record-stop');
+    await page.waitForFunction(
+      () => (document.querySelector('#share-check')?.textContent ?? '').length > 0 || (document.querySelector('#share-error')?.textContent ?? '').length > 0,
+      { timeout: 60000 },
+    );
+    await new Promise((r) => setTimeout(r, 300));
+    const after = await page.evaluate(() => {
+      const a = document.querySelector('#lnk-share-download');
+      return {
+        report: document.querySelector('#share-report')?.textContent ?? '',
+        check: document.querySelector('#share-check')?.textContent ?? '',
+        error: document.querySelector('#share-error')?.textContent ?? '',
+        downloadShown: Boolean(a && !a.hidden),
+        fileName: a?.getAttribute('download') ?? '',
+        href: a?.href ? a.href.slice(0, 5) : '',
+        settingsDisabledAfter: document.querySelector('#in-start')?.disabled,
+      };
+    });
+    console.log(JSON.stringify(after, null, 2));
+    await shoot(page, '#share-panel', 'M4-share.png');
+    const size = /,\s*([\d.]+\s*(?:KB|MB))/.exec(after.report)?.[1] ?? 'unknown';
+    console.log(`Produced format: ${after.report}`);
+    console.log(`Size: ${size}`);
+    console.log(`Verification: ${after.check}`);
+    if (after.error) throw new UserError(`The page showed an error: ${after.error}`);
+  },
+  async M1(page) {
     await page.click('#sample-button');
     // Tempo panel with both estimates, the pair fallback explanation, and the cut area.
     await page.waitForFunction(

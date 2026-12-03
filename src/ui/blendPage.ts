@@ -17,6 +17,7 @@ import type { ClipTempo } from '../tempo/tempoTypes';
 import { buildBeatInputs, type BeatInputs } from '../tempo/beatInputs';
 import { selectTempoSource } from '../tempo/tempoSource';
 import { AUDIO_PANEL_MARKUP, mountAudioPanel, type AudioPlan, type AudioPanel } from './audioPanel';
+import { mountSharePanel, SHARE_PANEL_MARKUP, type SharePanel } from './sharePanel';
 import { createWorkerDetector, decodeClipAudio, detectSeparateAudioFile, type AudioOutcome } from '../audio/audioBeat';
 import { buildTempoPanelModel, mountTempoPanel, NO_BEAT_MESSAGE, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
 import {
@@ -96,6 +97,7 @@ const MARKUP = `
 <div id="tempo-root"></div>
 <div id="tempo-note" class="clamp" role="status"></div>
 ${AUDIO_PANEL_MARKUP}
+${SHARE_PANEL_MARKUP}
 <section class="panel">
   <h2>Transition settings</h2>
   <div id="proposed" class="status"></div>
@@ -228,6 +230,8 @@ export function createBlendPage(
   let compareMode = false;
   let compareViews: ComparisonViews | null = null;
   let compareUserCut = false;
+  // True while the Recorder runs (33.9): the controls that change the cut are disabled.
+  let recording = false;
 
   /** Largest drawn size per view: fits three views in the row and one viewport height, within the fixed caps. */
   function viewLimits(): { w: number; h: number } {
@@ -352,6 +356,7 @@ export function createBlendPage(
     }
     dirty = true;
     audioPanel.refresh();
+    sharePanel.refresh();
   }
 
   function drawCompare(i: number): void {
@@ -434,7 +439,7 @@ export function createBlendPage(
   }
 
   function applyControl(control: SettingControl): void {
-    if (!clipA || !clipB || !settings) return;
+    if (recording || !clipA || !clipB || !settings) return;
     const r = applySetting(settings, control, inputs[control].valueAsNumber, clipA, clipB);
     settings = r.settings;
     settingsEdited = true;
@@ -511,7 +516,7 @@ export function createBlendPage(
     defaults = { transitionStart: 0, transitionLength: len, bStart: 0 };
     if (!settingsEdited) settings = restoreProposed(proposed ?? defaults);
     showProposed();
-    (q('btn-restore') as HTMLButtonElement).disabled = res.currentCut === null;
+    (q('btn-restore') as HTMLButtonElement).disabled = recording || res.currentCut === null;
     showCutInfo();
   }
 
@@ -720,6 +725,40 @@ export function createBlendPage(
     plan: audioPlan,
     compare: () => compareMode,
     frameSeconds: () => playback.frame / PLAYBACK_FPS,
+    onChange: () => sharePanel.refresh(),
+  });
+
+  // ---- Share (stage M4) ----
+  /** Disables the controls that change the cut, the format picker (in the panel) and playback while recording (33.9). */
+  function lockControls(locked: boolean): void {
+    recording = locked;
+    for (const k of Object.keys(inputs) as SettingControl[]) inputs[k].disabled = locked;
+    q<HTMLSelectElement>('sel-cut-style').disabled = locked;
+    q<HTMLButtonElement>('btn-restore').disabled = locked || !lastBeat || lastBeat.currentCut === null;
+    tempoPanel.setDisabled(locked);
+    for (const id of ['btn-play', 'btn-pause', 'btn-view-clips', 'btn-view-compare']) q<HTMLButtonElement>(id).disabled = locked;
+    scrubEl.disabled = locked;
+  }
+
+  /** Rewinds to frame 0 and plays with sound. Runs inside the Record click. */
+  function restartForRecording(): void {
+    audioPanel.pause();
+    playback = play(scrub(playback, 0));
+    dirty = true;
+    audioPanel.play(0);
+  }
+
+  const sharePanel: SharePanel = mountSharePanel(q('share-panel'), {
+    canvas: cvBlend,
+    outputLengthSeconds: () => playback.length / PLAYBACK_FPS,
+    blocker: () =>
+      !clipA || !blender || playback.length <= 0
+        ? 'There is nothing to record: the blend has an error or no pair is loaded.'
+        : audioPanel.recordingBlocker(),
+    openAudioTap: () => audioPanel.openRecordingTap(),
+    audioClockMs: () => audioPanel.contextTimeMs(),
+    restartPlayback: restartForRecording,
+    lockControls,
   });
 
   /** Frame from the audio clock. Reaching the last frame stops playback, like `advance`. */
@@ -761,7 +800,7 @@ export function createBlendPage(
   const SPACE_IGNORED = /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/;
   function onKeyDown(e: KeyboardEvent): void {
     if (e.code !== 'Space' && e.key !== ' ') return;
-    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !clipA) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !clipA || recording) return;
     const t = e.target as HTMLElement | null;
     if (t && (SPACE_IGNORED.test(t.tagName ?? '') || t.isContentEditable)) return;
     e.preventDefault();
@@ -807,6 +846,7 @@ export function createBlendPage(
   return {
     show(a: Clip, b: Clip, files?: ClipFiles): void {
       showToken++;
+      sharePanel.reset();
       hasAudio.A = hasAudio.B = false;
       audioMessages.A = audioMessages.B = null;
       compareMode = false;
@@ -854,6 +894,7 @@ export function createBlendPage(
     },
     clear(): void {
       showToken++;
+      sharePanel.reset();
       hasAudio.A = hasAudio.B = false;
       audioMessages.A = audioMessages.B = null;
       cancelAnimationFrame(rafId);
