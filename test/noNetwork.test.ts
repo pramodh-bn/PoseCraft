@@ -1,7 +1,7 @@
-// Existing_Network_Test baseline (Requirements 2.1, 2.3, 2.4). Later stages add scenarios here.
+﻿// Existing_Network_Test baseline (Requirements 2.1, 2.3, 2.4). Later stages add scenarios here.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installNoNetwork, classifyBody, type NoNetworkHandle } from './noNetwork';
-import { installFakeDom } from './fakeDom';
+import { installFakeDom, FakeElement } from './fakeDom';
 import { checkModel, MODEL_PATH } from '../src/extract/modelCheck';
 import { serializeSampleClip } from '../src/extract/sampleClip';
 import type { RawClip } from '../src/extract/poseExtractor';
@@ -368,6 +368,116 @@ describe('M3: source scan of the audio panel, beat and crossfade modules', () =>
       .map((f) => [f, stripComments(entries.find(([p]) => p === f)![1])] as const)
       .filter(([, code]) => FORBIDDEN.test(code))
       .map(([f]) => f);
+    expect(offenders).toEqual([]);
+  });
+});
+
+// ---- M4 (task 5.7): share video panel and recorder (Requirements 2.1, 2.3, 2.4, 33.6) ----
+// The browser-side check that no request leaves 127.0.0.1 during a real recording lives in the
+// recording integration test of task 5.6 (test/recordingIntegration.test.ts). It is not repeated here.
+// These scenarios cover what runs in Node: the Share panel under the fake DOM, the recorder with
+// injected browser objects, and a source scan of the two M4 modules.
+describe('M4: Share panel under the fake DOM (Requirements 2.1, 2.3, 2.4)', () => {
+  let dom: ReturnType<typeof installFakeDom>;
+  beforeEach(() => { dom = installFakeDom(); });
+  afterEach(() => { dom.uninstall(); });
+
+  it('shows "not supported", hides the record controls and makes no network call', async () => {
+    net = installNoNetwork({ respond: () => new Response('ok') });
+    const { mountSharePanel } = await import('../src/ui/sharePanel');
+    const { NOT_SUPPORTED_MESSAGE } = await import('../src/share/recorder');
+    const root = new FakeElement();
+    const panel = mountSharePanel(root as unknown as HTMLElement, {
+      canvas: {} as HTMLCanvasElement,
+      outputLengthSeconds: () => 5,
+      blocker: () => null,
+      openAudioTap: () => ({ error: 'no audio' }),
+      audioClockMs: () => 0,
+      restartPlayback: () => {},
+      lockControls: () => {},
+    });
+    panel.refresh();
+    expect(root.querySelector('#share-support-message').textContent).toBe(NOT_SUPPORTED_MESSAGE);
+    expect(root.querySelector('#share-support-message').textContent).toMatch(/not supported/i);
+    expect(root.querySelector('#share-controls').hidden).toBe(true);
+    expect(panel.isRecording()).toBe(false);
+    expect(net.calls).toEqual([]);
+    net.assertNoMediaData();
+  });
+});
+
+describe('M4: createRecorder with injected browser objects (Requirements 2.1, 2.3, 2.4, 33.6)', () => {
+  it('produces a Blob and an object URL and sends nothing', async () => {
+    net = installNoNetwork({ respond: () => new Response('ok') });
+    const { createRecorder } = await import('../src/share/recorder');
+    const timers: Array<() => void> = [];
+    const chunk = new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'video/webm' });
+    const rec: any = { state: 'inactive', mimeType: 'video/webm;codecs=vp9,opus', ondataavailable: null, onstop: null, onerror: null };
+    rec.start = () => { rec.state = 'recording'; };
+    rec.stop = () => { rec.state = 'inactive'; rec.ondataavailable?.({ data: chunk }); rec.onstop?.(); };
+    const track = { stop() {} };
+    const canvas: any = { captureStream: () => ({ getVideoTracks: () => [track] }) };
+    const destination: any = { stream: { getAudioTracks: () => [{}] } };
+    const created: string[] = [];
+    const handle = createRecorder(canvas, destination, 'video/webm', {
+      outputLengthSeconds: 3,
+      chosen: 'WebM',
+      restartPlayback: () => {},
+      now: () => 0,
+      setTimeout: (fn) => { timers.push(fn); return timers.length; },
+      clearTimeout: () => {},
+      setInterval: () => 0,
+      clearInterval: () => {},
+      createMediaRecorder: () => rec,
+      createStream: (t) => ({ tracks: t }) as unknown as MediaStream,
+      verifyDeps: {
+        createObjectURL: (b) => { const u = URL.createObjectURL(b); created.push(u); return u; },
+        revokeObjectURL: (u) => URL.revokeObjectURL(u),
+        loadVideo: async () => ({ videoWidth: 640, duration: 3 }),
+        decodeAudio: async () => ({ length: 100, duration: 3 }),
+      },
+    });
+    const done = new Promise<import('../src/share/recorder').RecordingResult>((res, rej) => {
+      handle.onComplete(res);
+      handle.onError(rej);
+    });
+    handle.start();
+    timers[0]();
+    const result = await done;
+
+    expect(result.blob).toBeInstanceOf(Blob);
+    expect(result.blob.size).toBeGreaterThan(0);
+    expect(result.objectUrl).toMatch(/^blob:/);
+    expect(created).toContain(result.objectUrl);
+    expect(result.fileName).toBe('mashup.webm');
+    URL.revokeObjectURL(result.objectUrl!);
+    expect(net.calls).toEqual([]); // the Recording stays in the browser
+    net.assertNoMediaData();
+  });
+});
+
+describe('M4: source scan of src/share/recorder.ts and src/ui/sharePanel.ts', () => {
+  const files = ['src/share/recorder.ts', 'src/ui/sharePanel.ts'];
+  const entries = Object.entries(sources).map(([p, text]) => [p.replace('../', ''), text] as const);
+  const stripComments = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const code = (f: string): string => stripComments(entries.find(([p]) => p === f)![1]);
+  const FORBIDDEN: Array<[string, RegExp]> = [
+    ['fetch', /\bfetch\s*\(/],
+    ['XMLHttpRequest', /XMLHttpRequest/],
+    ['WebSocket', /WebSocket/],
+    ['sendBeacon', /sendBeacon/],
+    ['EventSource', /EventSource/],
+    ['importScripts', /importScripts/],
+    ['navigator.share', /navigator\s*(\??\.|\[)\s*['"]?(share|canShare)\b/],
+    ['http(s) URL', /https?:\/\//i],
+  ];
+
+  it('scans both files', () => {
+    for (const f of files) expect(entries.some(([p]) => p === f)).toBe(true);
+  });
+
+  it.each(FORBIDDEN)('uses no %s', (_name, pattern) => {
+    const offenders = files.filter((f) => pattern.test(code(f)));
     expect(offenders).toEqual([]);
   });
 });
