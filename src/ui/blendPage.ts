@@ -122,7 +122,31 @@ export interface BlendPage {
 }
 
 /** Builds the blend UI inside `root`. Task 7.2: Blender, transition controls, playback, three views. */
-export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): BlendPage {
+/** Audio functions blendPage uses. Tests inject fakes; the defaults are the real browser ones. */
+export interface BlendPageAudioDeps {
+  decodeClipAudio: typeof decodeClipAudio;
+  detectSeparateAudioFile: typeof detectSeparateAudioFile;
+  createDetector: typeof createWorkerDetector;
+  /** True when the browser can decode audio and run the detector worker. */
+  audioSupported: () => boolean;
+}
+
+function browserAudioSupported(): boolean {
+  return typeof Worker !== 'undefined' && typeof OfflineAudioContext !== 'undefined';
+}
+
+export function createBlendPage(
+  root: HTMLElement,
+  getSizes: () => VideoSizes,
+  audioDeps: Partial<BlendPageAudioDeps> = {},
+): BlendPage {
+  const audio: BlendPageAudioDeps = {
+    decodeClipAudio,
+    detectSeparateAudioFile,
+    createDetector: createWorkerDetector,
+    audioSupported: browserAudioSupported,
+    ...audioDeps,
+  };
   root.innerHTML = MARKUP;
   root.style.display = 'none';
   const q = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
@@ -156,6 +180,8 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
   // Failure messages per Clip (5.6). `showToken` invalidates audio runs of an earlier show() or clear().
   const audioMessages: Record<ClipId, string | null> = { A: null, B: null };
   let showToken = 0;
+  // Per-slot request generation: every analyseAudio call takes the next number, and only the latest one may apply.
+  const audioGeneration: Record<ClipId, number> = { A: 0, B: 0 };
   let proposed: TransitionSettings | null = null;
   let defaults: TransitionSettings | null = null;
   let settings: TransitionSettings | null = null;
@@ -454,11 +480,6 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
       });
   }
 
-  /** True when the browser can decode audio and run the detector worker. False under Node tests (fake DOM). */
-  function audioSupported(): boolean {
-    return typeof Worker !== 'undefined' && typeof OfflineAudioContext !== 'undefined';
-  }
-
   function showAudioMessages(): void {
     const text = [audioMessages.A, audioMessages.B].filter((m): m is string => m !== null).join(' ');
     if (text) tempoPanel.showMessage(text);
@@ -471,21 +492,22 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
    * the File is read with arrayBuffer() and the samples go to a Web Worker, never to the network.
    */
   async function analyseAudio(id: ClipId, file: File, separate: boolean): Promise<void> {
+    const generation = ++audioGeneration[id];
     const c = id === 'A' ? origA : origB;
     if (!c) return;
     const token = showToken;
     const label = `Clip ${id}`;
     audioMessages[id] = null;
-    if (!audioSupported()) {
+    if (!audio.audioSupported()) {
       audioMessages[id] = `Audio analysis is not available in this browser, so ${label} stays on the motion estimate.`;
       showAudioMessages();
       return;
     }
     showAudioMessages();
-    const detector = createWorkerDetector();
+    const detector = audio.createDetector();
     let outcome: AudioOutcome;
     try {
-      outcome = await (separate ? detectSeparateAudioFile : decodeClipAudio)(file, label, { detector });
+      outcome = await (separate ? audio.detectSeparateAudioFile : audio.decodeClipAudio)(file, label, { detector });
     } catch (e) {
       outcome = {
         status: 'failed',
@@ -496,6 +518,8 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     } finally {
       detector.dispose?.();
     }
+    // A newer request for this slot owns the messages, hasAudio and tempo; a stale one changes nothing.
+    if (generation !== audioGeneration[id]) return;
     if (token !== showToken || c !== (id === 'A' ? origA : origB)) return;
     if (outcome.status === 'failed') {
       // The separate-audio-file input is shown by the panel while the Clip has no audio estimate (15.1).
