@@ -8,11 +8,13 @@ import {
   SCALING_TIE_MARGIN,
   SPEED_SCALE_MAX,
   SPEED_SCALE_MIN,
+  TEMPO_TOLERANCE,
   type ClipTempoView,
   type WorkingTempo,
 } from './tempoTypes';
 
 type ClipId = 'A' | 'B';
+type OctaveInterpretation = WorkingTempo['interpretationA'];
 
 /** Candidates closer than this (BPM) count as the same value. */
 const DUPLICATE_BPM = 0.05;
@@ -25,6 +27,8 @@ interface Participant {
   confidence: number;
   /** Clip_BPM plus its Octave_Alternatives (none for a manual Clip). */
   values: number[];
+  /** Octave exponent k of each entry of alues (0 = Clip_BPM, 1 = x2, -1 = /2). */
+  ks: number[];
 }
 
 interface Candidate {
@@ -33,6 +37,8 @@ interface Candidate {
   exact: boolean;
   scaleA: number;
   scaleB: number;
+  interpretationA: OctaveInterpretation;
+  interpretationB: OctaveInterpretation;
   total: number;
   confidence: number;
 }
@@ -43,23 +49,27 @@ function participant(id: ClipId, v: ClipTempoView): Participant | null {
   }
   const c = v.clipBpm;
   const values = [c];
+  const ks = [0];
   if (v.source !== 'manual') {
-    for (const alt of [c * 2, c / 2]) {
-      if (alt >= MOTION_BPM_MIN && alt <= MOTION_BPM_MAX) values.push(alt);
+    for (const [alt, k] of [[c * 2, 1], [c / 2, -1]] as const) {
+      if (alt >= MOTION_BPM_MIN && alt <= MOTION_BPM_MAX) {
+        values.push(alt);
+        ks.push(k);
+      }
     }
   }
   const confidence = v.confidence !== null && Number.isFinite(v.confidence) ? v.confidence : 0;
-  return { id, bpm: c, confidence, values };
+  return { id, bpm: c, confidence, values, ks };
 }
 
-/** The element of `values` closest to `w` in log distance. */
-function tempoValue(p: Participant, w: number): number {
-  let best = p.values[0];
-  let bestD = Math.abs(Math.log(w / best));
-  for (const v of p.values) {
-    const d = Math.abs(Math.log(w / v));
+/** Index into `values` of the element closest to `w` in log distance (first wins ties). */
+function nearestIndex(p: Participant, w: number): number {
+  let best = 0;
+  let bestD = Math.abs(Math.log(w / p.values[0]));
+  for (let i = 1; i < p.values.length; i++) {
+    const d = Math.abs(Math.log(w / p.values[i]));
     if (d < bestD) {
-      best = v;
+      best = i;
       bestD = d;
     }
   }
@@ -67,7 +77,22 @@ function tempoValue(p: Participant, w: number): number {
 }
 
 function scaleFor(p: Participant | null, w: number): number {
-  return p ? w / tempoValue(p, w) : 1;
+  return p ? w / p.values[nearestIndex(p, w)] : 1;
+}
+
+/** Octave exponent of the interpretation scaleFor uses at `w` (0 without a participant). */
+function interpretationFor(p: Participant | null, w: number): OctaveInterpretation {
+  return p ? (p.ks[nearestIndex(p, w)] as OctaveInterpretation) : 0;
+}
+
+/**
+ * Interpretation in the fallback (scales are 1): the one whose BPM matches `w` within
+ * TEMPO_TOLERANCE, otherwise 0 (the clip's own tempo).
+ */
+function fallbackInterpretation(p: Participant | null, w: number | null): OctaveInterpretation {
+  if (!p || w === null || !(w > 0)) return 0;
+  const i = nearestIndex(p, w);
+  return Math.abs(Math.log(w / p.values[i])) <= TEMPO_TOLERANCE ? (p.ks[i] as OctaveInterpretation) : 0;
 }
 
 function feasible(s: number): boolean {
@@ -111,6 +136,8 @@ function buildCandidates(parts: Participant[], a: Participant | null, b: Partici
       exact: exacts.length > 0,
       scaleA,
       scaleB,
+      interpretationA: interpretationFor(a, bpm),
+      interpretationB: interpretationFor(b, bpm),
       total: totalOf(scaleA, scaleB),
       confidence: Math.max(...g.map((r) => r.confidence)),
     };
@@ -133,6 +160,8 @@ function result(partial: Partial<WorkingTempo>): WorkingTempo {
     origin: 'none',
     scaleA: 1,
     scaleB: 1,
+    interpretationA: 0,
+    interpretationB: 0,
     totalScaling: 0,
     derivedFrom: null,
     warning: null,
@@ -151,12 +180,16 @@ function fallback(
   computedB: number,
   reason: 'override' | 'higher-confidence-clip',
   clip: ClipId | null,
+  pa: Participant | null,
+  pb: Participant | null,
 ): WorkingTempo {
   return result({
     bpm,
     origin: 'fallback',
     scaleA: 1,
     scaleB: 1,
+    interpretationA: fallbackInterpretation(pa, bpm),
+    interpretationB: fallbackInterpretation(pb, bpm),
     totalScaling: 0,
     derivedFrom: reason === 'override' ? 'user' : clip,
     warning: 'out-of-range',
@@ -190,11 +223,13 @@ export function selectWorkingBpm(
         origin: 'override',
         scaleA: sa,
         scaleB: sb,
+        interpretationA: interpretationFor(pa, override),
+        interpretationB: interpretationFor(pb, override),
         totalScaling: totalOf(sa, sb),
         derivedFrom: 'user',
       });
     }
-    return fallback(override, sa, sb, 'override', null);
+    return fallback(override, sa, sb, 'override', null, pa, pb);
   }
 
   // 3. No Clip participates (13.10).
@@ -219,6 +254,8 @@ export function selectWorkingBpm(
       origin: 'auto',
       scaleA: pick.scaleA,
       scaleB: pick.scaleB,
+      interpretationA: pick.interpretationA,
+      interpretationB: pick.interpretationB,
       totalScaling: pick.total,
       derivedFrom,
     });
@@ -228,5 +265,5 @@ export function selectWorkingBpm(
   const nearest = [...candidates].sort((x, y) => x.total - y.total || compareTie(x, y))[0];
   const [first, second] = parts;
   const higher = second.confidence > first.confidence ? second : first; // A when equal
-  return fallback(higher.bpm, nearest.scaleA, nearest.scaleB, 'higher-confidence-clip', higher.id);
+  return fallback(higher.bpm, nearest.scaleA, nearest.scaleB, 'higher-confidence-clip', higher.id, pa, pb);
 }

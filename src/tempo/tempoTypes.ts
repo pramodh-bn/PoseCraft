@@ -75,6 +75,14 @@ export interface WorkingTempo {
   /** Speed_Scale_A. */
   scaleA: number;
   scaleB: number;
+  /**
+   * Octave exponent k in {-1, 0, 1} of the interpretation of each clip's beat view that matches
+   * the Working_BPM (x2 = 1, /2 = -1). 0 for exact matches, manual clips and absent clips.
+   * In the fallback (scales 1) it is the interpretation whose BPM is within TEMPO_TOLERANCE of
+   * the Working_BPM, else 0.
+   */
+  interpretationA: -1 | 0 | 1;
+  interpretationB: -1 | 0 | 1;
   totalScaling: number;
   derivedFrom: 'A' | 'B' | 'both' | 'user' | null;
   /** Carries the computed scales for display. */

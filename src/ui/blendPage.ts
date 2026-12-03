@@ -1,4 +1,4 @@
-import { scaleClip, toOutputFrames } from '../blend/timeScale';
+import { scaleClip } from '../blend/timeScale';
 import { Blender, BlendError, FitConstraintError, TransitionLengthError } from '../blend/blender';
 import { MAX_TRANSITION_LENGTH } from '../blend/constants';
 import { SKELETON_BONES } from '../blend/skeleton';
@@ -7,14 +7,13 @@ import { DEFAULT_TRANSITION_LENGTH } from '../extract/cutPointSearch';
 import { estimateMotionTempo } from '../extract/motionTempo';
 import {
   BEAT_AWARE_DEFAULT,
-  beatIntervalFrames,
   findBarBoundaryCut,
   findBeatAwareCut,
   type BeatAwareResult,
-  type ClipBeats,
   type CutReport,
 } from '../extract/beatPhase';
 import type { ClipTempo } from '../tempo/tempoTypes';
+import { buildBeatInputs, type BeatInputs } from '../tempo/beatInputs';
 import { createWorkerDetector, decodeClipAudio, detectSeparateAudioFile, type AudioOutcome } from '../audio/audioBeat';
 import { buildTempoPanelModel, mountTempoPanel, NO_BEAT_MESSAGE, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
 import {
@@ -330,18 +329,10 @@ export function createBlendPage(
   }
 
   /** Beats of both Clips in the frames of the scaled Clips, or null when a Clip has no Tempo_Source. */
-  function beatInputs(): { beatsA: ClipBeats; beatsB: ClipBeats; intervalFrames: number } | null {
+  function beatInputs(): BeatInputs | null {
     if (!origA || !origB) return null;
     const model = buildTempoPanelModel(tempoInput());
-    const va = model.a.view;
-    const vb = model.b.view;
-    const bpm = model.pair.working.bpm;
-    if (va.source === 'none' || vb.source === 'none' || bpm === null) return null;
-    return {
-      beatsA: { beatFrames: toOutputFrames(va.beatTimes, curScaleA) },
-      beatsB: { beatFrames: toOutputFrames(vb.beatTimes, curScaleB) },
-      intervalFrames: beatIntervalFrames(bpm),
-    };
+    return buildBeatInputs(model.a.view, model.b.view, model.pair.working, curScaleA, curScaleB);
   }
 
   function reportLine(label: string, r: CutReport): string {
