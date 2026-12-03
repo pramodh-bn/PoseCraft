@@ -64,7 +64,7 @@ Rules that apply to every stage:
   - [x] 1.8 Checkpoint - the owner reviews and merges the setup pull request
     - Ask the owner to review the setup pull request and merge it into `dev` before M1 starts. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 2. Stage M1: beat alignment
+- [x] 2. Stage M1: beat alignment
   - [x] 2.1 Create the M1 branch from `dev`
     - Create `feature/mashup-m1-beat-alignment` from the current `dev`
     - _Requirements: 8.4_
@@ -294,11 +294,11 @@ Rules that apply to every stage:
     - Open a pull request from `feature/mashup-m1-beat-alignment` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 8.3, 11.3, 42.6_
 
-  - [~] 2.40 Checkpoint - the owner reviews the M1 show-me check
+  - [x] 2.40 Checkpoint - the owner reviews the M1 show-me check
     - Ask the owner to read `show-me/M1.md`, answer the open items (hand counts, the 3-pair judgement, the audio clips), and merge the M1 pull request into `dev` before M2 starts. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 3. Stage M2: Frankenstein figure and comparison view
-  - [~] 3.1 Create the M2 branch from `dev`
+  - [x] 3.1 Create the M2 branch from `dev`
     - Create `feature/mashup-m2-frankenstein-figure` from the current `dev`, after the M1 pull request is merged
     - _Requirements: 8.4_
 
