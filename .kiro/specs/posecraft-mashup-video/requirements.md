@@ -14,7 +14,7 @@ This spec is new. Its requirements are numbered from 1 within this document. The
 
 - **Cross-cutting (All stages):** Requirements 1 to 11 and Requirement 42.
 - **Stage M1, beat alignment:** Requirements 12 to 23, Requirement 47 (GPU extraction) and Requirement 48 (trim long clips).
-- **Stage M2, figure styles and comparison view:** Requirements 24 to 26 and Requirement 43.
+- **Stage M2, figure styles and comparison view:** Requirements 24 to 26, Requirement 43, Requirement 49 (in-between frames) and Requirement 50 (fuller hands and feet).
 - **Stage M3, audio crossfade:** Requirements 27 to 32 and Requirement 44 (Spooky beat).
 - **Stage M4, share video:** Requirements 33 to 36, Requirement 45 (recording centred on the cut) and Requirement 46 (record from here).
 - **Stage M5, packaging:** Requirements 37 to 41.
@@ -27,8 +27,9 @@ This spec is new. Its requirements are numbered from 1 within this document. The
 4. Cut order 4: audio beat detection and the crossfade between clip audio (part of Stage M3). The motion-driven generated beat stays.
 5. Cut order 5: faster extraction with the GPU delegate (Requirement 47). The CPU delegate stays.
 6. Cut order 6: trimming of long clips before analysis (Requirement 48). Without trimming, the whole clip is analysed, as before.
+7. Cut order 7: fuller hands and feet on the Skeleton_Figure (Requirement 50). The simple hand and foot bones of Requirement 43.2 stay. Requirement 49 is Must for tonight's release and is not in the cut order.
 
-**Release plan (owner decisions of 3 December).** The owner decided, in the owner's words: "the sound still doesn't sound spooooky like scary", "And remember I also asked the sound to be a lot more spookier", "for long videos it takes a really long time to process the frames. is there a way to fix that?" and "So, the video download cut the video, say if A is long clip and B is long clip, sometimes only A clip is shown and only last few seconds has B clip, What is needed to make them look uniform?". The owner then chose "Live check first, then one release with: [Spooky beat as default (Classic kept), Centre the recording on the cut, GPU for faster frame processing, Add a 'Record from here' button, Trim long clips before analysis (bigger change)]". This reverses the earlier owner answer "Not now" on a spookier sound. Requirements 44 to 48 record these five items. The owner checks the live site for the current release first. All five items then reach `main` in one release before the official close, Friday 4 December 2026, 2:00 PM PT (Requirement 39.5).
+**Release plan (owner decisions of 3 December).** The owner decided, in the owner's words: "the sound still doesn't sound spooooky like scary", "And remember I also asked the sound to be a lot more spookier", "for long videos it takes a really long time to process the frames. is there a way to fix that?" and "So, the video download cut the video, say if A is long clip and B is long clip, sometimes only A clip is shown and only last few seconds has B clip, What is needed to make them look uniform?". On the evening of 3 December the owner reported jumpy transitions and chose to draw in-between poses at the display refresh rate (Requirement 49), and asked to see fingers and toes on the skeleton, answered with fuller drawn hands and feet for tonight (Requirement 50). Real finger tracking with RTMW is deferred until after the RTMW spike in `spikes/rtmw.md`. The owner then chose "Live check first, then one release with: [Spooky beat as default (Classic kept), Centre the recording on the cut, GPU for faster frame processing, Add a 'Record from here' button, Trim long clips before analysis (bigger change)]". This reverses the earlier owner answer "Not now" on a spookier sound. Requirements 44 to 48 record these five items. The owner checks the live site for the current release first. All five items then reach `main` in one release before the official close, Friday 4 December 2026, 2:00 PM PT (Requirement 39.5).
 
 The following are never cut and are tagged Must: the motion-based tempo estimate, manual tempo, the generated beat, and the Frankenstein figure. The Frankenstein figure stays available as one of three figure styles after Requirement 43 adds the Skeleton figure.
 
@@ -123,6 +124,17 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 - **Minimum_Clip_Length**: The shortest video that the Mashup_App accepts, 3 seconds (proposed, open question 17).
 - **Trim_Window**: The span of a source video that is kept when the video is longer than the Analysis_Length: the last Analysis_Length of Clip A or the first Analysis_Length of Clip B.
 - **Trimmed_Clip**: A Clip that holds only the Trim_Window of its source video. In every requirement of this spec, "Clip" means the Trimmed_Clip when trimming applies. The time 0 of a Trimmed_Clip is the start of its Trim_Window.
+- **Bone_Direction, Bone_Length, Hip_Screen_Position, Drawing_Area, Keep_Inside_Margin**: These terms have the definitions given in the blend-test-page Glossary and the blend-test-page requirements that use them.
+- **Playback_Time**: The exact playback position of the Output_Timeline in seconds, taken from the playback clock, which is not rounded to a Pose_Frame.
+- **Display_Refresh_Rate**: The rate at which the browser calls the draw callback (`requestAnimationFrame`) on the user's display, for example 60 Hz or 120 Hz.
+- **Neighbour_Frames**: The two Pose_Frames of one view whose times are the nearest at or before and at or after the Playback_Time. The lower Neighbour_Frame is the one at or before, and the upper is the one at or after.
+- **Interpolation_Fraction**: The share of the time between the two Neighbour_Frames that has passed at the Playback_Time, from 0 (at the lower frame) to 1 (at the upper frame).
+- **Interpolated_Pose**: The pose drawn at a Playback_Time that lies between two Pose_Frames, built by the rules of Requirement 49.2.
+- **Frame_Readout**: The on-screen display of the current frame number.
+- **Draw_Budget**: The longest allowed time for drawing all visible views once per refresh, 8 milliseconds on the owner's machine (proposed, open question 25).
+- **Recording_Frame_Rate**: The frame rate at which the Recorder captures the canvas, 60 frames per second (Requirement 49.9).
+- **Hand_Figure**: The drawn hand of the Skeleton_Figure of Requirement 50: a palm and five fingers. **Foot_Figure**: The drawn foot of the Skeleton_Figure: the arch bones and five toes.
+- **Drawn_Detail**: Hand, finger, foot and toe shapes that the Mashup_App draws from the wrist, elbow, ankle, heel and toe points, and that no tracker measures.
 
 ## Requirements
 
@@ -803,6 +815,55 @@ The following are never cut and are tagged Must: the motion-based tempo estimate
 10. THE Output_Timeline of a trimmed pair SHALL be at most 2 times the Analysis_Length divided by 0.85 long, which is the Analysis_Length of each Clip at the lowest Speed_Scale of the Speed_Scale_Range, and Requirement 45 SHALL centre the Record_Window of at most 20 seconds on the Transition_Start within that Output_Timeline.
 11. THE M1 Show_Me_Check SHALL record the extraction time of one source video longer than the Analysis_Length with and without trimming, measured on the owner's machine.
 
+## Stage M2 addendum: Smooth playback and fuller hands and feet
+
+### Requirement 49: In-between frames at the display refresh rate (Stage M2, Must for tonight's release)
+
+**User Story:** As a user, I want the dancer to move smoothly between the sampled poses, so that the blend and the cut do not look jumpy.
+
+**Reason (recorded decision).** The owner said "The transitions are still a bit jumpy, we have to make it a bit smooth" and "i think the transition jumps are because there are less frames, is there a way you can increase the number of frames to make the transitions realistic, the jumpiness is throughout and I am guessing that is because of not having enough frames per second". The owner then answered "okay option 1.", which is to draw in-between poses at the Display_Refresh_Rate. The Pose_Frames are sampled at the Sample_Rate, which is lower than the Display_Refresh_Rate. This requirement changes drawing only.
+
+#### Acceptance Criteria
+
+1. WHILE playback runs, THE Mashup_App SHALL draw every view (the A view, the B view, the blend view and every view of the Comparison_View) once per Display_Refresh_Rate callback from the Interpolated_Pose at the Playback_Time of that callback.
+2. WHEN the Playback_Time lies between two Neighbour_Frames, THE Mashup_App SHALL build the Interpolated_Pose by rotating each Bone_Direction from the lower Neighbour_Frame to the upper Neighbour_Frame by the Interpolation_Fraction along the shorter arc, using the same direction-rotation rule as the Blender, and SHALL NOT average two Bone_Directions that point in opposite directions.
+3. IF two Bone_Directions of one Bone in the Neighbour_Frames are opposite within 1 degree, THEN THE Mashup_App SHALL use the Bone_Direction of the nearer Neighbour_Frame for that Bone, so that the result is defined and deterministic.
+4. THE Interpolated_Pose SHALL keep the Bone_Length of every Bone equal to the Reference_Length used by the Skeleton, within Length_Tolerance of blend-test-page Requirement 12.1.
+5. THE Mashup_App SHALL interpolate the root (hip) position and the Hip_Screen_Position linearly by the Interpolation_Fraction.
+6. WHILE playback is paused, or WHEN the user moves the scrub control, THE Mashup_App SHALL show the exact Pose_Frame at the selected position and SHALL NOT show an Interpolated_Pose.
+7. WHEN the Interpolation_Fraction is 0 or 1, THE Interpolated_Pose SHALL equal the matching Neighbour_Frame within Identity_Tolerance of blend-test-page Requirement 13.1.
+8. IF either Neighbour_Frame is an Unfilled_Frame, THEN THE Mashup_App SHALL mark the Interpolated_Pose as an Unfilled_Frame, SHALL show it under the Unfilled_Frame marking of blend-test-page, and SHALL draw the pose of the nearer Neighbour_Frame without interpolation.
+9. THE Depth_Cue (Requirement 43.9), the facing cue and the Hip_Bounce placement (Requirement 43.10) SHALL use the Interpolated_Pose and the Playback_Time, so that no cue steps at a Pose_Frame boundary, and THE Median_Hip_Y of Requirement 43.13 SHALL stay computed from the Pose_Frames and not from Interpolated_Poses.
+10. THE Frame_Readout SHALL keep displaying the integer Pose_Frame number, which is the nearest Pose_Frame to the Playback_Time.
+11. WHILE the Recorder records, THE Recorder SHALL capture the blend view canvas at the Recording_Frame_Rate of 60 frames per second, and THE Mashup_App SHALL draw the recorded view from the Interpolated_Pose at each captured frame.
+12. IF the browser rejects a canvas capture at 60 frames per second, THEN THE Recorder SHALL record at the highest rate that the browser accepts, from 30 frames per second downward, and THE Mashup_App SHALL display the rate in use before the recording starts.
+13. THE Mashup_App SHALL take the Playback_Time of every view, of the Generated_Beat, of the clip audio and of the Recorder from the same playback clock, so that the drawn pose and the sound stay in sync within 1 frame at the Sample_Rate.
+14. THE Mashup_App SHALL change no Pose_Frame, no Blend_Frame, no output of the Blender, no Tempo_Estimate, no Working_BPM, no Speed_Scale and no Cut_Point_Search result, because the Interpolated_Pose affects drawing only.
+15. WHILE playback runs, THE Mashup_App SHALL complete the drawing of all visible views within the Draw_Budget at each Display_Refresh_Rate callback.
+16. IF the drawing of one refresh exceeds the Draw_Budget for 30 consecutive callbacks, THEN THE Mashup_App SHALL draw the views other than the blend view at the Sample_Rate without interpolation and SHALL display that it did so.
+17. FOR ALL Playback_Time values inside the Output_Timeline, THE Mashup_App SHALL produce the same Interpolated_Pose for the same Pose_Frames on every run (deterministic).
+18. THE Mashup_App SHALL keep the Hard_Cut view of the Comparison_View as a cut: the Interpolated_Pose SHALL NOT blend across the switch from Clip A to Clip B in that view.
+
+### Requirement 50: Fuller hands and feet on the Skeleton_Figure (Stage M2, Cuttable cut order 7)
+
+**User Story:** As a user, I want to see fingers and toes on the skeleton, so that the figure looks more vivid.
+
+**Reason (recorded decision).** The owner asked "is there a way I can see the fingers of toes and hands as well in the skeletans? That would become more vivid". For tonight the answer is fuller drawn hands and feet. Real finger tracking with RTMW is deferred until after the RTMW spike in `spikes/rtmw.md`.
+
+#### Acceptance Criteria
+
+1. THE Skeleton_Figure SHALL draw each Hand_Figure as a palm with five fingers, where each finger has joint segments drawn as bone shapes (a metacarpal and phalanges) with a knuckle knob at each joint.
+2. THE Skeleton_Figure SHALL draw each Foot_Figure with five toes and the arch bones, as bone shapes with knobbed ends.
+3. THE Mashup_App SHALL orient each Hand_Figure from the tracked wrist and elbow points, and each Foot_Figure from the tracked ankle, heel and toe points, of the Pose_Frame or Interpolated_Pose being drawn.
+4. THE Mashup_App SHALL display a note that the fingers and toes are drawn and not tracked, and that they do not move on their own.
+5. THE Mashup_App SHALL keep every part of the Hand_Figure and the Foot_Figure inside the Drawing_Area under the Keep_Inside_Margin, by the rule of Requirement 43.8.
+6. THE Hand_Figure and the Foot_Figure SHALL follow the Depth_Cue of Requirement 43.9, with the depth of each shape taken from its parent wrist or ankle joint.
+7. THE Mashup_App SHALL draw the Hand_Figure and the Foot_Figure in the Skeleton_Figure style only, and SHALL keep the Frankenstein_Figure and the Stick_Figure unchanged.
+8. THE Hand_Figure and the Foot_Figure SHALL use no image asset, no copied artwork and no likeness of any studio character, as Requirement 43.3 states for the Skeleton_Figure.
+9. THE Drawn_Detail SHALL change no Pose_Frame, no Blend_Frame, no joint position, no output of the Blender, no Tempo_Estimate, no Working_BPM, no Speed_Scale and no Cut_Point_Search result, because the Drawn_Detail affects drawing only.
+10. THE Mashup_App SHALL produce the same Drawn_Detail for the same Pose_Frames on every run (deterministic).
+11. WHERE the Requirement 50 work is cut (cut order 7), THE Skeleton_Figure SHALL keep the simple hand and foot bones of Requirement 43.2.
+
 ## Open questions for the owner
 
 Status key: **Answered** means the owner has answered. **Open** means no answer is recorded.
@@ -833,3 +894,5 @@ Status key: **Answered** means the owner has answered. **Open** means no answer 
 22. **Record window near the end of the output. Open.** Proposed: follow the owner's rule, so a cut near the end gives a Record_Window shorter than 20 seconds with less of Clip B (Requirement 45.8). The alternative is to move the start earlier to keep 20 seconds. Which do you prefer?
 23. **Minimum_Recording_Length. Open.** Proposed value: 1 second for Record_From_Here (Requirement 46.4).
 24. **Release tag. Open.** Has `v1.0.0` already been created? If yes, the proposed tag of the final release is the next free patch version, `v1.0.1` (Requirement 39.6).
+25. **Draw_Budget. Open.** Proposed: 8 milliseconds for all visible views per refresh on the owner's machine, and a fallback after 30 slow callbacks (Requirement 49.15 and 49.16). Is this acceptable?
+26. **Real finger and toe tracking. Open.** Deferred until after the RTMW spike in `spikes/rtmw.md`. No requirement covers tracked fingers yet. Do you want one after the spike?

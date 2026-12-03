@@ -1124,7 +1124,7 @@ Generators reuse blend-test-page's existing `test/poseGenerator.ts` Pose_Generat
 **Required acceptance checks versus optional property tests, consistent with blend-test-page's practice.** Following the pattern already established in `posecraft-blend-test-page/tasks.md` (property-based tests are optional `*` sub-tasks of a checkpoint task, run after the page works end-to-end), this spec's eventual `tasks.md` is expected to place:
 
 - **Required for each stage's checkpoint:** the stage's own show-me check (Requirement 11), the example-based/integration/smoke tests in the table below, and the error-handling messages in the Error Handling table above, since these directly gate what the owner reviews.
-- **Optional, sub-tasks of each stage's checkpoint:** the 19 property-based tests listed under Correctness Properties, each tagged with its Feature/Property comment, each using fast-check at a minimum of 100 iterations, mirroring blend-test-page's own `9.1`–`9.n` optional sub-task structure.
+- **Optional, sub-tasks of each stage's checkpoint:** the 26 property-based tests listed under Correctness Properties (Properties 1 to 19) and under "Final release changes" (Properties 20 to 26), each tagged with its Feature/Property comment, each using fast-check at a minimum of 100 iterations, mirroring blend-test-page's own `9.1`–`9.n` optional sub-task structure.
 
 **Example-based and integration tests (required), by stage:**
 
@@ -1201,3 +1201,286 @@ The owner's answer to Open Question 10 is to provide both options. Requirement 3
 ### Decision 7: Release_Tag name (DECIDED: `v1.0.0`)
 
 The owner's answer to Open Question 12 is `v1.0.0`. Requirement 39.2 names the Release_Tag `v1.0.0`. The tag is created on the merge commit of `dev` into `main`, and that merge still happens only on the owner's go-ahead (see "Release approach").
+
+
+## Final release changes (Requirements 44 to 50, Dec 3)
+
+This section designs the five owner-chosen release items (Spooky beat, centred recording, Record from here, GPU extraction, trimming) plus smooth playback and fuller hands and feet. It was written against the current code in `src/audio`, `src/share`, `src/extract`, `src/ui` and `src/blend`. All items ship in one release after the owner checks the live site (Requirement 39.5). Everything here is drawing, audio or loading behaviour. No Pose_Frame, Blender output, Tempo_Estimate, Working_BPM, Speed_Scale or Cut_Point_Search result changes (43.18, 49.14, 50.9).
+
+Constants (each a single named export so the open owner tolerances stay one-line edits): `ANALYSIS_LENGTH_SECONDS = 15`, `MIN_CLIP_SECONDS = 3`, `MAX_RECORDING_SECONDS = 20`, `MIN_RECORDING_SECONDS = 1`, `DRAW_BUDGET_MS = 8`, `DRAW_BUDGET_STREAK = 30`, `CAPTURE_RATES = [60, 30, 25, 20, 15]`, `BEAT_PEAK_LIMIT = 10^(-1/20) ≈ 0.891`, GPU_Tolerance values from Open Question 21.
+
+### Build order and file ownership
+
+Each group owns its files. No two parallel tasks edit the same file. `blendPage.ts`, `main.ts`, `index.html` and `styles.css` are shared by several items, so all their edits go into one final wiring task.
+
+| Group | Owns (new or edited) | Items |
+|---|---|---|
+| G1 audio | `src/audio/spookySchedule.ts` (new), `src/audio/spookyVoices.ts` (new), `src/audio/generatedBeat.ts`, `src/ui/audioPanel.ts`, `src/audio/audioBeat.ts` (trimmed slice) | 44 |
+| G2 share | `src/share/recordWindow.ts` (new), `src/share/captureRate.ts` (new), `src/share/recorder.ts`, `src/ui/sharePanel.ts` | 45, 46, 49.11, 49.12 |
+| G3 extract | `src/extract/trimWindow.ts` (new), `src/extract/delegateCompare.ts` (new), `src/extract/poseExtractor.ts`, `scripts/compareDelegates.mjs` (new) | 47, 48 |
+| G4 draw | `src/blend/interpolatePose.ts` (new), `src/ui/playback.ts`, `src/ui/drawBudget.ts` (new), `src/ui/projection.ts` (fractional depth cue), `src/ui/skeletonFigure.ts` | 49, 50 |
+| G5 wiring (last, one task) | `src/ui/blendPage.ts`, `src/main.ts`, `index.html`, `src/styles.css` | all |
+
+Within a group, the pure file comes first and its test runs before the browser-facing file is edited. Test files are per group (`test/spooky*.test.ts`, `test/recordWindow.test.ts`, `test/trimWindow.test.ts`, `test/interpolatePose.test.ts`, and so on), so test files do not collide either.
+
+```mermaid
+flowchart LR
+    P1[Pure parts in parallel: spookySchedule, recordWindow, captureRate, trimWindow, delegateCompare, interpolatePose, playback, drawBudget, hands and feet] --> P2
+    P2[Browser parts in parallel: spookyVoices + generatedBeat + audioPanel, recorder + sharePanel, poseExtractor, projection] --> W[G5 wiring: blendPage, main, index.html, styles]
+    W --> S[Show-me, GPU comparison run, trimmed-clip timing, owner live check, release]
+```
+
+### Requirement 44: Spooky beat (G1)
+
+**Style state (44.1, 44.2, 44.15, 44.17).** `type BeatStyle = 'spooky' | 'classic'` lives in `audioPanel.ts`. The panel markup gains `<select id="sel-beat-style">` (options Spooky, Classic; Spooky selected on load) with a label, so it is keyboard-operable with a visible focus ring. `#audio-beat-line` shows "Beat style: Spooky". `#audio-beat-note` reads "A generated spooky drum loop with a drone, made in your browser. It is not a song or a full mix." for Spooky and keeps today's text for Classic. On change during playback the panel calls `handle.stop()`, rebuilds the schedule for the new style and calls `startGeneratedBeat(..., host.frameSeconds(), { style })`. This is one synchronous stop and start inside the 200 ms bound, in phase because the schedule is a function of output time.
+
+**One shared grid (44.9, 44.10).** `buildBeatSchedule` in `beatSchedule.ts` is not changed. Both styles use its kick, clap and hi-hat events, so those times are identical by construction. Only the voices differ.
+
+**Layer events (`spookySchedule.ts`, pure).** `buildSpookyLayer(workingBpm, gridEvents, totalLengthSeconds)` returns `LayerEvent[]`:
+
+```ts
+type LayerEvent =
+  | { timeSeconds: number; kind: 'chord'; chord: 0 | 1 | 2 | 3; durationSeconds: number }
+  | { timeSeconds: number; kind: 'bell'; chord: 0 | 1 | 2 | 3 };
+```
+
+- `first` is the time of the first `kick` in the grid. `bar = 4 * 60 / workingBpm`.
+- Bar `n` starts at `first + n * bar`. A `chord` event is emitted at every even bar: chord index `floor(n / 2) % 4`, `durationSeconds = 2 * bar`. A `bell` event is emitted at every bar with `n % 4 === 0`, with the chord current at that bar. Events at or after `totalLengthSeconds` are dropped.
+- Drone_Chord_Pattern (Open Question 19), root as a MIDI note and a minor triad `[0, 3, 7]` above it, except Em which is also minor: A minor root 45, D minor root 50, A minor root 45, E minor root 52. Frequency is `440 * 2^((midi - 69) / 12)`. All drone and bell pitches are chord tones (44.11).
+- The function has no random input, so event times and pitches are identical on every run (44.16). `buildStyledSchedule(style, ...)` returns the grid for Classic and the grid plus layer, sorted by time, for Spooky.
+
+**Voice recipes (`spookyVoices.ts`).** Each voice takes `(ctx, when, rig, ...)` and uses only oscillators and noise.
+
+| Voice | Recipe (values proposed, Open Question 20) |
+|---|---|
+| Kick (44.4) | Sine oscillator. `frequency` 120 Hz at `when`, exponential ramp to 45 Hz by `when + 0.15`. Gain 0.95 at `when`, exponential ramp to 0.001 by `when + 0.5`. Oscillator stops at `when + 0.55`. The `accent-kick` uses the same recipe at gain 1.0. |
+| Clap (44.5) | Seeded noise buffer, band-pass 1500 Hz, Q 1.2. Same three quick repeats and tail as the Classic clap envelope. Dry level 0.8, plus a send of 0.5 into the reverb. A second voice of the same recipe at `when + 30 / workingBpm` (half a beat) at 40 percent of the first level, also sent to the reverb. |
+| Hi-hat (44.6) | Seeded noise through a high-pass at 8000 Hz (20 ms tick, level 0.25) mixed with the same noise through a band-pass at 3200 Hz, Q 10 (12 ms click, level 0.08). Dry only, no reverb send, no repeat. |
+| Drone (44.7) | Per chord: a sawtooth on the root and one on the root detuned +7 cents, through a low-pass at 400 Hz; a sine one octave below the root; and sines on the third and fifth, each at 0.35 of the root level. Chord gain 0.22. At a chord event the new voices ramp in over 0.25 s while the previous chord ramps out over 0.25 s, and every oscillator is stopped at `when + durationSeconds + 0.3`. A chord is started once and holds, so there is no retrigger inside its 2 bars and no gap at the change. |
+| Bell (44.8) | Two sine oscillators at the chord root MIDI + 24 (for A minor, 440 Hz). Oscillator 2 is detuned +12 cents. One 5 Hz sine LFO with gain 20 feeds the `detune` AudioParam of both oscillators (pitch wobble of plus or minus 20 cents). Gain 0 to 0.3 in 5 ms, exponential decay to 0.001 by `when + 3`. Sent to the reverb at 0.6. |
+
+**Seeded noise (44.16).** `mulberry32(seed)` fills the buffers. The clap and hi-hat noise buffer uses seed `0x5eed00ff`, 0.5 s long. Classic keeps `Math.random()` and its sound (44.3).
+
+**Reverb with ConvolverNode (44.5).** `createReverbImpulse(ctx)` builds a stereo `AudioBuffer` of `1.5 * sampleRate` frames. Channel 0 uses seed `0x5eed0001`, channel 1 seed `0x5eed0002`. Sample `i` is `noise * (1 - i / N)^2.5`, so the tail decays to zero at 1.5 s. A `ConvolverNode` with `normalize = true` loads it. No impulse file is read.
+
+**Rig and master limiter (44.12, 44.13, 44.14).** `createSpookyRig(ctx, destination)` builds, per bus: `input` gain (dry voices) and `reverbSend` gain, both into the `ConvolverNode` path and the dry path, then a `DynamicsCompressorNode` (threshold -6 dB, knee 0, ratio 20, attack 0.003, release 0.1), then a `WaveShaperNode` whose curve is `0.891 * tanh(x)`, then the existing bus `GainNode`, then `destination`. The shaper keeps the output strictly below 0.891, which is -1 dBFS, so the Beat_Peak_Limit holds whatever the voices sum to. `startGeneratedBeat` uses the page master gain as `destination`, so volume, mute and the recording tap (`openRecordingTap`) apply to both styles. `dropBus` ramps the final bus gain to 0 in 10 ms and disconnects it, which silences drone, reverb tail and repeat together (44.14, well inside 100 ms). `rig.dispose()` also stops live drone and bell oscillators.
+
+**Scheduler change (`generatedBeat.ts`).** `GeneratedBeatOptions` gains `style?: BeatStyle` (default `'classic'`, so existing calls and tests are unchanged). `scheduleDrum` takes a voice set chosen by style. For Spooky, `chord` and `bell` events pass through the same lookahead loop. On `place()` (start and `seekTo`) the player also starts the chord that is current at the position (binary search for the last `chord` event at or before it, remaining duration only), so a seek into the middle of a chord is not silent. `renderBeatSchedule` gains a `style` argument for offline rendering.
+
+**Timing tests (32.3, 44.10).** (1) Pure: for each style, `buildStyledSchedule` on the sample pair's schedule inputs gives kick, clap and hi-hat events equal to the Classic ones, and the beat-jump check of Requirement 32.1 passes for both. (2) Offline: the existing `OfflineAudioContext` render harness renders four bars per style and finds the kick attack by threshold. It must be within 1 ms of the scheduled time. (3) Peak: a 16-bar offline Spooky render at the Working_BPM that `estimateMotionTempo` returns for the sample clip files has a peak at or below 0.891. The BPM is read from the estimator in the test. No BPM literal is written, per the no-invented-tempo rule. (4) The drone, reverb tail and repeat are silent 100 ms after `stop()` in an offline render that stops mid-bar.
+
+### Requirements 45 and 46: Record window (G2, wiring)
+
+**Pure functions (`recordWindow.ts`).**
+
+```ts
+export interface RecordWindow {
+  startSeconds: number;
+  endSeconds: number;
+  beforeCutSeconds: number;      // seconds of the window before the Transition_Start (>= 0)
+  afterTransitionSeconds: number; // seconds of the window after the Transition_Window end (>= 0)
+}
+export function centredRecordWindow(
+  outputSeconds: number, transitionStartSeconds: number, transitionEndSeconds: number,
+  maxSeconds = MAX_RECORDING_SECONDS,
+): RecordWindow;
+export function fromHereRecordWindow(
+  outputSeconds: number, positionSeconds: number,
+  maxSeconds = MAX_RECORDING_SECONDS, minSeconds = MIN_RECORDING_SECONDS,
+): { window: RecordWindow; tooShort: boolean };
+export function recordWindowGradient(w: RecordWindow, outputSeconds: number): string;
+```
+
+- Centred (45.1, 45.2): if `outputSeconds <= max`, the window is `[0, outputSeconds]`. Otherwise `start = max(0, transitionStart - max / 2)` and `end = min(start + max, outputSeconds)`. A cut near the start therefore gives a shorter Clip A share (45.7), and a cut near the end gives a shorter Clip B share (45.8). The owner's rule is followed as written. Open Question 22 records the alternative.
+- Record from here (46.2, 46.4): `start = position`, `end = min(position + max, outputSeconds)`, `tooShort = (end - start) < minSeconds`.
+- The page snaps `start` to the nearest frame (`Math.round(start * 30) / 30`), which keeps 45.6 within one frame.
+- `recordWindowGradient` returns a CSS gradient layer (a band along the bottom of the track) for the scrub bar. It is pure string building, tested on a sample.
+
+**Display (45.3, 45.4, 46.3).** `mountSharePanel` host gains `transitionStartSeconds()`, `transitionEndSeconds()`, `positionSeconds()` and `onWindowChange(w: RecordWindow | null)`. `refresh()` computes both windows and writes `#share-window-readout`: "Record window 12.0 s to 32.0 s (20.0 s): 10.0 s before the cut, 10.0 s after the transition". While Record_From_Here is the relevant control it shows the from-here window instead, and the readout is updated at the playback position. `refresh()` is a few arithmetic operations. The page calls it on every setting, scale or trim change and, while no recording runs and playback is playing, at most every 100 ms from the animation tick, so the 200 ms bound holds. `onWindowChange` lets the wiring task paint `recordWindowGradient` on the scrub bar next to the existing `transitionWindowGradient` (two background layers in one `scrubEl.style.background`).
+
+**Record from here control (46.1, 46.4 to 46.6).** The share markup gains `<button id="btn-record-here">Record from here</button> ` next to Record. It is disabled, with a note stating the 1-second minimum, when `tooShort`. While recording, `setBusy` disables Record, Record from here, the format picker and the cut controls (33.9, 46.6). Progress, download, cancel, errors, format report and checks are the existing code paths, shared through one `startRecording(window, container)` function that both buttons call.
+
+**Recorder seeks playback (45.5, 33.2).** `RecorderOptions` gains `window?: { startSeconds: number; endSeconds: number }`. When given, `lengthMs = (end - start) * 1000` and `maxMs = min(lengthMs, MAX_RECORDING_MS)`, and the verification length is the same value (36.2). `restartPlayback` becomes `(startSeconds: number) => void`. `start()` still starts the `MediaRecorder` first and then calls `restartPlayback(window.startSeconds)`. The page implementation (`restartForRecording`) does `audioPanel.pause(); playback = play(scrub(playback, Math.round(startSeconds * 30))); audioPanel.play(startSeconds)`. The audio panel seeks the generated beat or clip audio to that position, so the sound is in phase (28.8). Without `window`, the old behaviour (start at 0, `outputLengthSeconds`) is kept, so existing recorder tests are unchanged.
+
+### Requirement 47: GPU delegate with CPU fallback (G3, wiring)
+
+`createPoseLandmarker(onDelegate?)` in `poseExtractor.ts` keeps its return type `Promise<PoseLandmarker>`, so existing callers still compile.
+
+```ts
+export type Delegate = 'GPU' | 'CPU';
+export interface DelegateInfo { delegate: Delegate; fallbackCause: string | null }
+
+export async function createPoseLandmarker(onDelegate?: (i: DelegateInfo) => void): Promise<PoseLandmarker> {
+  const fileset = await FilesetResolver.forVisionTasks(WASM_PATH);
+  const make = (delegate: Delegate) => PoseLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: MODEL_PATH, delegate }, runningMode: 'VIDEO', numPoses: 1 });
+  try {
+    const lm = await make('GPU');
+    onDelegate?.({ delegate: 'GPU', fallbackCause: null });
+    return lm;
+  } catch (e) {
+    const cause = e instanceof Error && e.message ? e.message : String(e);
+    const lm = await make('CPU');            // a CPU failure rejects as before (Requirement 4.6)
+    onDelegate?.({ delegate: 'CPU', fallbackCause: cause });
+    return lm;
+  }
+}
+```
+
+- The GPU delegate uses the same locally served model and WASM files, so no new file and no request that carries video or landmark data (47.7, 2).
+- A GPU delegate can initialise and still fail on the first frame. `main.ts` handles that: if extraction throws before the first frame is done (`processed === 0`) and the delegate was GPU, it closes the landmarker, creates a CPU landmarker (`createPoseLandmarker` with a `forceCpu` option) and continues, with the same fallback message and the browser's error text (47.2).
+- **Message (47.3).** The slot status line gets a prefix for the whole extraction: `Clip A (GPU): 12 / 300 frames processed` or `Clip A (CPU, GPU unavailable: <cause>): 12 / 300 frames processed`. The delegate is shown as soon as extraction starts, and the fallback text replaces it as soon as the fallback happens.
+- **Comparison (47.4, 47.5).** `delegateCompare.ts` is pure: `compareLandmarkSets(gpu, cpu)` returns mean 2D difference, 95th-percentile 2D difference and mean world difference over frames where both delegates detected a pose, and `withinGpuTolerance(result)` checks 0.01, 0.03 and 0.03 m. `scripts/compareDelegates.mjs` runs both delegates on one owner clip in headless Edge (the clip stays uncommitted), prints the comparison and the extraction time of each delegate for `show-me/M1.md`. The BPM comparison calls `estimateMotionTempo` on both outputs and checks the 3 percent Tempo_Tolerance.
+- **Samples (47.6).** `loadSample` and `public/samples/*.json` are not touched.
+
+### Requirement 48: Trim long clips (G3, wiring)
+
+**Pure window (`trimWindow.ts`).**
+
+```ts
+export interface TrimInfo {
+  startSeconds: number; endSeconds: number; sourceSeconds: number; trimmed: boolean;
+}
+export function trimWindow(role: 'A' | 'B', sourceSeconds: number,
+  analysis = ANALYSIS_LENGTH_SECONDS, min = MIN_CLIP_SECONDS): TrimInfo | { rejected: string };
+```
+
+- `sourceSeconds < min` returns `{ rejected }` (48.7). The wiring task shows "Clip A: <file> is 2.1 s long. The minimum is 3 s." and keeps the previous Clip (`beginSlot` clears the slot first today. The wiring task checks the length before `beginSlot` so the previous Clip is kept).
+- Clip A with `sourceSeconds > analysis`: `[source - analysis, source]`. Clip B with `sourceSeconds > analysis`: `[0, analysis]`. Otherwise `[0, source]`, `trimmed = false` (48.1 to 48.3).
+
+**Where the trim happens (48.4).** `Pose_Extractor.extract(video, onProgress, range?)` gains `range?: { startSeconds: number; endSeconds: number }`. With a range, `total = floor((end - start) * SAMPLE_RATE)` and each tick seeks to `start + i / SAMPLE_RATE`, so only the needed seconds are seeked and run through MediaPipe. That is at most 450 frames, inside the 15 * 30 + 1 bound. MediaPipe timestamps use `i / SAMPLE_RATE` (not the source time), so they stay strictly increasing from 0 for each landmarker. Without a range the behaviour is unchanged. Time 0 of the Trimmed_Clip is `startSeconds` of the source.
+
+**Playback offset of the original video (48.5).** The page draws figures, so no video element plays. The only original-video playback is audio. `ClipFiles` is extended in the wiring task with `trims: Record<ClipSlot, TrimInfo | null>`. `audioPanel.setClipFile(id, file, offsetSeconds = 0)` decodes the whole file as before and starts the buffer source at `offsetSeconds` (`AudioBufferSourceNode.start(when, offset)`). `audioBeat.ts` runs the Beat_Detector on the samples from `offset * sampleRate` to `end * sampleRate` only, so beat times are already in Trimmed_Clip time. Sample Clips have no trim.
+
+**UI note (48.6).** `index.html` gets `<div id="trim-note-a">` and `<div id="trim-note-b">` next to the status lines. `main.ts` writes the note right after `loadVideo` resolves, before extraction starts: "Clip A trimmed: using 41.2 s to 56.2 s of a 56.2 s video" or "Clip A: whole video used (9.1 s, not trimmed)". Sample slots write "Sample clip, not trimmed" (48.9).
+
+**Interaction with the Fit_Constraint and tempo.** Each Trimmed_Clip is an ordinary `Clip` of 90 to 450 frames. The Fit_Constraint, the 3 to 90 transition bounds, `clipTooShortErrors` and `findCutPoint` read only `clip.frames.length`, so nothing changes. The 3-second minimum equals the 90 usable frames the motion estimator needs, so an accepted video can always get a tempo estimate or an honest `none`. The scaled Output_Timeline of a trimmed pair is at most 2 * 15 / 0.85 = 35.3 s (48.10). The recording window of Requirement 45 then centres 20 s on the cut inside it. Speed_Scale selection, `scaleClip` and the Working_BPM rule run on the trimmed clips unchanged.
+
+### Requirement 49: In-between frames at the refresh rate (G4, wiring)
+
+**Pure pose interpolation (`src/blend/interpolatePose.ts`).**
+
+```ts
+export function interpolatePose(a: PoseFrame, b: PoseFrame, t: number): PoseFrame;
+export function poseAt(
+  frames: PoseFrame[], sources: FrameSource[], position: number, breakIndex?: number,
+): { pose: PoseFrame; unfilled: boolean };
+```
+
+`interpolatePose` clamps `t` to `[0, 1]` and returns `a` at `t = 0` and `b` at `t = 1` (49.7). Otherwise:
+
+1. The root (`pelvis`) joint and `hipScreen` are linearly interpolated (49.5).
+2. The skeleton is rebuilt from the root in the Blender's bone order (parents before children). For each Bone, `dA = boneDirection(a, bone)`, `dB = boneDirection(b, bone)`, `axis = chooseRotationAxis(dA, dB, null)`, `d = rotateDirection(dA, dB, t, axis)`. No previous axis is carried, so the function is stateless and deterministic (49.17).
+3. If `dA` and `dB` are opposite within 1 degree (angle at least `π - π/180`), `d` is the direction of the nearer neighbour (`t < 0.5 ? dA : dB`, the lower frame on a tie). Opposite directions are therefore never averaged (49.2, 49.3). A zero-length direction uses the other frame's direction.
+4. The Bone length is `(1 - t) * lenA + t * lenB`. `child = parent + d * length`. For Blend_Frames both lengths are the Reference_Length, so the result keeps the Reference_Length. For the raw A and B views it follows the two frames, which is continuous at both ends and removes length steps (49.4).
+
+`poseAt` converts a fractional position to `i0 = floor(position)`, `i1 = min(i0 + 1, n - 1)`, `t = position - i0`. If either neighbour is `'unfilled'`, it returns the nearer neighbour without interpolation and `unfilled = true` (49.8). With `breakIndex` (the Hard_Cut view, set to the first Clip B frame), `i1 === breakIndex` holds frame `i0`, so the picture changes by a cut and never blends across the switch (49.18).
+
+**Where it plugs in.** Every view draws `poseAt(...)` of its own frame array: the A view and B view use the clip, the blend view interpolates between consecutive Blend_Frames (no re-blending), and the three Comparison_View panels use their arrays, with `breakIndex` for the Hard_Cut panel. `blendPage.draw()` and `drawCompare()` replace `playback.frame` with the fractional position. The Skeleton, Frankenstein and Stick renderers take a `PoseFrame` already, so they are not changed by this item. `computeDepthCue` gains `computeDepthCueAt(frames, sources, position, previous)`, which lerps the Smoothed_Depth of frames `i0` and `i1` before ordering and sizing, so widths and darkening do not step at a frame boundary (49.9). Hip_Bounce is `poseAt(...).pose.hipScreen.y - medianHipY`; `medianHipY` still comes from the Pose_Frames only. The wiring task applies the same lerp-of-two-evaluations pattern to the facing cue, after reading `computeFacing`'s signature.
+
+**Fractional playback time (`playback.ts`, 49.6, 49.10, 49.13).** `PlaybackState` keeps its integer `frame` and `carryMs`. New pure exports:
+
+- `playbackPosition(s)`: `s.frame + (s.playing ? s.carryMs / MS_PER_FRAME : 0)`, clamped to `[0, length - 1]`. Paused or scrubbed state has `carryMs = 0`, so it is an exact integer and shows the exact Pose_Frame (49.6).
+- `nearestFrame(s)`: `round(playbackPosition(s))`. The Frame_Readout and the scrub bar value use it (49.10).
+- `followClock(s, seconds)`: replaces `followAudioClock` from `blendPage.ts`. `position = seconds * 30`, `frame = floor(position + 1e-6)`, `carryMs = (position - frame) * MS_PER_FRAME`. At the last frame it stops, as `advance` does.
+- `viewPositionA(position, clipA)` and `viewPositionB(position, clipB, settings)`: the fractional versions of `viewFrameIndexA` and `viewFrameIndexB` (same clamps). The integer functions stay.
+- `pause()` snaps `frame` to `nearestFrame` so a paused picture is an exact Pose_Frame. For existing states with `carryMs = 0` it is unchanged.
+
+**Audio clock drives it (49.13).** While sound plays, `tick` already reads `audioPanel.clockSeconds()` and now calls `followClock`, so the fractional position comes from the audio clock. Without sound, `advance` carries the fraction from the wall clock. The recorder, generated beat and clip audio take their positions from the same state, so picture and sound stay within one 30 fps frame. While playing, the animation tick draws every refresh (the state is a new object every tick), and while paused it draws only when `dirty`.
+
+**Recording at 60 fps (49.11, 49.12).** `CAPTURE_FPS` becomes the result of `chooseCaptureRate(tryRate, CAPTURE_RATES)` in `captureRate.ts`: it returns the first candidate for which `tryRate(rate)` succeeds (`canvas.captureStream(rate)` does not throw and yields a video track, whose tracks are stopped again), or `null`. The share panel probes once at mount and when the canvas is ready, shows "Recording at 60 frames per second" in `#share-fps` before recording starts, and passes `captureFps` to `createRecorder`. The recorded canvas is the blend view, drawn from the Interpolated_Pose each refresh.
+
+**Draw budget (49.15, 49.16).** `drawBudget.ts` is a small pure class: `record(durationMs): boolean` counts consecutive callbacks above `DRAW_BUDGET_MS` and returns true (degraded) once the count reaches `DRAW_BUDGET_STREAK`; any callback within budget resets the count, and `reset()` clears degraded mode on a new pair. `tick` times `draw()` with `performance.now()`. When degraded, the views other than the blend view are drawn at the integer Sample_Rate frame (`Math.floor(position)`, redrawn only when it changes), the blend view stays interpolated, and `#draw-budget-note` says so.
+
+### Requirement 50: Fuller hands and feet (G4, wiring)
+
+`skeletonFigure.ts` already draws a palm with four stroked fingers and a foot with three toe strokes. The change replaces both with bone-shaped parts inside the existing `drawHand` and `drawFoot` functions. Nothing else in the file changes, and the Frankenstein and Stick renderers are not touched (50.7).
+
+- **Hand_Figure (50.1).** Origin at the wrist, direction `u` from elbow to wrist (the existing orientation), normal `n`. A palm block of length `0.05 * scale`. Five digits fanned at fixed angles `[-0.95 (thumb), -0.42, -0.14, 0.14, 0.42]` rad from `u`, the thumb starting at the side of the palm. Each finger has a metacarpal and three phalanges (the thumb a metacarpal and two phalanges), segment lengths from a fixed table (for example index `[0.020, 0.016, 0.011, 0.009]` times `scale`), each drawn with `shaft(...)` and a `circle(...)` knuckle knob at each joint. Each joint bends by a fixed relaxed curl (0.10 rad per joint, toward the palm side), so the hand looks natural and never changes between runs (50.10).
+- **Foot_Figure (50.2).** Origin at the ankle, direction from heel to toe. Three arch bones (metatarsals) between the heel and the toe point as slim shafts with knob ends, and five toes, each of two phalanges with knob ends, big toe thickest, fanned by small fixed angles. The existing heel and toe bones and knobs stay.
+- **Orientation (50.3).** Both use the already-projected wrist, elbow, ankle, heel and toe points of the pose being drawn, and so follow Interpolated_Poses automatically.
+- **Keep inside (50.5).** The existing `keepInside` reserves `0.13 * scale + 4` px around each wrist and `0.07 * scale + 4` around each toe. The new shapes are limited to a reach of `0.125 * scale` from the wrist and `0.065 * scale` from the toe point, so `keepInside` is not edited. The stub-canvas test (Property 18) covers it.
+- **Depth cue (50.6).** The hand is drawn inside the forearm Bone's step, so it already uses that style. The Foot_Figure is drawn in the Toe Bone's step using the style of the shin Bone, the Bone that ends at the ankle, so both shapes take their depth from the wrist or ankle joint.
+- **Note (50.4).** `#figure-note` (wiring task) shows "Fingers and toes are drawn, not tracked. They do not move on their own." while the Skeleton figure is selected.
+- **Cut order 7 (50.11).** If cut, only the `drawHand` and `drawFoot` edits are reverted.
+
+### Test plan per requirement
+
+| Requirement | Test | Kind |
+|---|---|---|
+| 44.1, 44.2, 44.15, 44.17 | Beat_Style select defaults to Spooky, has a label, shows the active style, restarts in phase on change (fake DOM and fake context) | Example |
+| 44.3 | Classic schedule and `scheduleDrum` output unchanged (existing tests still pass, offline render hash of one bar equals the stored value) | Example |
+| 44.4 to 44.8, 44.11 | Offline render of each voice: kick start and end frequency, clap repeat at half a beat and 40 percent, drone chord frequencies are chord tones, bell pitch is root + 24 semitones | Integration |
+| 44.9, 44.10, 44.16 | Property 24, plus the beat-jump check of 32.3 for both styles | Property, example |
+| 44.12 | Accent kick uses the Spooky kick; volume and mute change the master gain for both styles | Example |
+| 44.13 | 16-bar Spooky offline render peak at or below 0.891, BPM read from the estimator on the sample file | Integration |
+| 44.14 | Offline render stopped mid-bar is silent 100 ms later | Integration |
+| 44.18 | Owner listening judgement in `show-me/M3.md` | Manual |
+| 45.1 to 45.8, 46.2, 46.4 | Property 20, plus examples: cut near start, cut near end, output of exactly 20 s | Property, example |
+| 45.3, 45.4, 46.3 | Readout text and `recordWindowGradient` on fixed inputs; readout updates after a settings change | Example |
+| 45.5, 33.2 | Recorder with a fake `MediaRecorder` and fake clock: `restartPlayback` is called with the window start after `start()`, the stop timer equals the window length | Example |
+| 46.1, 46.5, 46.6 | Record from here button state (disabled when too short, all record controls disabled while recording) | Example |
+| 47.1 to 47.3, 47.7 | `createPoseLandmarker` with a stubbed `PoseLandmarker.createFromOptions`: GPU first, CPU after a GPU rejection with the cause passed on, CPU rejection propagates; a no-`fetch` assertion in the Existing_Network_Test | Example |
+| 47.4, 47.5 | `compareLandmarkSets` on synthetic offsets (pure example); `scripts/compareDelegates.mjs` run on an owner clip, result in `show-me/M1.md` | Example, manual |
+| 47.6 | Sample flow test unchanged | Example |
+| 48.1 to 48.4, 48.10 | Property 23 | Property |
+| 48.5 | `extract` with a range on a fake video: seeks start at `range.start`, count equals the frame bound; `setClipFile` offset reaches `start(when, offset)` | Example |
+| 48.6 to 48.9 | Trim note text for trimmed, untrimmed and sample slots; rejection of a 2-second video keeps the previous Clip | Example |
+| 48.11 | Extraction time with and without trimming on one long owner video, in `show-me/M1.md` | Manual |
+| 49.1, 49.5, 49.6, 49.8, 49.18 | `poseAt` examples: root and hip lerp, paused exact frame, unfilled neighbour, Hard_Cut break | Example |
+| 49.2, 49.3, 49.4, 49.7, 49.17 | Properties 21 and 22 | Property |
+| 49.9, 49.10, 49.13 | Property 25, plus depth-cue continuity example across a frame boundary | Property, example |
+| 49.11, 49.12 | Property 26; recorder passes the chosen rate to `captureStream` | Property, example |
+| 49.15, 49.16 | `DrawBudget` example: 29 slow callbacks do not degrade, the 30th does, one fast callback resets | Example |
+| 50.1 to 50.3, 50.5, 50.6 | Stub-canvas test: five digits per hand, five toes per foot, every point inside the area (Property 18 extended), widths follow the depth cue | Example |
+| 50.4, 50.7 | Note text shown for Skeleton only; Frankenstein and Stick draw calls unchanged | Example |
+| 50.9, 50.10 | Same frame drawn twice gives the same recorded path calls; pose data not mutated | Example |
+| 2 | Existing_Network_Test run once with a Spooky beat started and once with a recording made from a window | Integration |
+
+### Correctness Properties for the final release changes
+
+The pure parts of this release have clear input and output behaviour, so they get property tests. Voices, canvas drawing, the GPU delegate and `MediaRecorder` use the example and integration tests above. These properties continue the numbering of the Correctness Properties section above, and the tag format and 100-iteration minimum are the same.
+
+### Property 20: Record window bounds and centring
+
+*For any* output length greater than 0 and any Transition_Start and Transition_Window end inside it, the centred Record_Window has `0 <= start < end <= outputSeconds` and a length of at most 20 seconds. When the output is not longer than 20 seconds it is the whole timeline. When the output is longer than 20 seconds and the Transition_Start is at least 10 seconds from both ends, it holds 10 seconds before the Transition_Start and 20 seconds in total, within one frame (1/30 s). *For any* position, the from-here window starts at the position and ends at the smaller of position + 20 and the output length, and is marked too short exactly when it is under 1 second.
+
+**Validates: Requirements 45.1, 45.2, 45.6, 45.7, 45.8, 46.2, 46.4**
+
+### Property 21: Interpolation returns the exact neighbours and keeps bone lengths
+
+*For any* two Pose_Frames, `interpolatePose` at `t = 0` equals the first frame and at `t = 1` equals the second within Identity_Tolerance. *For any* two frames and any `t` in `[0, 1]`, the length of every Bone in the result equals `(1 - t)` times its length in the first frame plus `t` times its length in the second, within Length_Tolerance, so frames with equal Reference_Lengths keep that length at every `t`.
+
+**Validates: Requirements 49.2, 49.4, 49.7**
+
+### Property 22: Interpolation never averages opposite directions
+
+*For any* two Pose_Frames and any `t` in `[0, 1]`, every Bone direction in the result is a unit vector. When the two directions of a Bone are not opposite within 1 degree, the result lies on the shorter arc between them (the angle from the first plus the angle to the second equals the angle between the two, within floating-point tolerance). When they are opposite within 1 degree, the result equals the direction of the nearer frame (the first on a tie), never a vector near zero. Calling the function twice on the same input gives identical output.
+
+**Validates: Requirements 49.2, 49.3, 49.17**
+
+### Property 23: Trim window bounds
+
+*For any* source length of at least 3 seconds, the window of Clip A ends at the source length and the window of Clip B starts at 0. Each window lies inside `[0, source]`, is at most 15 seconds long, and is the whole source when the source is at most 15 seconds. The number of frames extracted from it at 30 frames per second is at most 15 * 30 + 1. *For any* source shorter than 3 seconds, the result is a rejection.
+
+**Validates: Requirements 48.1, 48.2, 48.3, 48.4, 48.7**
+
+### Property 24: Spooky schedule uses the Classic grid and a fixed chord layer
+
+*For any* Working_BPM, Clip beat times and timeline length, the kick, clap and hi-hat events of the Spooky schedule equal those of the Classic schedule exactly. Chord events are spaced `2 * 4 * 60 / bpm` seconds apart, the chord index cycles A minor, D minor, A minor, E minor, bell events fall on every fourth bar start, every pitch is a chord tone of its chord, and building the schedule twice gives identical output.
+
+**Validates: Requirements 44.7, 44.8, 44.9, 44.10, 44.11, 44.16**
+
+### Property 25: Fractional playback position agrees with the frame readout
+
+*For any* valid playback state, `playbackPosition` lies in `[0, length - 1]`, `floor(playbackPosition) == frame` unless the state is at the last frame, and `nearestFrame` is within 0.5 of the position. *For any* state that is paused or just scrubbed, the position is an exact integer. *For any* audio-clock time inside the timeline, `followClock` gives a position equal to `seconds * 30` within 1e-6.
+
+**Validates: Requirements 49.6, 49.10, 49.13**
+
+### Property 26: Capture rate choice
+
+*For any* subset of the candidate rates 60, 30, 25, 20 and 15 that the browser accepts, `chooseCaptureRate` returns the first accepted candidate in that order, and returns null when the subset is empty.
+
+**Validates: Requirements 49.11, 49.12**
+
+**Property count.** The design now has 26 correctness properties: Properties 1 to 19 above and Properties 20 to 26 here. Each is one fast-check test with at least 100 runs and the tag **Feature: posecraft-mashup-video, Property {number}: {property title}**. Generators for Properties 21 and 22 reuse `test/poseGenerator.ts` and add a case that builds frames with opposite Bone directions on purpose.
