@@ -510,12 +510,12 @@ Rules that apply to every stage:
     - Assert the repository has a `LICENSE` file that states MIT
     - _Requirements: 4.1, 4.2, 7.1, 7.2, 28.6, 41.1, 42.2, 42.5_
 
-  - [-] 6.5 Write show-me/M5.md
+  - [x] 6.5 Write show-me/M5.md
     - List the public app URL, the public repository URL, the Release_Tag `v1.0.0`, the location of the description and Kiro write-up, and the location of the demo video
     - Record which cut items were applied. Add empty "clean-browser check" and "blend-test-page task 8" sections that task 6.10 fills in
     - _Requirements: 11.1, 11.2, 41.2, 41.3_
 
-  - [ ] 6.6 Run all checks and open the M5 pull request
+  - [-] 6.6 Run all checks and open the M5 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m5-packaging` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
