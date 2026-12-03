@@ -1,14 +1,14 @@
 # PoseCraft
 
-Upload two dance clips and get a short, beat-matched video of a patchwork "Frankenstein" figure dancing from one clip into the other, with music, ready to download and share.
+Upload two dance clips and get a short video of a dancing skeleton (or a patchwork Frankenstein figure) moving from one clip into the other, cut on the beat where the tempos allow, with a beat generated from the moves, ready to download and share.
 
 PoseCraft is a Frankenstein-category project: a chimera of three stitched technologies, pose extraction, motion blending and a beat generated from the dancer's moves.
 
-**Primary user:** aspiring TikTok stars and other short-form dance creators who want to try a transition between two routines in seconds. Choreographers are a secondary user.
+**Primary user:** aspiring TikTok stars (the owner's words: "wanna be TikTok stars") and other short-form dance creators who want to try a transition between two routines in seconds. Choreographers are a secondary user. The owner named the primary user on Dec 2, recorded in the `posecraft-mashup-video` requirements.
 
 **Live demo (GitHub Pages):** https://pramodh-bn.github.io/PoseCraft/
 
-This is the address of the GitHub Pages site. It has not been checked in a clean browser yet. That check is part of stage M5.
+This is the address of the GitHub Pages site. GitHub Pages builds and deploys this site from the `main` branch. The live-site check is recorded in `.kiro/specs/posecraft-mashup-video/show-me/M5.md`.
 
 ## Quick start
 
@@ -54,7 +54,7 @@ Everything runs in the browser. No video, audio or landmark data leaves the devi
 
 ## Browser support
 
-Recording needs `MediaRecorder`. Where it is missing, the Record control is hidden and the page says so. Chrome, Edge and Firefox can offer WebM and MP4 depending on version. Safari records MP4 only.
+Recording needs `MediaRecorder`. Where it is missing, the Record control is hidden and the page says so. The page offers whichever of WebM and MP4 the browser can record, and says which one it produced. Recording was tested in Edge (both formats). Other browsers were not tested; Safari is expected to offer MP4 only.
 
 ## Known limits
 
@@ -69,7 +69,7 @@ The project was built spec first with Kiro.
 
 - **Specs** in `.kiro/specs`: `posecraft-blend-test-page` (the original blend page) and `posecraft-mashup-video` (beat alignment, figure, audio, sharing and packaging). Each has requirements, design and tasks.
 - **Steering** in `.kiro/steering`: the hard constraints (no network request carries video, audio or landmark data, no copyrighted music, no invented tempo, speed scale 0.85 to 1.15).
-- **Hooks** in `.kiro/hooks`: type-check on `.ts` save, and the tracking check when `clips/`, `.kiro/` or `.gitignore` change.
+- **Hooks** in `.kiro/hooks`: type-check when a `.ts` file is saved, and the tracking check when `.gitignore` is saved.
 - **Show-me checks** in `.kiro/specs/posecraft-mashup-video/show-me`: one note and screenshot per stage, reviewed by the owner before the stage counts as done.
 - **Branches:** each stage is built on its own `feature/` branch and merged into `dev` by pull request after review.
 
