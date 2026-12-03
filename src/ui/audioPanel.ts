@@ -83,8 +83,8 @@ export const AUDIO_PANEL_MARKUP = `
       </select>
     </label>
     <label>Volume <input id="rng-audio-volume" type="range" min="0" max="100" step="1" value="80" /></label>
-    <label><input id="chk-audio-mute" type="checkbox" /> Mute</label>
-    <label><input id="chk-accents" type="checkbox" checked /> Accent kicks on the dancer's movement accents</label>
+    <label class="checkbox-row"><input id="chk-audio-mute" type="checkbox" /> Mute</label>
+    <label class="checkbox-row"><input id="chk-accents" type="checkbox" checked /> Accent kicks on the dancer's movement accents</label>
   </div>
   <div id="audio-active" class="readout"></div>
   <div id="audio-beat-line" class="readout"></div>

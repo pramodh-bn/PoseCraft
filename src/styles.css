@@ -203,3 +203,7 @@ input[type='file'].sample-loaded { color: transparent; width: 9.5rem; }
 .transport .view-switch button[aria-pressed="true"] { outline: 2px solid var(--info); outline-offset: 1px; }
 .transport .view-switch button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .scrub-legend.compare::before { display: none; }
+
+/* Audio panel checkbox rows: checkbox then text on one line, vertically centred. */
+.settings-grid label.checkbox-row { flex-direction: row; align-items: center; gap: 8px; }
+.settings-grid label.checkbox-row input[type="checkbox"]:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
