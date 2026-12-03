@@ -2,7 +2,6 @@
 // Asserts that the owner's clips are ignored, that everything else we care about
 // is not ignored, and that no file under clips/ is tracked.
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,9 +29,11 @@ function isIgnored(path) {
 
 const failures = [];
 
-// 42.3: clips/ and a file inside clips/ are ignored.
-const clipFile = existsSync(resolve(root, 'clips', 'a.mp4')) ? 'clips/a.mp4' : 'clips/example.mp4';
-for (const p of ['clips', clipFile]) {
+// 42.3: clips/ and a file inside clips/ are ignored. The .gitignore rule is the
+// directory-only pattern `clips/`, which git matches against a bare `clips` only
+// when the directory exists on disk. Use the trailing-slash form and a fixed file
+// path inside it so the answer is the same in a fresh worktree without clips/.
+for (const p of ['clips/', 'clips/example.mp4']) {
   if (isIgnored(p)) console.log(`ok   ignored      ${p}`);
   else failures.push(`${p} should be ignored but is not`);
 }

@@ -1,13 +1,15 @@
 // Existing_Network_Test baseline (Requirements 2.1, 2.3, 2.4). Later stages add scenarios here.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installNoNetwork, classifyBody, type NoNetworkHandle } from './noNetwork';
 import { installFakeDom } from './fakeDom';
 import { checkModel, MODEL_PATH } from '../src/extract/modelCheck';
 import { serializeSampleClip } from '../src/extract/sampleClip';
 import type { RawClip } from '../src/extract/poseExtractor';
+import { decodeClipAudio, detectSeparateAudioFile } from '../src/audio/audioBeat';
 import sampleA from '../public/samples/a.json?raw';
 import sampleB from '../public/samples/b.json?raw';
 
+const audioPackages = import.meta.glob('../node_modules/@audio/**/*.js', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const sources = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 let net: NoNetworkHandle | null = null;
@@ -107,6 +109,136 @@ describe('baseline: existing page flows', () => {
       expect(net.calls.every((c) => c.body === null)).toBe(true);
       net.assertNoMediaData();
     });
+  });
+});
+
+describe('M1: tempo flow on the sample pair (Requirements 2.1, 2.3, 2.4)', () => {
+  let dom: ReturnType<typeof installFakeDom>;
+  beforeEach(() => { dom = installFakeDom(); });
+  afterEach(() => { dom.uninstall(); });
+
+  const wait = async (until: () => boolean): Promise<void> => {
+    for (let i = 0; i < 500 && !until(); i++) await new Promise((r) => setTimeout(r, 10));
+  };
+
+  it('runs the estimator and every tempo panel action with only the two sample fetches and no media data', async () => {
+    const files: Record<string, string> = { '/samples/a.json': sampleA, '/samples/b.json': sampleB };
+    net = installNoNetwork({
+      respond: (url) => (url in files ? new Response(files[url], { status: 200 }) : new Response('', { status: 404 })),
+    });
+    vi.resetModules(); // a fresh page, so its panel elements register in this test's fake DOM
+    const main = await import('../src/main');
+    dom.byId('sample-button').dispatch('click');
+    await wait(() => main.state.blendingEnabled);
+    expect(main.state.blendingEnabled).toBe(true);
+
+    // Tempo estimation runs in the background; wait until both Clips show an estimate.
+    await wait(() => /estimate/.test(dom.byId('tempo-a-bpm').textContent) && /estimate/.test(dom.byId('tempo-b-bpm').textContent));
+    expect(dom.byId('tempo-a-bpm').textContent).toMatch(/estimate/);
+    expect(dom.byId('tempo-b-bpm').textContent).toMatch(/estimate/);
+
+    const click = (id: string): void => dom.byId(id).dispatch('click');
+    const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 150)); // beat-aware cut is debounced 100 ms
+
+    // Clip-level tap (two taps), BPM field, x2 and /2.
+    click('tempo-a-tap');
+    click('tempo-a-tap');
+    dom.byId('tempo-a-field').value = '120';
+    click('tempo-a-set');
+    click('tempo-a-x2');
+    click('tempo-a-half');
+    // Beat offset slider and its reset.
+    dom.byId('tempo-b-offset').value = '40';
+    dom.byId('tempo-b-offset').dispatch('input');
+    click('tempo-b-offset-reset');
+    // Pair override: tap, field, x2, /2, bar-boundary cut, reset.
+    click('tempo-pair-tap');
+    click('tempo-pair-tap');
+    dom.byId('tempo-pair-field').value = '100';
+    click('tempo-pair-set');
+    click('tempo-pair-x2');
+    click('tempo-pair-half');
+    click('tempo-bar-cut');
+    click('tempo-pair-reset');
+    await settle();
+
+    expect(dom.byId('tempo-working-bpm').textContent).not.toBe('');
+    expect(net.calls.map((c) => `${c.api} ${c.method} ${c.url}`).sort()).toEqual([
+      'fetch GET /samples/a.json',
+      'fetch GET /samples/b.json',
+    ]);
+    expect(net.calls.every((c) => c.body === null)).toBe(true);
+    net.assertNoMediaData();
+  }, 30000);
+});
+
+describe('M1: audio paths (Requirements 2.1, 2.2, 2.3, 2.4)', () => {
+  const decoded = { samples: new Float32Array(44100 * 4), sampleRate: 44100, durationSeconds: 4 };
+  const result = { bpm: 120, beatTimes: [0.5, 1, 1.5, 2], confidence: 0.9 };
+
+  it('decodeClipAudio decodes and detects locally with no network call', async () => {
+    net = installNoNetwork({ respond: () => new Response('ok') });
+    const seen: Float32Array[] = [];
+    const out = await decodeClipAudio(new File([new Uint8Array(64)], 'clip.mp4', { type: 'video/mp4' }), 'Clip A', {
+      decoder: async () => decoded,
+      detector: { detect: async (s) => { seen.push(s); return result; } },
+    });
+    expect(out.status).toBe('estimate');
+    expect(seen).toHaveLength(1); // the detector got the samples in-process
+    expect(net.calls).toEqual([]);
+    net.assertNoMediaData();
+  });
+
+  it('decodeClipAudio failure path (separate file offered) makes no network call', async () => {
+    net = installNoNetwork({ respond: () => new Response('ok') });
+    const out = await decodeClipAudio(new File([new Uint8Array(8)], 'clip.mp4'), 'Clip B', {
+      decoder: async () => { throw new Error('cannot decode'); },
+      detector: { detect: async () => result },
+    });
+    expect(out).toMatchObject({ status: 'failed', kind: 'decode-failed', offerSeparateFile: true });
+    expect(net.calls).toEqual([]);
+  });
+
+  it('detectSeparateAudioFile (valid, unsupported, undecodable) makes no network call', async () => {
+    net = installNoNetwork({ respond: () => new Response('ok') });
+    const detector = { detect: async () => result };
+    const ok = await detectSeparateAudioFile(new File([new Uint8Array(64)], 'song.wav', { type: 'audio/wav' }), 'Clip A', {
+      decoder: async () => decoded,
+      detector,
+    });
+    const unsupported = await detectSeparateAudioFile(new File([new Uint8Array(8)], 'notes.txt', { type: 'text/plain' }), 'Clip A', { detector });
+    const bad = await detectSeparateAudioFile(new File([new Uint8Array(8)], 'song.mp3', { type: 'audio/mpeg' }), 'Clip A', {
+      decoder: async () => { throw new Error('bad data'); },
+      detector,
+    });
+    expect(ok.status).toBe('estimate');
+    expect(unsupported).toMatchObject({ status: 'failed', kind: 'unsupported-format' });
+    expect(bad).toMatchObject({ status: 'failed', kind: 'decode-failed' });
+    expect(net.calls).toEqual([]);
+    net.assertNoMediaData();
+  });
+});
+
+describe('M1: source scan of src/audio, src/tempo and @audio/beat', () => {
+  const entries = Object.entries(sources).map(([p, text]) => [p.replace('../', ''), text] as const);
+  const stripComments = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const NETWORK = /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|importScripts/;
+
+  it('src/audio and src/tempo exist and are scanned', () => {
+    expect(entries.filter(([p]) => p.startsWith('src/audio/')).length).toBeGreaterThan(0);
+    expect(entries.filter(([p]) => p.startsWith('src/tempo/')).length).toBeGreaterThan(0);
+  });
+
+  it('src/audio and src/tempo use no network API', () => {
+    const offenders = entries.filter(([p, t]) => /^src\/(audio|tempo)\//.test(p) && NETWORK.test(stripComments(t))).map(([p]) => p);
+    expect(offenders).toEqual([]);
+  });
+
+  it('the @audio/* packages in node_modules (the beat detection code that gets bundled) use no network API', () => {
+    const offenders = Object.entries(audioPackages).filter(([, text]) => NETWORK.test(stripComments(text))).map(([p]) => p);
+    const scanned = Object.keys(audioPackages).length;
+    expect(scanned).toBeGreaterThan(5);
+    expect(offenders).toEqual([]);
   });
 });
 

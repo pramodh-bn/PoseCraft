@@ -17,7 +17,7 @@ Rules that apply to every stage:
 
 ## Tasks
 
-- [ ] 1. Shared setup: branch, tracking check, steering, hooks, network-test harness
+- [x] 1. Shared setup: branch, tracking check, steering, hooks, network-test harness
   - [x] 1.1 Create the setup branch from `dev`
     - Create `feature/mashup-setup` from the current `dev`
     - _Requirements: 7.1, 42.1_
@@ -61,20 +61,20 @@ Rules that apply to every stage:
     - Open a pull request from `feature/mashup-setup` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 42.6_
 
-  - [~] 1.8 Checkpoint - the owner reviews and merges the setup pull request
+  - [x] 1.8 Checkpoint - the owner reviews and merges the setup pull request
     - Ask the owner to review the setup pull request and merge it into `dev` before M1 starts. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 2. Stage M1: beat alignment
-  - [~] 2.1 Create the M1 branch from `dev`
+  - [x] 2.1 Create the M1 branch from `dev`
     - Create `feature/mashup-m1-beat-alignment` from the current `dev`
     - _Requirements: 8.4_
 
-  - [~] 2.2 Define tempo types and constants
+  - [x] 2.2 Define tempo types and constants
     - Create `src/tempo/tempoTypes.ts` with `TempoSourceName`, `TempoEstimate`, `ClipTempo`, `ClipTempoView`, `WorkingTempo` (including `fallbackReason` and `fallbackClip`)
     - Put every tolerance in this file: `SPEED_SCALE_MIN`, `SPEED_SCALE_MAX`, `LOW_CONFIDENCE_THRESHOLD`, `SCALING_TIE_MARGIN`, `POSE_TERM_TOLERANCE`, `TEMPO_TOLERANCE`, `MANUAL_BPM_MIN`, `MANUAL_BPM_MAX`, `MOTION_BPM_MIN`, `MOTION_BPM_MAX`, `BEAT_OFFSET_LIMIT_MS`
     - _Requirements: 9.1, 10.1, 12.4, 13.1, 16.5, 18.1, 19.4, 20.7, 23.2_
 
-  - [~] 2.3 Implement the motion tempo estimator (never cut)
+  - [x] 2.3 Implement the motion tempo estimator (never cut)
     - Create `src/extract/motionTempo.ts` with `estimateMotionTempo(clip)` using the FUSED method (ACFenh times COMB) from Spike 1
     - Build the Joint_Speed_Signal from the hip, knee and wrist joints relative to the pelvis, skip Unfilled_Frames, and return BPM in 60 to 180, beat times, Accent_Points (peaks and sharp slowdowns), Confidence (`0.5 * stability + 0.5 * margin`) and source `'motion estimate'`
     - Return `null` for Clips under 90 usable frames or a flat signal
@@ -82,7 +82,7 @@ Rules that apply to every stage:
     - Use no audio and no constant BPM
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9_
 
-  - [~] 2.4 Write example tests for the motion tempo estimator
+  - [x] 2.4 Write example tests for the motion tempo estimator
     - Run the estimator on `public/samples/a.json` and `public/samples/b.json`: BPM in 60 to 180, Confidence in 0 to 1, beat times ascending, repeat call gives an identical result
     - Check that Unfilled_Frames are ignored, that a short or flat Clip returns `null`, and that analysis time stays under 100 ms for a 600-frame Clip
     - Do not pin Clip B's Confidence to an exact value
@@ -96,7 +96,7 @@ Rules that apply to every stage:
     - **Property 2: Motion tempo estimate is deterministic**
     - **Validates: Requirements 12.6, 12.8**
 
-  - [~] 2.7 Implement beat grids, x2 and /2, and beat offset
+  - [x] 2.7 Implement beat grids, x2 and /2, and beat offset
     - Create `src/tempo/beatGrid.ts` with `gridAt`, `applyOctave` (derived from a stored exponent so x2 then /2 is exact) and `applyOffset` (shifts beat times and Accent_Points)
     - Reject an octave step that would put the BPM outside 40 to 240, and keep the previous value
     - A manual grid starts at the estimate's first beat when one exists, else at the first Accent_Point, else at 0
@@ -110,7 +110,7 @@ Rules that apply to every stage:
     - **Property 6: Beat offset shifts every beat time uniformly**
     - **Validates: Requirements 18.2**
 
-  - [~] 2.10 Implement tap tempo and the BPM field (manual tempo, never cut)
+  - [x] 2.10 Implement tap tempo and the BPM field (manual tempo, never cut)
     - Create `src/tempo/tapTempo.ts` with the pure `tap(state, nowMs)` machine (reset after 3000 ms, BPM from 4 taps rounded to one decimal) and `parseBpmField(text)` (rejects non-numbers and values outside 40 to 240 with a message that names the field and the range)
     - The same machine serves each Clip and the pair-level button
     - Provide the pair-level x2 and /2 on the Working_BPM_Override under the 40 to 240 rule, and a reset-to-automatic helper
@@ -120,7 +120,7 @@ Rules that apply to every stage:
     - **Property 4: Tap tempo matches the mean-interval formula**
     - **Validates: Requirements 16.2**
 
-  - [~] 2.12 Implement the tempo-source chain
+  - [x] 2.12 Implement the tempo-source chain
     - Create `src/tempo/tempoSource.ts` with `resolveClipTempo(clipTempo, hasUsableAudio)` following the priority in design "Tempo-source chain": manual wins, then chosen audio, then motion (with low-confidence fall-through to audio), then audio, then none
     - Compute `clipBpm = baseBpm * 2^octaveExponent` and the beat times with offset
     - A source of `none` means no Beat_Phase_Term and the Current_Cut is kept
@@ -130,14 +130,14 @@ Rules that apply to every stage:
     - **Property 3: Tempo-source chain follows the stated priority order**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 13.7**
 
-  - [~] 2.14 Implement Working_BPM selection
+  - [x] 2.14 Implement Working_BPM selection
     - Create `src/tempo/workingBpm.ts` with `selectWorkingBpm(a, b, override)`
     - Build the Candidate_Set (no Octave_Alternatives for a manual Clip), compute Speed_Scale and Total_Scaling, keep feasible candidates, apply the tie rules (higher Confidence, exact before alternative, Clip A, lower BPM)
     - Implement the single-Clip rule, the no-Clip rule, the override rule and the out-of-range fallback with `fallbackReason`, `fallbackClip`, both scales 1 and `offerBarBoundaryCut`
     - Use only Clip_BPM values, their Octave_Alternatives and the user override
     - _Requirements: 10.1, 10.2, 13.9, 13.10, 16.7, 16.9, 20.1, 20.2, 20.3, 20.7, 20.9, 20.10, 20.12_
 
-  - [~] 2.15 Write example tests for Working_BPM selection, including the sample-pair fallback
+  - [x] 2.15 Write example tests for Working_BPM selection, including the sample-pair fallback
     - Regression guard: with the sample pair's estimator output, the selection reproduces the documented out-of-range fallback (both scales 1, warning with the computed scales, Bar_Boundary_Cut offered, Working_BPM equal to the higher-Confidence Clip's Clip_BPM)
     - Cover the tie-break order, the single-Clip rule, the no-Clip rule, an override inside and outside the range, and a manual Clip without alternatives
     - Cover that equal Clip_BPM values give that BPM with both scales 1
@@ -151,12 +151,12 @@ Rules that apply to every stage:
     - **Property 10: Working_BPM selection is deterministic, and equal tempos select themselves**
     - **Validates: Requirements 20.12, 23.5**
 
-  - [~] 2.18 Implement time scaling and the Blender reference option
+  - [x] 2.18 Implement time scaling and the Blender reference option
     - Create `src/blend/timeScale.ts` with `scaleClip(clip, s)` (same object when `s === 1`, linear resampling at 30 frames per second, frame `source` rules from the design) and `toOutputFrames(times, s)`
     - Add the optional `options?: { referenceClip?: Clip }` argument to the Blender constructor in `src/blend/blender.ts` so Reference_Lengths come from the original Clip A. Behaviour without the option stays identical
     - _Requirements: 8.1, 8.2, 20.5, 20.6, 20.8_
 
-  - [~] 2.19 Write regression tests for the existing blend invariants
+  - [x] 2.19 Write regression tests for the existing blend invariants
     - A-with-A identity: one Clip as both A and B, matching cut points, both Speed_Scale values 1, Blend_Frames equal Clip A frames within Identity_Tolerance
     - Constant bone lengths: every Bone in every Blend_Frame within Length_Tolerance of its Reference_Length at scales 1, 0.85 and 1.15, using the sample pair
     - Check that all coordinates stay finite and that the Fit_Constraint holds on the scaled Clips
@@ -171,14 +171,14 @@ Rules that apply to every stage:
     - **Property 12: Time scaling preserves identity and bone lengths**
     - **Validates: Requirements 8.1, 8.2, 20.5**
 
-  - [~] 2.22 Add the Beat_Phase_Term and the beat-aware search
+  - [x] 2.22 Add the Beat_Phase_Term and the beat-aware search
     - First record the current `findCutPoint` output on the sample pair as a regression expectation
     - Refactor `src/extract/cutPointSearch.ts` so the search takes an `objective(a, b) => number | null` callback. Keep the tier logic, the exports and the `findCutPoint` signature unchanged. Export `poseTerms`
     - Create `src/extract/beatPhase.ts` with the phase arrays, `beatPhaseTerm` (weight set as a ratio of the median Pose_Terms, starting at 0.5) and the beat-aware search: eligible only when Pose_Terms are within `POSE_TERM_TOLERANCE` of the Current_Cut, with the "beat term not applied" result when the Current_Cut is returned
     - Apply the term only when both Clips have a Tempo_Source other than `none`. Keep the Fit_Constraint and unfilled-frame rule
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.7, 8.3_
 
-  - [~] 2.23 Add the bar-boundary cut
+  - [x] 2.23 Add the bar-boundary cut
     - Add bar boundaries (every 4th beat from the first beat) and the bar-boundary objective to `src/extract/beatPhase.ts`, with the Fit_Constraint
     - Report "not enough beats" and keep the previous cut when no pair qualifies
     - _Requirements: 20.3, 20.4_
@@ -191,7 +191,7 @@ Rules that apply to every stage:
     - **Property 8: Beat-aware cut never worsens pose terms beyond tolerance**
     - **Validates: Requirements 19.4**
 
-  - [~] 2.41 Generate original test songs (owner-requested, Cut-4; 2.26 depends on this task)
+  - [x] 2.41 Generate original test songs (owner-requested, Cut-4; 2.26 depends on this task)
     - The owner asked for this in these words: "for M1 can you make up some songs I know you can do it"
     - Write `scripts/makeTestSongs.mjs`, a dependency-free Node script that synthesises at least 4 short original songs, 15 to 30 seconds each, as 44.1 kHz mono or stereo 16-bit WAV files
     - Use oscillators and noise only: kick, snare or clap, hi-hat, a bass line, and a simple melody over a chord progression that the script defines. Use no samples, no recordings, no vocals and no existing melodies
@@ -204,7 +204,7 @@ Rules that apply to every stage:
     - Add a Vitest check that the script's output is deterministic, that each file is a valid WAV of 15 to 30 seconds, and that the manifest beat times match the manifest BPM
     - _Requirements: 4.1, 21.1, 42.1_
 
-  - [~] 2.26 Compare the beat-detection libraries on audio input (Cut-4, the first audio sub-task, depends on 2.41)
+  - [x] 2.26 Compare the beat-detection libraries on audio input (Cut-4, the first audio sub-task, depends on 2.41)
     - The design owes this comparison (Requirement 21.1). Use the synthetic songs from task 2.41 as the audio inputs, plus the sample clips (note in the record that the sample clips have no audio, so they give no audio result). Record the songs as "synthetic songs (owner-requested)"
     - Still ask the owner for real audio-bearing dance clips the owner owns (at least 2), without blocking on the answer. Do not commit those clips. If they arrive, add their results to the record, and say that the synthetic songs do not replace a real clip for the judged check
     - Install `web-audio-beat-detector` and `@audio/beat` in a temporary folder outside the project, run both on the songs (and on any real clips), and compare BPM, beat times, time taken and failures
@@ -214,19 +214,19 @@ Rules that apply to every stage:
     - If Cut-4 is applied instead, record in `design.md` that no Beat_Detector library was added
     - _Requirements: 14.1, 21.1, 21.2, 21.4, 4.1, 42.1_
 
-  - [~] 2.27 Implement audio decoding and beat detection (Cut-4)
+  - [x] 2.27 Implement audio decoding and beat detection (Cut-4)
     - Add the chosen library as a dependency
     - Create `src/audio/audioBeat.ts` with `decodeClipAudio(file)` (local read, Usable_Audio means at least 1 second), the `AudioBeatDetector` interface, a module Web Worker implementation (truncating to 60 seconds), the confidence mapping from 2.26, and the separate-audio-file fallback logic
     - On no BPM, fall through to the next source and name the Clip. On decode failure, return a message naming the Clip and the file. On an unsupported format, return a message naming the file and the supported formats
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 15.1, 15.2, 15.3, 5.2, 5.3, 2.2_
 
-  - [~] 2.28 Write tests for the audio detector wrapper (Cut-4)
+  - [x] 2.28 Write tests for the audio detector wrapper (Cut-4)
     - Vitest: synthetic click tracks at 90, 120 and 133 BPM give a BPM within 3 percent, beat times and a mapped Confidence in 0 to 1
     - Cover the no-BPM fall-through and the decode-failure message
     - Run the detector once on the 2 real audio clips from 2.26 outside the repository, and note the result for `show-me/M1.md`
     - _Requirements: 14.1, 14.2, 14.4, 15.1, 15.3, 5.2_
 
-  - [~] 2.29 Build the tempo panel
+  - [x] 2.29 Build the tempo panel
     - Create `src/ui/tempoPanel.ts`, rendered from one function of both ClipTempo states, the override and the audio flags
     - Per Clip: Tempo_Source, Clip_BPM (labelled "estimate" for a motion estimate), Confidence, tap button, BPM field, x2, /2, Beat_Offset slider with reset, source selector, low-confidence message, "no beat term, current cut kept" message
     - Per pair: Working_BPM, automatic or user-set, Speed_Scale_A and B, Total_Scaling, the Clip it derives from, pair-level tap, BPM field, x2, /2 and reset-to-automatic, and the out-of-range warning
@@ -234,53 +234,53 @@ Rules that apply to every stage:
     - Use native controls with labels and visible focus. Show failures in one live region until dismissed or a new action starts. Update within 200 ms
     - _Requirements: 5.1, 5.6, 9.1, 9.2, 9.3, 9.4, 13.5, 13.8, 16.1, 16.8, 17.1, 18.1, 18.4, 20.10, 20.11, 20.13_
 
-  - [~] 2.30 Write example tests for the tempo panel texts
+  - [x] 2.30 Write example tests for the tempo panel texts
     - A Clip with Confidence just below 0.5 shows the low-confidence message and highlights the manual controls
     - `explainFallback` for the sample pair names the Clip_BPM values, the computed scales, "both clips play at their original speed", the Bar_Boundary_Cut offer, and the Clip_BPM the beat uses with the reason (higher Confidence or override). It returns `null` when no warning applies
     - A `none` source shows the "no beat term" message. Controls have accessible names
     - _Requirements: 5.1, 9.3, 13.5, 13.8, 20.13_
 
-  - [~] 2.31 Wire tempo state and scaled Clips into the page
+  - [x] 2.31 Wire tempo state and scaled Clips into the page
     - In `src/ui/blendPage.ts` and `src/main.ts`, run the estimator when a Clip is built (without blocking input), hold `ClipTempo` per Clip and the override, run `selectWorkingBpm`, and build scaled Clips with `scaleClip`
     - Pass the scaled Clips to the Blender with the original Clip A as `referenceClip`, set `PlaybackState.length` from the scaled output, and feed the scaled Clips to the A and B views
     - Mount the tempo panel. Re-map hand-edited Transition_Settings by source time when a scale changes, and tell the user
     - _Requirements: 3.4, 9.4, 12.1, 20.5, 20.8, 20.11_
 
-  - [~] 2.32 Wire the beat-aware cut into the page
+  - [x] 2.32 Wire the beat-aware cut into the page
     - Run the search when the tempo, Working_BPM, override or Beat_Offset changes (debounced 100 ms, shown as "updating cut")
     - Show the Beat_Phase_Term, the Pose_Terms, the distance to the nearest beat in milliseconds, and the "beat term not applied" message
     - Add the `BEAT_AWARE_DEFAULT` constant, a cut-style selector, the restore control behaviour (Beat_Aware_Cut when it exists, else Current_Cut), and the bar-boundary button with its "not enough beats" message
     - _Requirements: 18.3, 19.1, 19.5, 19.6, 19.7, 20.4, 22.3, 22.4_
 
-  - [~] 2.33 Wire the sample flow and the audio inputs
+  - [x] 2.33 Wire the sample flow and the audio inputs
     - Make the Sample_Button load the pair, run the estimator on both Clips, select the Working_BPM, propose the Beat_Aware_Cut and show the Working_BPM, each Clip_BPM and Confidence with no Hand_Count. Keep the blend-test-page sample flow working and set the Generated_Beat as the Audio_Source flag for later stages
     - Keep the `File` of each video, decode its audio, run the detector, show the separate-audio-file input when decoding fails, and add the audio option to the source selector (Cut-4)
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 13.3, 13.4, 14.1, 15.1, 15.2, 15.3_
 
-  - [~] 2.34 Extend the network test with the M1 scenarios
+  - [x] 2.34 Extend the network test with the M1 scenarios
     - Add scenarios to `test/noNetwork.test.ts`: select a local audio file, decode a Clip's audio track, run beat detection, and run the tempo flow on the sample pair. Assert no request carries audio or landmark data
     - Keep the existing scenarios passing
     - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
-  - [~] 2.35 Build the cut comparison helper
+  - [x] 2.35 Build the cut comparison helper
     - Add `scripts/compareCuts.mjs` (or a test helper) that takes two pose JSON files and prints, for the Current_Cut and the Beat_Aware_Cut, the Transition_Settings, the Beat_Phase_Term and the Pose_Terms
     - _Requirements: 22.1, 22.2_
 
-  - [~] 2.36 Compare the cuts on 3 Clip pairs and set the default (done-when rule)
+  - [x] 2.36 Compare the cuts on 3 Clip pairs and set the default (done-when rule)
     - Run the helper on 3 pairs: the sample pair and 2 more pairs. Use `npm run export-samples` on the owner's clips to make the pose files, and ask the owner for the pairs. Do not commit the owner's clips
     - Ask the owner to judge, for each pair, which cut looks and sounds better, and record the settings, both terms and the judgement for each pair for `show-me/M1.md`
     - Done when: if the Beat_Aware_Cut is judged better on at least 2 of 3 pairs, set `BEAT_AWARE_DEFAULT` to true. Otherwise set it to false and keep the Beat_Aware_Cut as an option
     - Tune the beat-term weight ratio on these pairs and record the final value
     - _Requirements: 22.1, 22.2, 22.3, 22.4_
 
-  - [~] 2.37 Write the tempo accuracy test with Hand_Count and Provisional_Count handling
+  - [x] 2.37 Write the tempo accuracy test with Hand_Count and Provisional_Count handling
     - Create `test/handCounts.ts` with a `null` Hand_Count per sample Clip and an automated test that runs the estimator on both sample files
     - When a Hand_Count exists, assert the BPM is within `TEMPO_TOLERANCE` (3 percent) of it. Report an exact double or half as an Octave_Error and not a pass, and state whether x2 or /2 corrects it
     - When no Hand_Count exists, the test reports "no Hand_Count supplied" and does not fail, and the Provisional_Count comparison is printed as "agrees with provisional guess (not independent)" and never counted as a pass of the independent check
     - Keep the BPM of a Provisional_Count only in `show-me/M1.md`, never in the requirements
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.6, 23.7, 23.11, 23.12, 23.13_
 
-  - [~] 2.38 Write show-me/M1.md
+  - [x] 2.38 Write show-me/M1.md
     - Add a screenshot or short recording of the sample pair (no copyrighted music, no private footage) and a plain-English note on what was built and decided
     - Include the Provisional_Count table from the design, labelled provisional and "not independent", with the evidence, the statement that a count from the same motion analysis is not an independent check, the owner's delegation verbatim ("hand counts you guess the standard counts"), and the estimate next to its nearest Standard_Tempo_Range. Record that no Hand_Count has been supplied while that is true, and ask the owner for tap counts
     - Include the "Sample pair fallback" section: the explanation text as the running app shows it, the Clip_BPM and Confidence of both Clips taken from the app, and the owner's decision "keep the rule"
@@ -289,7 +289,7 @@ Rules that apply to every stage:
     - Make no request for a stage to be marked done because tests pass
     - _Requirements: 11.1, 11.2, 11.4, 20.13, 20.14, 22.2, 23.1, 23.6, 23.9, 23.10, 23.11, 23.12, 21.2_
 
-  - [~] 2.39 Run all checks and open the M1 pull request
+  - [x] 2.39 Run all checks and open the M1 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m1-beat-alignment` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 8.3, 11.3, 42.6_

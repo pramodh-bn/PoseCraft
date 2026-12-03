@@ -1,8 +1,21 @@
+import { scaleClip } from '../blend/timeScale';
 import { Blender, BlendError, FitConstraintError, TransitionLengthError } from '../blend/blender';
 import { MAX_TRANSITION_LENGTH } from '../blend/constants';
 import { SKELETON_BONES } from '../blend/skeleton';
 import type { Clip, PoseFrame, TransitionSettings } from '../blend/types';
-import { DEFAULT_TRANSITION_LENGTH, findCutPoint } from '../extract/cutPointSearch';
+import { DEFAULT_TRANSITION_LENGTH } from '../extract/cutPointSearch';
+import { estimateMotionTempo } from '../extract/motionTempo';
+import {
+  BEAT_AWARE_DEFAULT,
+  findBarBoundaryCut,
+  findBeatAwareCut,
+  type BeatAwareResult,
+  type CutReport,
+} from '../extract/beatPhase';
+import type { ClipTempo } from '../tempo/tempoTypes';
+import { buildBeatInputs, type BeatInputs } from '../tempo/beatInputs';
+import { createWorkerDetector, decodeClipAudio, detectSeparateAudioFile, type AudioOutcome } from '../audio/audioBeat';
+import { buildTempoPanelModel, mountTempoPanel, NO_BEAT_MESSAGE, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
 import {
   drawingAreaFor,
   drawStickFigure,
@@ -24,6 +37,7 @@ import {
 import { boneKey, medianBoneLengths, type BoneLengths, type DrawingArea } from './projection';
 import {
   applySetting,
+  remapSettingsByScale,
   restoreProposed,
   unfilledBoundaryWarnings,
   type SettingControl,
@@ -31,9 +45,15 @@ import {
 
 export interface VideoSize { width: number; height: number }
 export interface VideoSizes { a: VideoSize | null; b: VideoSize | null }
+/** The uploaded video File of each slot, or null for a sample Clip (sample pose JSON has no audio). */
+export interface ClipFiles { A: File | null; B: File | null }
 
 const MAX_VIEW_W = 450;
 const MAX_VIEW_H = 640;
+const MIN_VIEW_H = 240;
+const VIEW_CHROME_H = 190;
+const VIEW_CHROME_W = 26;
+const VIEW_GAP = 20;
 
 const MARKUP = `
 <div class="views">
@@ -41,18 +61,31 @@ const MARKUP = `
   <div class="view"><div class="view-label">Clip B</div><canvas id="cv-b"></canvas></div>
   <div class="view"><div class="view-label">Blend</div><canvas id="cv-blend"></canvas></div>
 </div>
-<section class="panel">
-  <h2>Playback</h2>
-  <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
+<div class="transport" role="group" aria-label="Playback">
   <div class="playback-row">
-    <button id="btn-play" type="button">Play</button>
-    <button id="btn-pause" type="button">Pause</button>
+    <button id="btn-play" type="button" title="Play (Space)">Play</button>
+    <button id="btn-pause" type="button" title="Pause (Space)">Pause</button>
     <span id="frame-readout"></span>
+    <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
+    <span class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</span>
   </div>
-  <input id="scrub" type="range" min="0" max="0" value="0" step="1" />
-  <div class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</div>
+  <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub" />
+</div>
+<div id="tempo-root"></div>
+<div id="tempo-note" class="clamp" role="status"></div>
+<section class="panel">
   <h2>Transition settings</h2>
   <div id="proposed" class="status"></div>
+  <label>Cut style
+    <select id="sel-cut-style">
+      <option value="beat">Beat-aware</option>
+      <option value="current">Current</option>
+    </select>
+  </label>
+  <div id="cut-status" class="status" role="status"></div>
+  <div id="cut-info" class="readout"></div>
+  <div id="cut-message" class="clamp" role="status"></div>
+  <div id="bar-cut-message" class="clamp" role="status"></div>
   <div id="transition-controls" class="settings-grid">
     <label>Transition_Start (frames) <input id="in-start" type="number" step="1" /></label>
     <label>Transition_Length (frames) <input id="in-length" type="number" step="1" /></label>
@@ -74,6 +107,12 @@ function fmt(frames: number): string {
   return `${(frames / PLAYBACK_FPS).toFixed(2)} s (${frames} frames)`;
 }
 
+const FRAME_RATE = 30;
+
+function freshClipTempo(): ClipTempo {
+  return { motion: null, audio: null, manualBpm: null, chosenSource: 'auto', octaveExponent: 0, beatOffsetMs: 0 };
+}
+
 function errorText(e: unknown): string {
   if (e instanceof BlendError || e instanceof FitConstraintError || e instanceof TransitionLengthError) {
     return `${e.name}: ${e.message}`;
@@ -82,12 +121,36 @@ function errorText(e: unknown): string {
 }
 
 export interface BlendPage {
-  show(clipA: Clip, clipB: Clip): void;
+  show(clipA: Clip, clipB: Clip, files?: ClipFiles): void;
   clear(): void;
 }
 
 /** Builds the blend UI inside `root`. Task 7.2: Blender, transition controls, playback, three views. */
-export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): BlendPage {
+/** Audio functions blendPage uses. Tests inject fakes; the defaults are the real browser ones. */
+export interface BlendPageAudioDeps {
+  decodeClipAudio: typeof decodeClipAudio;
+  detectSeparateAudioFile: typeof detectSeparateAudioFile;
+  createDetector: typeof createWorkerDetector;
+  /** True when the browser can decode audio and run the detector worker. */
+  audioSupported: () => boolean;
+}
+
+function browserAudioSupported(): boolean {
+  return typeof Worker !== 'undefined' && typeof OfflineAudioContext !== 'undefined';
+}
+
+export function createBlendPage(
+  root: HTMLElement,
+  getSizes: () => VideoSizes,
+  audioDeps: Partial<BlendPageAudioDeps> = {},
+): BlendPage {
+  const audio: BlendPageAudioDeps = {
+    decodeClipAudio,
+    detectSeparateAudioFile,
+    createDetector: createWorkerDetector,
+    audioSupported: browserAudioSupported,
+    ...audioDeps,
+  };
   root.innerHTML = MARKUP;
   root.style.display = 'none';
   const q = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
@@ -101,8 +164,28 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     bStart: q<HTMLInputElement>('in-bstart'),
   };
 
+  // Tempo state (stage M1). `origA` and `origB` are the Clips as extracted; `clipA` and `clipB`
+  // are the tempo-scaled Clips that the Blender and the views use.
+  let origA: Clip | null = null;
+  let origB: Clip | null = null;
   let clipA: Clip | null = null;
   let clipB: Clip | null = null;
+  let curScaleA = 1;
+  let curScaleB = 1;
+  let override: number | null = null;
+  let settingsEdited = false;
+  // Cut style (19.6, 22.3). BEAT_AWARE_DEFAULT decides the initial proposal.
+  let cutStyle: 'beat' | 'current' = BEAT_AWARE_DEFAULT ? 'beat' : 'current';
+  let lastBeat: BeatAwareResult | null = null;
+  let cutTimer: ReturnType<typeof setTimeout> | null = null;
+  const CUT_DEBOUNCE_MS = 100;
+  // Audio flags per Clip (Usable_Audio with an audio estimate), set when audio analysis succeeds.
+  const hasAudio = { A: false, B: false };
+  // Failure messages per Clip (5.6). `showToken` invalidates audio runs of an earlier show() or clear().
+  const audioMessages: Record<ClipId, string | null> = { A: null, B: null };
+  let showToken = 0;
+  // Per-slot request generation: every analyseAudio call takes the next number, and only the latest one may apply.
+  const audioGeneration: Record<ClipId, number> = { A: 0, B: 0 };
   let proposed: TransitionSettings | null = null;
   let defaults: TransitionSettings | null = null;
   let settings: TransitionSettings | null = null;
@@ -117,10 +200,21 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
   let dirty = true;
   let followCamera = true;
 
+  /** Largest drawn size per view: fits three views in the row and one viewport height, within the fixed caps. */
+  function viewLimits(): { w: number; h: number } {
+    const vh = typeof window.innerHeight === 'number' && window.innerHeight > 0 ? window.innerHeight : Infinity;
+    const rowW = root.clientWidth > 0 ? root.clientWidth : Infinity;
+    const h = Math.min(MAX_VIEW_H, Math.max(MIN_VIEW_H, vh - VIEW_CHROME_H));
+    const w = Math.min(MAX_VIEW_W, Math.max(120, (rowW - 2 * VIEW_GAP) / 3 - VIEW_CHROME_W));
+    return { w, h };
+  }
+
   function sizeCanvases(): void {
     const s = getSizes();
-    areaA = s.a ? drawingAreaFor(s.a.width, s.a.height, MAX_VIEW_W, MAX_VIEW_H) : { widthPx: MAX_VIEW_W, heightPx: MAX_VIEW_H };
-    areaB = s.b ? drawingAreaFor(s.b.width, s.b.height, MAX_VIEW_W, MAX_VIEW_H) : { widthPx: MAX_VIEW_W, heightPx: MAX_VIEW_H };
+    const lim = viewLimits();
+    const fallback = { widthPx: lim.w, heightPx: lim.h };
+    areaA = s.a ? drawingAreaFor(s.a.width, s.a.height, lim.w, lim.h) : fallback;
+    areaB = s.b ? drawingAreaFor(s.b.width, s.b.height, lim.w, lim.h) : fallback;
     for (const [cv, area] of [[cvA, areaA], [cvB, areaB], [cvBlend, areaA]] as const) {
       // CSS size equals the Drawing_Area; backing store is scaled by devicePixelRatio.
       const cssW = Math.max(1, Math.round(area.widthPx));
@@ -138,7 +232,7 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
       for (const bone of SKELETON_BONES) out[boneKey(bone)] = blender.referenceLength(bone);
       return out;
     }
-    return medianBoneLengths(clipA!);
+    return medianBoneLengths(origA ?? clipA!);
   }
 
   function timelineLength(s: TransitionSettings): number {
@@ -151,7 +245,8 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     const errEl = q('blend-error');
     errEl.textContent = '';
     try {
-      blender = new Blender(clipA, clipB, s);
+      // Reference_Lengths come from the original, unscaled Clip A (design "Blender").
+      blender = new Blender(clipA, clipB, s, { referenceClip: origA ?? clipA });
     } catch (e) {
       blender = null;
       errEl.textContent = errorText(e);
@@ -222,9 +317,248 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     if (!clipA || !clipB || !settings) return;
     const r = applySetting(settings, control, inputs[control].valueAsNumber, clipA, clipB);
     settings = r.settings;
+    settingsEdited = true;
     q('clamp-message').textContent = r.message ?? '';
     rebuild();
   }
+
+  // ---- Tempo (stage M1) ----
+  const tempoStates = new WeakMap<Clip, ClipTempo>();
+  const motionRuns = new WeakSet<Clip>();
+
+  const tempoOf = (c: Clip): ClipTempo => {
+    let t = tempoStates.get(c);
+    if (!t) { t = freshClipTempo(); tempoStates.set(c, t); }
+    return t;
+  };
+
+  function tempoInput(): TempoPanelInput {
+    return {
+      a: origA ? tempoOf(origA) : null,
+      b: origB ? tempoOf(origB) : null,
+      override,
+      hasAudioA: hasAudio.A,
+      hasAudioB: hasAudio.B,
+      ...(origA ? { durationA: (origA.frames.length - 1) / FRAME_RATE } : {}),
+      ...(origB ? { durationB: (origB.frames.length - 1) / FRAME_RATE } : {}),
+    };
+  }
+
+  /** Beats of both Clips in the frames of the scaled Clips, or null when a Clip has no Tempo_Source. */
+  function beatInputs(): BeatInputs | null {
+    if (!origA || !origB) return null;
+    const model = buildTempoPanelModel(tempoInput());
+    return buildBeatInputs(model.a.view, model.b.view, model.pair.working, curScaleA, curScaleB);
+  }
+
+  function reportLine(label: string, r: CutReport): string {
+    const ms = (v: number): string => (Number.isFinite(v) ? `${v.toFixed(0)} ms` : 'n/a');
+    return `${label}: Pose_Terms ${r.poseTerms.toFixed(3)}, Beat_Phase_Term ${r.beatPhaseTerm.toFixed(3)}, ` +
+      `nearest beat: A ${ms(r.nearestBeatMsA)}, B ${ms(r.nearestBeatMsB)}`;
+  }
+
+  function showCutInfo(): void {
+    const r = lastBeat;
+    const info = q('cut-info');
+    info.textContent = '';
+    if (r && r.currentReport && r.beatAwareReport) {
+      info.textContent = `${reportLine('Current cut', r.currentReport)}\n${reportLine('Beat-aware cut', r.beatAwareReport)}`;
+    }
+    q('cut-message').textContent = !r || !r.beatTermActive ? (r ? NO_BEAT_MESSAGE : '') : (r.message ?? '');
+  }
+
+  function chosenCut(r: BeatAwareResult): TransitionSettings | null {
+    return cutStyle === 'beat' ? r.beatAwareCut : r.currentCut;
+  }
+
+  /**
+   * Runs the cut search and, unless the user edited the cut, adopts the proposal.
+   * `useBeats` false searches the Current_Cut only (used right after a Speed_Scale change,
+   * before the debounced beat-aware search runs).
+   */
+  function proposeCut(useBeats: boolean): void {
+    if (!clipA || !clipB) return;
+    const beats = useBeats ? beatInputs() : null;
+    const res = findBeatAwareCut(clipA, clipB, {
+      beatsA: beats?.beatsA ?? null,
+      beatsB: beats?.beatsB ?? null,
+      intervalFrames: beats?.intervalFrames ?? 0,
+      beatAware: cutStyle === 'beat',
+    });
+    lastBeat = res;
+    proposed = chosenCut(res);
+    const len = Math.min(DEFAULT_TRANSITION_LENGTH, MAX_TRANSITION_LENGTH, clipA.frames.length, clipB.frames.length);
+    defaults = { transitionStart: 0, transitionLength: len, bStart: 0 };
+    if (!settingsEdited) settings = restoreProposed(proposed ?? defaults);
+    showProposed();
+    (q('btn-restore') as HTMLButtonElement).disabled = res.currentCut === null;
+    showCutInfo();
+  }
+
+  function cancelCutTimer(): void {
+    if (cutTimer !== null) clearTimeout(cutTimer);
+    cutTimer = null;
+  }
+
+  /** Debounced (100 ms) beat-aware search after a tempo, Working_BPM, override or Beat_Offset change. */
+  function scheduleCut(): void {
+    if (!clipA || !clipB) return;
+    cancelCutTimer();
+    q('cut-status').textContent = 'updating cut';
+    cutTimer = setTimeout(() => {
+      cutTimer = null;
+      q('cut-status').textContent = '';
+      if (!clipA || !clipB) return;
+      const before = settings;
+      proposeCut(true);
+      q('bar-cut-message').textContent = '';
+      if (settings !== before) {
+        q('clamp-message').textContent = '';
+        rebuild();
+      }
+    }, CUT_DEBOUNCE_MS);
+  }
+
+  function onCutStyleChange(): void {
+    cutStyle = q<HTMLSelectElement>('sel-cut-style').value === 'current' ? 'current' : 'beat';
+    if (!lastBeat) return;
+    proposed = chosenCut(lastBeat);
+    settingsEdited = false;
+    settings = restoreProposed(proposed ?? defaults!);
+    q('clamp-message').textContent = '';
+    showProposed();
+    rebuild();
+  }
+
+  function showProposed(): void {
+    q('proposed').textContent = proposed
+      ? `Proposed: Transition_Start ${fmt(proposed.transitionStart)}, Transition_Length ${fmt(proposed.transitionLength)}, B_Start ${fmt(proposed.bStart)}`
+      : 'No valid transition found. Manual controls remain available.';
+  }
+
+  function onBarBoundaryCut(): void {
+    if (!clipA || !clipB || !settings) return;
+    const beats = beatInputs();
+    const r = findBarBoundaryCut(clipA, clipB, beats?.beatsA ?? null, beats?.beatsB ?? null, settings);
+    q('bar-cut-message').textContent = r.message ?? '';
+    if (!r.found || !r.cut) return;
+    settings = restoreProposed(r.cut);
+    // Treated like a user choice: a later tempo change re-maps it instead of replacing it.
+    settingsEdited = true;
+    q('clamp-message').textContent = '';
+    rebuild();
+  }
+
+  /** Renders the panel, then rebuilds the blend only when a Speed_Scale changed. */
+  function applyTempo(): void {
+    if (!origA || !origB) return;
+    const input = tempoInput();
+    tempoPanel.update(input);
+    const w = buildTempoPanelModel(input).pair.working;
+    scheduleCut();
+    if (w.scaleA === curScaleA && w.scaleB === curScaleB) return;
+
+    const oldA = curScaleA;
+    const oldB = curScaleB;
+    curScaleA = w.scaleA;
+    curScaleB = w.scaleB;
+    clipA = scaleClip(origA, curScaleA);
+    clipB = scaleClip(origB, curScaleB);
+    if (settingsEdited && settings) {
+      settings = remapSettingsByScale(settings, oldA, curScaleA, oldB, curScaleB, clipA, clipB);
+      q('tempo-note').textContent = 'The speed of a clip changed, so your hand-edited cut was re-mapped to the same moments in the clips.';
+    } else {
+      q('tempo-note').textContent = '';
+      proposeCut(false);
+    }
+    q('clamp-message').textContent = '';
+    rebuild();
+  }
+
+  function startMotionEstimate(c: Clip): void {
+    if (motionRuns.has(c)) return;
+    motionRuns.add(c);
+    // estimateMotionTempo yields to the event loop, so input stays responsive (12.9).
+    void estimateMotionTempo(c)
+      .catch(() => null)
+      .then((est) => {
+        tempoStates.set(c, { ...tempoOf(c), motion: est });
+        if (c === origA || c === origB) applyTempo();
+      });
+  }
+
+  function showAudioMessages(): void {
+    const text = [audioMessages.A, audioMessages.B].filter((m): m is string => m !== null).join(' ');
+    if (text) tempoPanel.showMessage(text);
+    else tempoPanel.dismissMessage();
+  }
+
+  /**
+   * Decodes a video's own audio track (`separate` false) or a separate audio file (`separate` true),
+   * runs the beat detector and stores the estimate in ClipTempo.audio. Everything stays local:
+   * the File is read with arrayBuffer() and the samples go to a Web Worker, never to the network.
+   */
+  async function analyseAudio(id: ClipId, file: File, separate: boolean): Promise<void> {
+    const generation = ++audioGeneration[id];
+    const c = id === 'A' ? origA : origB;
+    if (!c) return;
+    const token = showToken;
+    const label = `Clip ${id}`;
+    audioMessages[id] = null;
+    if (!audio.audioSupported()) {
+      audioMessages[id] = `Audio analysis is not available in this browser, so ${label} stays on the motion estimate.`;
+      showAudioMessages();
+      return;
+    }
+    showAudioMessages();
+    const detector = audio.createDetector();
+    let outcome: AudioOutcome;
+    try {
+      outcome = await (separate ? audio.detectSeparateAudioFile : audio.decodeClipAudio)(file, label, { detector });
+    } catch (e) {
+      outcome = {
+        status: 'failed',
+        kind: 'decode-failed',
+        message: `Audio analysis failed for ${label} (file "${file.name}"): ${e instanceof Error ? e.message : String(e)}. ${label} stays on the motion estimate.`,
+        offerSeparateFile: !separate,
+      };
+    } finally {
+      detector.dispose?.();
+    }
+    // A newer request for this slot owns the messages, hasAudio and tempo; a stale one changes nothing.
+    if (generation !== audioGeneration[id]) return;
+    if (token !== showToken || c !== (id === 'A' ? origA : origB)) return;
+    if (outcome.status === 'failed') {
+      // The separate-audio-file input is shown by the panel while the Clip has no audio estimate (15.1).
+      audioMessages[id] = outcome.message;
+      showAudioMessages();
+      return;
+    }
+    hasAudio[id] = true;
+    tempoStates.set(c, { ...tempoOf(c), audio: outcome.estimate });
+    showAudioMessages();
+    applyTempo();
+  }
+  const tempoPanel: TempoPanel = mountTempoPanel(q('tempo-root'), {
+    // A dismissed message must not come back when the other slot later fails.
+    onMessageDismissed(): void {
+      audioMessages.A = audioMessages.B = null;
+    },
+    onClipTempoChange(id: ClipId, next: ClipTempo): void {
+      const c = id === 'A' ? origA : origB;
+      if (!c) return;
+      tempoStates.set(c, next);
+      applyTempo();
+    },
+    onOverrideChange(next: number | null): void {
+      override = next;
+      applyTempo();
+    },
+    onBarBoundaryCut,
+    onAudioFile(id: ClipId, file: File): void {
+      void analyseAudio(id, file, true);
+    },
+  });
 
   (Object.keys(inputs) as SettingControl[]).forEach((k) =>
     inputs[k].addEventListener('change', () => applyControl(k)),
@@ -233,41 +567,97 @@ export function createBlendPage(root: HTMLElement, getSizes: () => VideoSizes): 
     followCamera = (e.target as HTMLInputElement).checked;
     dirty = true;
   });
-  q('btn-play').addEventListener('click', () => { playback = play(playback); dirty = true; });
+  // Space toggles play/pause. Keys meant for a control (text, number, select, range, button, checkbox) are left alone.
+  const SPACE_IGNORED = /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/;
+  function onKeyDown(e: KeyboardEvent): void {
+    if (e.code !== 'Space' && e.key !== ' ') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !clipA) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (SPACE_IGNORED.test(t.tagName ?? '') || t.isContentEditable)) return;
+    e.preventDefault();
+    playback = playback.playing ? pause(playback) : play(playback);
+    dirty = true;
+  }
+  if (typeof document.addEventListener === 'function') document.addEventListener('keydown', onKeyDown);
+  // Keep the canvas size matched to the window.
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', () => {
+      if (!clipA) return;
+      sizeCanvases();
+      rebuild();
+    });
+  }  q('btn-play').addEventListener('click', () => { playback = play(playback); dirty = true; });
   q('btn-pause').addEventListener('click', () => { playback = pause(playback); dirty = true; });
   scrubEl.addEventListener('input', () => { playback = scrub(playback, scrubEl.valueAsNumber); dirty = true; });
+  q('sel-cut-style').addEventListener('change', onCutStyleChange);
   q('btn-restore').addEventListener('click', () => {
-    const base = proposed ?? defaults;
+    // 22.4: the Beat_Aware_Cut when one exists, otherwise the Current_Cut.
+    const aware = lastBeat?.beatTermActive ? lastBeat.beatAwareCut : null;
+    const base = aware ?? lastBeat?.currentCut ?? proposed ?? defaults;
     if (!base) return;
+    if (aware) {
+      cutStyle = 'beat';
+      q<HTMLSelectElement>('sel-cut-style').value = 'beat';
+    }
+    proposed = base;
+    showProposed();
     settings = restoreProposed(base);
+    settingsEdited = false;
     q('clamp-message').textContent = '';
     rebuild();
   });
 
   return {
-    show(a: Clip, b: Clip): void {
+    show(a: Clip, b: Clip, files?: ClipFiles): void {
+      showToken++;
+      hasAudio.A = hasAudio.B = false;
+      audioMessages.A = audioMessages.B = null;
+      origA = a;
+      origB = b;
       clipA = a;
       clipB = b;
+      curScaleA = 1;
+      curScaleB = 1;
+      override = null;
+      cancelCutTimer();
+      cutStyle = BEAT_AWARE_DEFAULT ? 'beat' : 'current';
+      q<HTMLSelectElement>('sel-cut-style').value = cutStyle;
+      lastBeat = null;
+      settingsEdited = false;
+      q('cut-status').textContent = '';
+      q('bar-cut-message').textContent = '';
+      q('tempo-note').textContent = '';
       sizeCanvases();
-      proposed = findCutPoint(a, b);
-      const len = Math.min(DEFAULT_TRANSITION_LENGTH, MAX_TRANSITION_LENGTH, a.frames.length, b.frames.length);
-      defaults = { transitionStart: 0, transitionLength: len, bStart: 0 };
-      settings = restoreProposed(proposed ?? defaults);
-      q('proposed').textContent = proposed
-        ? `Proposed: Transition_Start ${fmt(proposed.transitionStart)}, Transition_Length ${fmt(proposed.transitionLength)}, B_Start ${fmt(proposed.bStart)}`
-        : 'No valid transition found. Manual controls remain available.';
-      (q('btn-restore') as HTMLButtonElement).disabled = proposed === null;
+      proposeCut(false);
       q('clamp-message').textContent = '';
       playback = createPlaybackState(0);
       root.style.display = '';
       rebuild();
+      // Tempo: show the panel now, estimate in the background (no tempo keeps today's behaviour).
+      tempoPanel.update(tempoInput());
+      startMotionEstimate(a);
+      startMotionEstimate(b);
+      applyTempo();
+      tempoPanel.dismissMessage();
+      // Uploaded videos only: sample Clips have no File and no audio, so they stay on the motion estimate.
+      if (files?.A) void analyseAudio('A', files.A, false);
+      if (files?.B) void analyseAudio('B', files.B, false);
       lastT = 0;
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(tick);
     },
     clear(): void {
+      showToken++;
+      hasAudio.A = hasAudio.B = false;
+      audioMessages.A = audioMessages.B = null;
       cancelAnimationFrame(rafId);
-      clipA = clipB = null;
+      cancelCutTimer();
+      lastBeat = null;
+      clipA = clipB = origA = origB = null;
+      curScaleA = curScaleB = 1;
+      override = null;
+      settingsEdited = false;
+      tempoPanel.update({ a: null, b: null, override: null, hasAudioA: false, hasAudioB: false });
       settings = proposed = defaults = null;
       blender = null;
       playback = createPlaybackState(0);

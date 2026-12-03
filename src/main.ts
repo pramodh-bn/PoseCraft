@@ -7,7 +7,7 @@ import { EXPORT_COMMAND_HINT, parseSampleClip, SampleClipError } from './extract
 import { loadVideo } from './extract/loadVideo';
 import { fillGaps, smoothClip } from './extract/smoothing';
 import { clipTooShortErrors } from './ui/transitionSettings';
-import { createBlendPage, type VideoSizes } from './ui/blendPage';
+import { createBlendPage, type ClipFiles, type VideoSizes } from './ui/blendPage';
 
 export type ClipSlot = 'A' | 'B';
 
@@ -24,7 +24,7 @@ export const state: PageState = { clipA: null, clipB: null, blendingEnabled: fal
 /** Pixel size of each loaded video, used for the Drawing_Areas (Requirement 7.10). */
 export const videoSizes: VideoSizes = { a: null, b: null };
 
-type BothReadyHook = (clipA: Clip, clipB: Clip) => void;
+type BothReadyHook = (clipA: Clip, clipB: Clip, files: ClipFiles) => void;
 type ClipsClearedHook = () => void;
 
 let onBothReady: BothReadyHook = () => {};
@@ -34,6 +34,9 @@ let onClipsCleared: ClipsClearedHook = () => {};
 export function setBothReadyHook(hook: BothReadyHook): void { onBothReady = hook; }
 /** Called when a clip is discarded so 7.2 can tear down the blend. */
 export function setClipsClearedHook(hook: ClipsClearedHook): void { onClipsCleared = hook; }
+
+/** Uploaded video File per slot, kept for audio decoding. Null for samples (no audio). */
+const clipFiles: ClipFiles = { A: null, B: null };
 
 const generation: Record<ClipSlot, number> = { A: 0, B: 0 };
 
@@ -74,7 +77,7 @@ function refreshBlendingState(): void {
     }
     el('global-status').textContent = '';
     state.blendingEnabled = true;
-    onBothReady(clipA, clipB);
+    onBothReady(clipA, clipB, { A: clipFiles.A, B: clipFiles.B });
   } else if (wasEnabled) {
     onClipsCleared();
   }
@@ -84,6 +87,7 @@ function refreshBlendingState(): void {
 function beginSlot(slot: ClipSlot): () => boolean {
   const gen = ++generation[slot];
   const stale = () => gen !== generation[slot];
+  clipFiles[slot] = null;
 
   // Discard the previous clip (Requirement 3.5).
   const hadClip = (slot === 'A' ? state.clipA : state.clipB) !== null;
@@ -129,6 +133,7 @@ function processRawClip(slot: ClipSlot, raw: RawClip, size: { width: number; hei
 
 async function handleFile(slot: ClipSlot, file: File): Promise<void> {
   const stale = beginSlot(slot);
+  clipFiles[slot] = file;
 
   const url = URL.createObjectURL(file);
   try {
@@ -226,7 +231,7 @@ function bindInput(slot: ClipSlot): void {
 }
 
 const blendPage = createBlendPage(el('app'), () => videoSizes);
-setBothReadyHook((a, b) => blendPage.show(a, b));
+setBothReadyHook((a, b, files) => blendPage.show(a, b, files));
 setClipsClearedHook(() => blendPage.clear());
 
 bindInput('A');

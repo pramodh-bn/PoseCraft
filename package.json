@@ -9,10 +9,14 @@
     "test": "vitest run",
     "fetch-model": "node scripts/fetchModel.mjs",
     "export-samples": "node scripts/exportSamples.mjs",
+    "make-songs": "node scripts/makeTestSongs.mjs",
+    "compare-cuts": "node scripts/compareCuts.mjs",
+    "show-me": "node scripts/showMeScreenshot.mjs",
     "check-tracking": "node scripts/checkTracking.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@audio/beat": "^3.2.0",
     "@mediapipe/tasks-vision": "^0.10.0"
   },
   "devDependencies": {

@@ -8,6 +8,8 @@ const noopCtx = new Proxy({}, {
   set: () => true,
 });
 
+let idRegistry: Map<string, FakeElement> | null = null;
+
 export class FakeElement {
   textContent = '';
   innerHTML = '';
@@ -43,6 +45,15 @@ export class FakeElement {
     return e;
   }
   appendChild(c: FakeElement): FakeElement { this.children.push(c); return c; }
+  // Needed by the tempo panel (src/ui/tempoPanel.ts), which builds its controls with createElement.
+  hidden = false;
+  options: FakeElement[] = [];
+  attributes: Record<string, string> = {};
+  setAttribute(name: string, value: string): void {
+    this.attributes[name] = value;
+    if (name === 'id') idRegistry?.set(value, this); // lets tests reach controls built with createElement
+  }
+  append(...cs: unknown[]): void { for (const c of cs) this.children.push(c as FakeElement); }
   getContext(): unknown { return noopCtx; }
 }
 
@@ -57,16 +68,18 @@ export function installFakeDom(): { byId: (id: string) => FakeElement; uninstall
     if (!e) { e = new FakeElement(); elements.set(id, e); }
     return e;
   };
+  idRegistry = elements;
   const define = (n: string, value: unknown): void => {
     Object.defineProperty(globalThis, n, { value, configurable: true, writable: true });
   };
-  define('document', { getElementById: byId, createElement: () => new FakeElement() });
+  define('document', { getElementById: byId, createElement: () => new FakeElement(), createTextNode: () => new FakeElement() });
   define('window', { devicePixelRatio: 1 });
   define('requestAnimationFrame', () => 0); // no animation loop in Node
   define('cancelAnimationFrame', () => {});
   return {
     byId,
     uninstall(): void {
+      idRegistry = null;
       for (const [n, d] of saved) {
         if (d) Object.defineProperty(globalThis, n, d); else delete g[n];
       }
