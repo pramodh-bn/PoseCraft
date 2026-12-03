@@ -353,7 +353,7 @@ Rules that apply to every stage:
   - [x] 3.11 Checkpoint - the owner reviews the M2 show-me check
     - Ask the owner to read `show-me/M2.md` and merge the M2 pull request into `dev` before M3 starts. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 4. Stage M3: audio crossfade
+- [x] 4. Stage M3: audio crossfade
   - [x] 4.1 Create the M3 branch from `dev`
     - Create `feature/mashup-m3-audio-crossfade` from the current `dev`, after the M2 pull request is merged
     - _Requirements: 8.4_
@@ -435,16 +435,16 @@ Rules that apply to every stage:
     - Open a pull request from `feature/mashup-m3-audio-crossfade` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
 
-  - [~] 4.17 Checkpoint - the owner reviews the M3 show-me check
+  - [x] 4.17 Checkpoint - the owner reviews the M3 show-me check
     - Ask the owner to listen, read `show-me/M3.md` and merge the M3 pull request into `dev` before M4 starts. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 5. Stage M4: share video (Cut-1: the whole stage is cuttable)
-  - [~] 5.1 Create the M4 branch from `dev`
+  - [x] 5.1 Create the M4 branch from `dev`
     - Create `feature/mashup-m4-share-video` from the current `dev`, after the M3 pull request is merged
     - If Cut-1 is applied, skip this stage and record the cut in `design.md` and in the M5 show-me check
     - _Requirements: 8.4_
 
-  - [~] 5.2 Implement format detection and the format report (Cut-1)
+  - [-] 5.2 Implement format detection and the format report (Cut-1)
     - Create `src/share/recorder.ts` with `supportedRecordingFormats` (WebM first, then MP4, via `MediaRecorder.isTypeSupported`), `formatChoice` (picker only when both are supported, WebM default, the MP4 note), `recordingSupportStatus`, and a pure `describeProducedFormat(chosen, mimeType)` that returns the produced container, the file extension and, on a mismatch, both formats
     - _Requirements: 34.1, 34.2, 34.3, 34.4, 34.5, 34.6, 34.7, 35.1, 35.2_
 
