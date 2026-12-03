@@ -16,4 +16,4 @@ clips/
 node_modules
 dist
 public/mediapipe/model/
-public/mediapipe/wasm/
+public/mediapipe/wasm/spike-cache/
