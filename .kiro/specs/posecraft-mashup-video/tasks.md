@@ -481,7 +481,7 @@ Rules that apply to every stage:
     - Ask the owner to play the downloaded file in a clean browser profile and record that it plays with video and audio. Check each committed recording against the 50 MB Large_Asset_Threshold and ask the owner before committing a larger one. Commit no copyrighted music and no private footage
     - _Requirements: 11.1, 11.2, 11.4, 36.4, 42.7, 42.8_
 
-  - [~] 5.9 Run all checks and open the M4 pull request
+  - [-] 5.9 Run all checks and open the M4 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m4-share-video` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
@@ -554,7 +554,7 @@ Rules that apply to every stage:
     - Ask the owner to confirm the public app URL, the repository URL, the tag, the write-up location and the demo video location listed in `show-me/M5.md`. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 41.1, 41.2, 41.3_
 
-- [ ] 7. Skeleton figure, depth cue and Follow-camera bounce (Requirement 43, owner request Dec 3)
+- [x] 7. Skeleton figure, depth cue and Follow-camera bounce (Requirement 43, owner request Dec 3)
   - This work is drawing only. It runs on the M4 branch `feature/mashup-m4-share-video` so it ships with M4, and it must be finished before task 5.9 opens the M4 pull request. It changes no Pose_Frame, Blend_Frame, Blender output, tempo, Speed_Scale or cut result (43.18).
   - [x] 7.1 Add the depth helper and the Follow-camera bounce, and use them in the Stick and Frankenstein renderers
     - In `src/ui/projection.ts` add `smoothedDepth` and `computeDepthCue` (5-frame window, `unfilled` frames left out of the average, clamp to plus or minus 0.5 m, painter's order furthest first with ties in `SKELETON_BONES` order, `widthMul` 1.0 to 0.6, `darken` 0 to 0.4, change of `widthMul` capped at 0.1 per frame when a previous cue is passed). Read only z, so no x or y changes
@@ -586,7 +586,7 @@ Rules that apply to every stage:
     - Leave the blend and cut tests unchanged and confirm they still pass (A-with-A identity, constant bone lengths, Beat_Aware_Cut, tempo tests)
     - _Requirements: 43.1, 43.2, 43.4, 43.5, 43.6, 43.8, 43.9, 43.10, 43.11, 43.14, 43.15, 43.16, 43.17, 43.18_
 
-  - [-] 7.5 Record the change in show-me/M4.md and show-me/M2.md and push to the M4 branch
+  - [x] 7.5 Record the change in show-me/M4.md and show-me/M2.md and push to the M4 branch
     - Add a before and after image of Clip B frames (stick figure without the cue against the Skeleton figure with the depth cue and bounce, using the turn and the knee lifts found in `show-me/B-diagnosis.png`) to `show-me/M2.md`, with a plain-English note on what changed, the original and generic design decisions (43.3), and the world z sign check
     - Add a short note and the same image to `show-me/M4.md` saying that the Skeleton default, depth cue and bounce ship with M4, and record the deviation from blend-test-page Requirement 7.17
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`, then commit to `feature/mashup-m4-share-video` and push it. Do not merge and do not touch `main`
