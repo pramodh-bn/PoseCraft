@@ -309,13 +309,13 @@ Rules that apply to every stage:
     - Inside the Transition_Window, tint each Bone as Clip A when the Blend_Weight is below 0.5 and as Clip B otherwise
     - _Requirements: 24.1, 24.2, 24.3, 24.6, 24.7, 25.1, 25.2, 25.3_
 
-  - [~] 3.3 Write example tests for the figure
+  - [x] 3.3 Write example tests for the figure
     - With a mock canvas context on a fixed sample frame, assert that seam and stitch drawing ran for every Bone and joint, the head is a rounded shape, nothing is drawn as a neck bolt, and left and right panels use different styles
     - Assert `patchStyleFor` returns the same style for the same Bone on every call
     - Assert drawing does not change the pose data
     - _Requirements: 24.1, 24.2, 24.3, 25.2, 25.3_
 
-  - [~] 3.4 Add the Figure_Style_Toggle
+  - [x] 3.4 Add the Figure_Style_Toggle
     - Wire the toggle into `src/ui/canvasView.ts` and `src/ui/blendPage.ts` as a native button with an accessible name and a visible focus ring
     - Default to the Frankenstein figure. Redraw all views at the current playback position within 100 ms
     - Pass the Blend_Weight to the blend view inside the Transition_Window
@@ -326,12 +326,12 @@ Rules that apply to every stage:
     - Drive all three views from one `PlaybackState` whose length is the longest view, hold the last frame of shorter views, and pause at the end
     - _Requirements: 26.1, 26.3, 26.4, 26.6, 26.7, 26.8_
 
-  - [~] 3.6 Write integration tests for the comparison view (Cut-3)
+  - [x] 3.6 Write integration tests for the comparison view (Cut-3)
     - On the sample pair, check that the three views stay within 1 frame of each other across play, pause, scrub and the end of the timeline, that shorter views hold their last frame, and that all views pause at the end
     - Check that the Plain_Interpolation equals the Blender output with unscaled Clips and the Current_Cut, and that the third view is labelled "no beat term" when a Tempo_Source is `none`
     - _Requirements: 26.1, 26.4, 26.5, 26.6, 26.7, 26.8_
 
-  - [~] 3.7 Wire the comparison view into the page (Cut-3)
+  - [-] 3.7 Wire the comparison view into the page (Cut-3)
     - Add three labelled canvases, the Master_Control (play, pause, scrub) as native keyboard-operable controls, and the view labels. Use the figure style toggle on all three
     - _Requirements: 5.1, 26.1, 26.2, 26.3, 26.8_
 
