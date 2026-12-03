@@ -50,6 +50,10 @@ export interface ClipFiles { A: File | null; B: File | null }
 
 const MAX_VIEW_W = 450;
 const MAX_VIEW_H = 640;
+const MIN_VIEW_H = 240;
+const VIEW_CHROME_H = 190;
+const VIEW_CHROME_W = 26;
+const VIEW_GAP = 20;
 
 const MARKUP = `
 <div class="views">
@@ -57,18 +61,19 @@ const MARKUP = `
   <div class="view"><div class="view-label">Clip B</div><canvas id="cv-b"></canvas></div>
   <div class="view"><div class="view-label">Blend</div><canvas id="cv-blend"></canvas></div>
 </div>
+<div class="transport" role="group" aria-label="Playback">
+  <div class="playback-row">
+    <button id="btn-play" type="button" title="Play (Space)">Play</button>
+    <button id="btn-pause" type="button" title="Pause (Space)">Pause</button>
+    <span id="frame-readout"></span>
+    <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
+    <span class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</span>
+  </div>
+  <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub" />
+</div>
 <div id="tempo-root"></div>
 <div id="tempo-note" class="clamp" role="status"></div>
 <section class="panel">
-  <h2>Playback</h2>
-  <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
-  <div class="playback-row">
-    <button id="btn-play" type="button">Play</button>
-    <button id="btn-pause" type="button">Pause</button>
-    <span id="frame-readout"></span>
-  </div>
-  <input id="scrub" type="range" min="0" max="0" value="0" step="1" />
-  <div class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</div>
   <h2>Transition settings</h2>
   <div id="proposed" class="status"></div>
   <label>Cut style
@@ -195,10 +200,21 @@ export function createBlendPage(
   let dirty = true;
   let followCamera = true;
 
+  /** Largest drawn size per view: fits three views in the row and one viewport height, within the fixed caps. */
+  function viewLimits(): { w: number; h: number } {
+    const vh = typeof window.innerHeight === 'number' && window.innerHeight > 0 ? window.innerHeight : Infinity;
+    const rowW = root.clientWidth > 0 ? root.clientWidth : Infinity;
+    const h = Math.min(MAX_VIEW_H, Math.max(MIN_VIEW_H, vh - VIEW_CHROME_H));
+    const w = Math.min(MAX_VIEW_W, Math.max(120, (rowW - 2 * VIEW_GAP) / 3 - VIEW_CHROME_W));
+    return { w, h };
+  }
+
   function sizeCanvases(): void {
     const s = getSizes();
-    areaA = s.a ? drawingAreaFor(s.a.width, s.a.height, MAX_VIEW_W, MAX_VIEW_H) : { widthPx: MAX_VIEW_W, heightPx: MAX_VIEW_H };
-    areaB = s.b ? drawingAreaFor(s.b.width, s.b.height, MAX_VIEW_W, MAX_VIEW_H) : { widthPx: MAX_VIEW_W, heightPx: MAX_VIEW_H };
+    const lim = viewLimits();
+    const fallback = { widthPx: lim.w, heightPx: lim.h };
+    areaA = s.a ? drawingAreaFor(s.a.width, s.a.height, lim.w, lim.h) : fallback;
+    areaB = s.b ? drawingAreaFor(s.b.width, s.b.height, lim.w, lim.h) : fallback;
     for (const [cv, area] of [[cvA, areaA], [cvB, areaB], [cvBlend, areaA]] as const) {
       // CSS size equals the Drawing_Area; backing store is scaled by devicePixelRatio.
       const cssW = Math.max(1, Math.round(area.widthPx));
@@ -551,7 +567,26 @@ export function createBlendPage(
     followCamera = (e.target as HTMLInputElement).checked;
     dirty = true;
   });
-  q('btn-play').addEventListener('click', () => { playback = play(playback); dirty = true; });
+  // Space toggles play/pause. Keys meant for a control (text, number, select, range, button, checkbox) are left alone.
+  const SPACE_IGNORED = /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/;
+  function onKeyDown(e: KeyboardEvent): void {
+    if (e.code !== 'Space' && e.key !== ' ') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !clipA) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (SPACE_IGNORED.test(t.tagName ?? '') || t.isContentEditable)) return;
+    e.preventDefault();
+    playback = playback.playing ? pause(playback) : play(playback);
+    dirty = true;
+  }
+  if (typeof document.addEventListener === 'function') document.addEventListener('keydown', onKeyDown);
+  // Keep the canvas size matched to the window.
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', () => {
+      if (!clipA) return;
+      sizeCanvases();
+      rebuild();
+    });
+  }  q('btn-play').addEventListener('click', () => { playback = play(playback); dirty = true; });
   q('btn-pause').addEventListener('click', () => { playback = pause(playback); dirty = true; });
   scrubEl.addEventListener('input', () => { playback = scrub(playback, scrubEl.valueAsNumber); dirty = true; });
   q('sel-cut-style').addEventListener('change', onCutStyleChange);

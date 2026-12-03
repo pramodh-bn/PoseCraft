@@ -13,7 +13,7 @@ import { createServer } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(root, '.kiro', 'specs', 'posecraft-mashup-video', 'show-me');
-const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1)';
+const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout)';
 
 class UserError extends Error {}
 
@@ -80,6 +80,25 @@ async function shoot(page, selector, file) {
 }
 
 const STAGES = {
+  // Layout check at a laptop viewport (1366x768): are Play and all three views visible without scrolling?
+  async 'M1-layout'(page) {
+    await page.click('#sample-button');
+    await page.waitForFunction(() => document.querySelector('#cv-blend') && getComputedStyle(document.querySelector('#app')).display !== 'none' && document.querySelector('#btn-play'), { timeout: 60000 });
+    await new Promise((r) => setTimeout(r, 800));
+    await page.evaluate(() => document.querySelector('.views')?.scrollIntoView({ block: 'start' }));
+    await new Promise((r) => setTimeout(r, 200));
+    const report = await page.evaluate(() => {
+      const vh = window.innerHeight;
+      const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; };
+      const ids = ['#btn-play', '#cv-a', '#cv-b', '#cv-blend', '#scrub'];
+      const out = { viewport: [window.innerWidth, vh] };
+      for (const s of ids) { const b = box(s); out[s] = { ...b, fullyVisible: b.top >= 0 && b.bottom <= vh && b.right <= window.innerWidth }; }
+      return out;
+    });
+    console.log(JSON.stringify(report, null, 2));
+    await page.screenshot({ path: path.join(OUT_DIR, 'M1-layout.png') });
+    console.log('Saved .kiro/specs/posecraft-mashup-video/show-me/M1-layout.png');
+  },
   async M1(page) {
     await page.click('#sample-button');
     // Tempo panel with both estimates, the pair fallback explanation, and the cut area.
@@ -134,7 +153,8 @@ async function main() {
       args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'],
     });
     const page = await browser.newPage();
-    await page.setViewport({ width: 1280, height: 1000, deviceScaleFactor: 1 });
+    const size = stage === 'M1-layout' ? { width: 1366, height: 768 } : { width: 1280, height: 1000 };
+    await page.setViewport({ ...size, deviceScaleFactor: 1 });
     page.on('pageerror', (e) => console.error(`Page error: ${e.message}`));
     await page.goto(`http://127.0.0.1:${port}/`);
     await STAGES[stage](page);

@@ -175,3 +175,18 @@ input[type='file'].sample-loaded { color: transparent; width: 9.5rem; }
 .tempo-panel button:focus-visible,
 .tempo-panel input:focus-visible,
 .tempo-panel select:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+
+/* Transport bar: stays at the bottom of the viewport while the views are on screen. */
+.transport {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  background: var(--bg);
+  border-top: 1px solid var(--panel-border);
+  padding: 8px 0 10px;
+  margin-bottom: 14px;
+}
+.transport .playback-row { margin-bottom: 4px; gap: 6px 12px; }
+.transport .follow-camera { margin: 0; }
+.transport .scrub-legend { margin-bottom: 0; }
+.transport #scrub { margin: 4px 0 0; }
