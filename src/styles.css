@@ -191,9 +191,8 @@ input[type='file'].sample-loaded { color: transparent; width: 9.5rem; }
 .transport .scrub-legend { margin-bottom: 0; }
 .transport #scrub { margin: 4px 0 0; }
 
-/* Figure_Style_Toggle: native button with a visible focus ring; pressed state shown by fill. */
+/* Figure_Style_Toggle: native button with a visible focus ring; label names the current style. */
 .transport .figure-style { padding: 2px 10px; }
-.transport .figure-style[aria-pressed="true"] { border-color: var(--info); }
 .transport .figure-style:focus-visible,
 .transport #chk-follow:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 
@@ -207,3 +206,12 @@ input[type='file'].sample-loaded { color: transparent; width: 9.5rem; }
 /* Audio panel checkbox rows: checkbox then text on one line, vertically centred. */
 .settings-grid label.checkbox-row { flex-direction: row; align-items: center; gap: 8px; }
 .settings-grid label.checkbox-row input[type="checkbox"]:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+
+/* Share panel (stage M4): native controls, visible focus. */
+[hidden] { display: none !important; }
+.share-format { border: 1px solid var(--panel-border); border-radius: 6px; margin: 0 0 8px; padding: 6px 12px; }
+.share-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.share-download { display: inline-block; margin-top: 8px; }
+#share-panel button:focus-visible,
+#share-panel input:focus-visible,
+#share-panel a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }

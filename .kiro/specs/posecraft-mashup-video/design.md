@@ -568,7 +568,7 @@ export function drawFrankensteinFigure(
 5. **Seams and stitches (24.2).** At every joint where two Bones meet, after the panels are drawn, a short dashed line ("stitches": 4 to 6 short perpendicular tick marks along a seam line) is drawn across the joint, on top of the panels. Where only one Bone meets a joint (wrist, ankle, head top), a half-seam (a stitched cap) is drawn at the panel's outer edge instead, so every joint shows a seam.
 6. **Deterministic styling.** `patchStyleFor(bone: Bone, side: LimbSide): PatchStyle` is a pure function of the Bone's key (`boneKey`, already exported by `projection.ts`) and side — not of frame index, random numbers or blend weight — so the same Bone always gets the same colours across frames and across the three Comparison_View panels. This directly satisfies "deterministic per-limb colours/patterns so it does not flicker."
 7. **Blend view patchwork source (24.7).** Inside the Transition_Window, `drawFrankensteinFigure` is called with `blendWeight` from the same Blend_Weight the Blender used for that frame (already available to the page, since it drives the interpolation). `patchStyleFor` is still used for the panel *pattern* (which fabric look), but the *source clip identity* of the panel (whether it is dressed as a Clip A patch or a Clip B patch) is chosen by `blendWeight < 0.5 ? 'A' : 'B'` per Bone, exactly as 24.7 states, and rendered as a one-bit tint difference layered on the deterministic pattern (for example a cooler tint for A, a warmer tint for B) so the mismatch is visible without the two patterns competing. Outside the Transition_Window there is only one source Clip, so this tint is not applied.
-8. **Toggle (24.4, 24.5, 24.8).** `Figure_Style_Toggle` is a single boolean, held in the page view-state alongside `followCamera`, read by the per-view draw call: `unfilled ? ... : figureStyle === 'frankenstein' ? drawFrankensteinFigure(...) : drawStickFigure(...)`. Because both draw functions are pure functions of the same projected points, switching styles redraws from the already-held playback frame with no recompute of pose data, so the 100 ms redraw bound (24.5) is met by the same reasoning as any single-frame canvas redraw today. Default is `'frankenstein'` (24.8), stored as a page-level default rather than per-Clip state.
+8. **Toggle (24.4, 24.5, 24.8).** `Figure_Style_Toggle` is a three-state value `FigureStyle = 'skeleton' | 'frankenstein' | 'stick'`, held in the page view-state alongside `followCamera` and read by the per-view draw call (see "Skeleton figure, depth cue and Follow-camera bounce" below for the cycle, default and label). Switching styles redraws from the already-held playback frame with no recompute of pose data, so the 100 ms redraw bound (24.5) is met by the same reasoning as any single-frame canvas redraw today. The default is `'skeleton'` (24.8, 43.4), stored as a page-level default rather than per-Clip state. The Frankenstein_Figure stays available as the second style (24.8).
 
 **Originality (25).** The design decisions, to be restated in the M2 Show_Me_Check (25.4):
 
@@ -576,9 +576,66 @@ export function drawFrankensteinFigure(
 - No neck bolts: nothing is drawn at the neck beyond the seam/stitch treatment shared with every other joint (25.3).
 - Generic patchwork, not a specific character: panel patterns are abstract (hatching or a small generic colour palette), there is no green skin tone, no visible scar pattern, and no flat forehead — these are called out explicitly as the avoided cues (25.1).
 
-**Keyboard and messages (5.1, 5.6).** The Figure_Style_Toggle is a native `<button>` with an accessible name ("Switch to stick figure" / "Switch to patchwork figure") and a visible focus ring, consistent with the rest of the panel controls from Stage M1.
+**Keyboard and messages (5.1, 5.6).** The Figure_Style_Toggle is a native `<button>` whose visible label and accessible name state the current style, with a visible focus ring, consistent with the rest of the panel controls from Stage M1.
 
 **Existing invariants (8).** The renderer reads `pose`/`Clip` data but writes nothing back into it, and it runs after the Blender, Cut_Point_Search and time-scaling pipeline of Stage M1, so it cannot affect the Reference_Length, Fit_Constraint or A-with-A identity invariants of Requirement 8.
+
+### Skeleton figure, depth cue and Follow-camera bounce (Requirement 43)
+
+All of this is drawing only. It changes no Pose_Frame, no Blend_Frame, no Blender output, no Tempo_Estimate, no Working_BPM, no Speed_Scale and no cut result (43.18). The Frankenstein_Figure changes only by the depth cue and the vertical position (43.19, 24.6).
+
+**Skeleton renderer (`src/ui/skeletonFigure.ts`, 43.1 to 43.3, 43.8).**
+
+```ts
+export function drawSkeletonFigure(
+  ctx: CanvasRenderingContext2D,
+  pose: PoseFrame,
+  area: DrawingArea,
+  scale: number,
+  unfilled: boolean,
+  followCamera: boolean,
+  depth?: DepthCue,     // from the shared helper below; absent means no cue
+  label?: string,
+): void;
+```
+
+Like `drawFrankensteinFigure`, it calls `projectPose` and `keepInside` and draws only from the projected joints. Each part is built from them, with sizes proportional to `scale`:
+
+- **Skull.** An ellipse centred between `neck` and `head`, with two eye-socket ellipses, a nose notch and a separate jaw shape below it.
+- **Vertebrae.** About 12 small rounded blocks spaced evenly along `pelvis` to `spine` to `neck`, each rotated to the local spine direction and shrinking toward the neck.
+- **Ribcage.** A set of curved rib arcs on each side, hung from `spine` and `neck` and spanning the `leftShoulder` to `rightShoulder` width, plus a sternum line.
+- **Pelvis.** A butterfly-shaped bowl between `leftHip` and `rightHip`, joined to the lowest vertebra.
+- **Long bones.** Each arm and leg Bone is a narrow shaft with a knob (two small circles) at each end. The width comes from `scale`.
+- **Hands and feet.** A short fan of 3 thin finger bones at each `wrist` and a short foot bone with a small heel knob at each `ankle`, oriented along the lower bone's direction.
+
+**Look.** Bone-white fill (about `#ece6d6`) with a dark outline (about `#2b2620`) on the light canvas. Everything is drawn with canvas paths. No image asset, no copied artwork, no studio character. The M2 Show_Me_Check lists these choices (43.3).
+
+**Shared depth helper (`src/ui/projection.ts`, 43.9 to 43.17).** One pure function serves all three renderers, so their depth behaviour cannot drift.
+
+```ts
+export interface DepthCue {
+  order: Bone[];                       // painter's order, furthest first
+  widthMul: Record<string, number>;    // by boneKey, 0.6 (furthest) to 1.0 (nearest)
+  darken: Record<string, number>;      // by boneKey, 0 (nearest) to 0.4 (furthest)
+}
+
+export function smoothedDepth(frames: PoseFrame[], sources: FrameSource[], i: number, joint: JointName): number;
+export function computeDepthCue(
+  frames: PoseFrame[], sources: FrameSource[], i: number, previous?: DepthCue,
+): DepthCue;
+```
+
+- **Smoothed_Depth.** World z of the joint minus the pelvis z, averaged over the 5 frames centred on `i` of the same view. `unfilled` frames are left out of the average, and the remaining frames are averaged (43.17). The result is clamped to plus or minus 0.5 m (43.16).
+- **Bone depth.** The mean Smoothed_Depth of the Bone's two joints. `t = (depth + 0.5) / 1.0`, so `t = 0` is nearest if a smaller z is nearer.
+- **Order.** Sort Bones by depth, largest first, so nearer Bones are drawn last and on top. Ties keep the order of `SKELETON_BONES` (stable sort, 43.9).
+- **Width and darkening.** `widthMul = 1.0 - 0.4 * t` and `darken = 0.4 * t`, both linear. When `previous` is given, `widthMul` moves by at most 0.1 from the previous frame's value (43.16). A scrub or a jump passes no `previous`, so the result stays a pure function of the frame index.
+- **x and y.** The helper reads only z. No joint x or y changes (43.14). It has no random input and no clock input (43.15).
+- **Sign of world z.** The convention that a smaller world z is nearer the camera is taken from the requirements (glossary, Depth_Cue). The MediaPipe world z sign is checked against `public/samples/b.json` during implementation: take a frame where the dancer reaches an arm toward the camera and confirm that its z is smaller than the pelvis z. If it is the other way round, only the sign in the `t` formula changes, and the result is recorded in `show-me/M2.md`.
+- **Use by the renderers.** Each renderer draws Bones in `order`, multiplies its Bone width by `widthMul`, and mixes the Bone colour toward black by `darken`. The Skeleton_Figure applies the cue per limb Bone and to the vertebrae and ribs of its trunk Bone, and the Frankenstein_Figure and Stick_Figure apply it per Bone.
+
+**Follow-camera vertical offset (43.10 to 43.13, 43.18).** `figureAnchor` keeps the horizontal centre. With Follow_Camera on, the vertical anchor becomes `area.heightPx * (0.5 + hipBounce)`, where `hipBounce = hipScreen.y - medianHipY`, with `hipScreen.y` normalised and scaled the same way as with Follow_Camera off (normalised y times the Drawing_Area height). `medianHipY` is the median of `hipScreen.y` over the non-`unfilled` frames of the view, computed once when the Clips, Transition_Settings or Speed_Scale values change, with one value for each of the A, B and blend views (43.13). `keepInside` still runs after the offset, so every joint stays inside the Keep_Inside_Margin (43.11). With Follow_Camera off nothing changes (43.12). The existing `figureAnchor` signature gains an optional `hipBounce = 0` argument, so existing callers and tests keep their results.
+
+**Three-state toggle (`src/ui/blendPage.ts`, 24.4, 43.4 to 43.7).** The page holds `figureStyle: FigureStyle`, initially `'skeleton'`. The toggle button cycles `skeleton`, `frankenstein`, `stick`, then `skeleton`. Its label reads "Figure: Skeleton", "Figure: Frankenstein" or "Figure: Stick figure". Pressing it sets one value and redraws the A, B and blend views and every Comparison_View panel from their current frames. Playback state, position, Transition_Settings and Audio_Source are not touched (43.7).
 
 ### Comparison view (`src/ui/comparisonView.ts`, Requirement 26, cuttable cut order 3)
 
@@ -625,6 +682,7 @@ export function buildComparisonViews(
 | 24.1 to 24.8 | Frankenstein figure renderer |
 | 25.1 to 25.4 | Originality decisions, recorded in show-me/M2.md |
 | 26.1 to 26.8 | Comparison view, Plain_Interpolation definition, shared PlaybackState |
+| 43.1 to 43.19 | Skeleton figure, shared depth helper, Follow-camera vertical offset, three-state toggle |
 | 2, 5, 8 (M2 parts) | No new network calls, keyboard-operable toggle, renderer is read-only over Clip data |
 
 ## Stage M3 detailed design: audio crossfade
@@ -1008,6 +1066,30 @@ Before listing the final properties, redundant candidates from the prework are c
 
 **Validates: Requirements 30.4**
 
+### Property 16: Depth cue order, width range and determinism
+
+*For any* sequence of Pose_Frames (with any mix of `unfilled` frames) and any frame index, `computeDepthCue` returns an order in which Bones are drawn furthest first: the mean Smoothed_Depth of the Bones never increases from the first drawn Bone to the last (ties in `SKELETON_BONES` order), as Requirement 43.9 states, every `widthMul` lies in `[0.6, 1.0]`, every `darken` lies in `[0, 0.4]`, every Smoothed_Depth lies in `[-0.5, 0.5]`, and calling it twice on the same input returns identical results. For any two consecutive frames, no Bone's `widthMul` changes by more than 0.1 when the previous cue is passed in.
+
+**Validates: Requirements 43.9, 43.15, 43.16, 43.17**
+
+### Property 17: Depth cue leaves x and y unchanged
+
+*For any* Pose_Frame, projecting it and keeping it inside the area gives the same x and y for every joint whether or not a depth cue is applied.
+
+**Validates: Requirements 43.14**
+
+### Property 18: Every drawn point lies inside the area in all three styles
+
+*For any* Pose_Frame, Drawing_Area, Follow_Camera setting and Figure_Style, every point that the renderer draws (recorded through a stub canvas context) lies inside the Drawing_Area under the Keep_Inside_Margin.
+
+**Validates: Requirements 43.8, 43.11, 24.6**
+
+### Property 19: Follow-camera vertical offset is zero for a constant hip height
+
+*For any* Clip whose Hip_Screen_Position y is the same value in every non-`unfilled` frame, the Hip_Bounce is 0 in every frame, so the pelvis is drawn at 50 percent of the Drawing_Area height. For any Clip, the vertical pelvis position equals 50 percent of the height plus the Hip_Bounce times the height, before `keepInside` moves it.
+
+**Validates: Requirements 43.10, 43.13**
+
 **Property Test Configuration.** Each property above is implemented as a single property-based test using **fast-check** (the library already used by blend-test-page, kept for consistency rather than introducing a second PBT library), configured for a minimum of 100 iterations (`fc.assert(fc.property(...), { numRuns: 100 })` or greater). Each test file carries a comment tag in the format:
 
 **Feature: posecraft-mashup-video, Property {number}: {property title}**
@@ -1042,7 +1124,7 @@ Generators reuse blend-test-page's existing `test/poseGenerator.ts` Pose_Generat
 **Required acceptance checks versus optional property tests, consistent with blend-test-page's practice.** Following the pattern already established in `posecraft-blend-test-page/tasks.md` (property-based tests are optional `*` sub-tasks of a checkpoint task, run after the page works end-to-end), this spec's eventual `tasks.md` is expected to place:
 
 - **Required for each stage's checkpoint:** the stage's own show-me check (Requirement 11), the example-based/integration/smoke tests in the table below, and the error-handling messages in the Error Handling table above, since these directly gate what the owner reviews.
-- **Optional, sub-tasks of each stage's checkpoint:** the 15 property-based tests listed under Correctness Properties, each tagged with its Feature/Property comment, each using fast-check at a minimum of 100 iterations, mirroring blend-test-page's own `9.1`–`9.n` optional sub-task structure.
+- **Optional, sub-tasks of each stage's checkpoint:** the 19 property-based tests listed under Correctness Properties, each tagged with its Feature/Property comment, each using fast-check at a minimum of 100 iterations, mirroring blend-test-page's own `9.1`–`9.n` optional sub-task structure.
 
 **Example-based and integration tests (required), by stage:**
 

@@ -705,6 +705,31 @@
         "executionId": "b24a5dfb-764c-4925-ab57-867f515121d3",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796261843578
+      },
+      {
+        "executionId": "be288ea9-7d85-4608-9b15-e9f4fe16a420",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796271784244
+      },
+      {
+        "executionId": "549f264b-ec8f-433f-ae77-77f608ef6359",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796271818853
+      },
+      {
+        "executionId": "549f264b-ec8f-433f-ae77-77f608ef6359",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272243045
+      },
+      {
+        "executionId": "bbdbf9b8-23e9-4cdb-8144-15cb6b89859d",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272616878
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272956907
       }
     ],
     "3.3 Write example tests for the figure": [
@@ -1091,6 +1116,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184511737
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270421934
       }
     ],
     "5.1 Create the M4 branch from `dev`": [
@@ -1098,6 +1128,16 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184511885
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270422440
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270426145
       }
     ],
     "5.2 Implement format detection and the format report (Cut-1)": [
@@ -1105,6 +1145,16 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184512029
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270430410
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270487650
       }
     ],
     "5.3 Write example tests for the formats (Cut-1)": [
@@ -1112,6 +1162,16 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184512160
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270497151
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270606627
       }
     ],
     "5.4 Implement the recorder (Cut-1)": [
@@ -1119,6 +1179,16 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184512292
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270497237
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270607061
       }
     ],
     "5.5 Wire the record controls into the page (Cut-1)": [
@@ -1126,6 +1196,16 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184512422
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270620547
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270881902
       }
     ],
     "5.6 Write the recording integration test (Cut-1)": [
@@ -1133,6 +1213,16 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184512531
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270897779
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796271033095
       }
     ],
     "5.7 Extend the network test with the M4 scenarios (Cut-1)": [
@@ -1140,6 +1230,16 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184512678
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270898752
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796271033798
       }
     ],
     "5.8 Write show-me/M4.md (Cut-1)": [
@@ -1147,6 +1247,16 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184512848
+      },
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796271078763
+      },
+      {
+        "executionId": "8b22d5ac-48e2-4734-a587-58c44cf48412",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796271721913
       }
     ],
     "5.9 Run all checks and open the M4 pull request": [
@@ -1154,6 +1264,26 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184512983
+      },
+      {
+        "executionId": "8b22d5ac-48e2-4734-a587-58c44cf48412",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796271727971
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272965029
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796276079394
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796276176868
       }
     ],
     "5.10 Checkpoint - the owner reviews the M4 show-me check": [
@@ -1161,6 +1291,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184513115
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272965243
       }
     ],
     "6.1 Create the M5 branch from `dev`": [
@@ -1168,6 +1303,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184513255
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272965408
       }
     ],
     "6.2 Write the README": [
@@ -1175,6 +1315,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184513379
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272965586
       }
     ],
     "6.3 Write the deploy-workflow test": [
@@ -1182,6 +1327,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184513487
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272965727
       }
     ],
     "6.4 Write the repository-content tests": [
@@ -1189,6 +1339,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184513607
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272965891
       }
     ],
     "6.5 Write show-me/M5.md": [
@@ -1196,6 +1351,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184513733
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272966049
       }
     ],
     "6.6 Run all checks and open the M5 pull request": [
@@ -1203,6 +1363,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184513834
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272966210
       }
     ],
     "6.7 Checkpoint - the owner reviews the M5 show-me check": [
@@ -1210,6 +1375,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184513953
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272966325
       }
     ],
     "6.8 Owner go-ahead gate 1: ship `dev` to `main`": [
@@ -1217,6 +1387,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184514077
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272966453
       }
     ],
     "6.9 Open the `dev` to `main` pull request": [
@@ -1224,6 +1399,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184514205
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272966599
       }
     ],
     "6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page": [
@@ -1231,6 +1411,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184514326
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272966763
       }
     ],
     "6.11 Owner go-ahead gate 2: tag the release": [
@@ -1238,6 +1423,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184514460
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272966911
       }
     ],
     "6.12 Create the `v1.0.0` tag": [
@@ -1245,6 +1435,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184514597
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272967061
       }
     ],
     "6.13 Final checkpoint - confirm the submission": [
@@ -1252,6 +1447,11 @@
         "executionId": "801bbb69-f7c5-477f-ade1-d4ce06a3cfb6",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796184514731
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272967220
       }
     ],
     "1. Shared setup: branch, tracking check, steering, hooks, network-test harness": [
@@ -1273,6 +1473,105 @@
         "executionId": "76199f00-bcde-433d-90af-ad491a88d8f8",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796263637896
+      }
+    ],
+    "4. Stage M3: audio crossfade": [
+      {
+        "executionId": "70cf1335-5ae6-4e3f-94c3-f3de6731dfa3",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796270422039
+      }
+    ],
+    "7.1 Add the depth helper and the Follow-camera bounce, and use them in the Stick and Frankenstein renderers": [
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272967382
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272972103
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796273259547
+      }
+    ],
+    "7.2 Implement the Skeleton renderer": [
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272967590
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796273275597
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796273991724
+      }
+    ],
+    "7.3 Add the three-state Figure_Style_Toggle with Skeleton as the default": [
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272967719
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796274008563
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796274333320
+      }
+    ],
+    "7.4 Write tests for the depth cue, the bounce, the skeleton renderer and the toggle": [
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272967845
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796274343049
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796275793426
+      }
+    ],
+    "7.5 Record the change in show-me/M4.md and show-me/M2.md and push to the M4 branch": [
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796272967961
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796275802886
+      },
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796276073712
+      }
+    ],
+    "7. Skeleton figure, depth cue and Follow-camera bounce (Requirement 43, owner request Dec 3)": [
+      {
+        "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796276073984
       }
     ]
   }

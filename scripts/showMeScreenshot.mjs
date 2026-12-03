@@ -13,7 +13,7 @@ import { createServer } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(root, '.kiro', 'specs', 'posecraft-mashup-video', 'show-me');
-const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout, M2-figure, M2-compare, M3-audio)';
+const USAGE = 'Usage: npm run show-me -- <stage>   (stages: M1, M1-layout, M2-figure, M2-compare, M3-audio, M4-share, M4-skeleton)';
 
 class UserError extends Error {}
 
@@ -79,6 +79,17 @@ async function shoot(page, selector, file) {
   console.log(`Saved ${path.relative(root, path.join(OUT_DIR, file))}`);
 }
 
+/** Presses the Figure_Style_Toggle until its label is the wanted one (at most three presses). Returns the label. */
+async function selectFigureStyle(page, wanted) {
+  for (let n = 0; n < 4; n++) {
+    const label = await page.$eval('#btn-figure', (b) => b.textContent.trim());
+    if (label === wanted) return label;
+    await page.click('#btn-figure');
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new UserError(`Figure style toggle never showed "${wanted}".`);
+}
+
 const STAGES = {
   // Layout check at a laptop viewport (1366x768): are Play and all three views visible without scrolling?
   async 'M1-layout'(page) {
@@ -99,13 +110,12 @@ const STAGES = {
     await page.screenshot({ path: path.join(OUT_DIR, 'M1-layout.png') });
     console.log('Saved .kiro/specs/posecraft-mashup-video/show-me/M1-layout.png');
   },
-  // M2: the three views with the Frankenstein figure on (the default), partway through the Transition_Window.
+  // M2: the three views with the Frankenstein figure selected explicitly, partway through the Transition_Window.
   async 'M2-figure'(page) {
     await page.click('#sample-button');
     await page.waitForFunction(() => document.querySelector('#cv-blend') && getComputedStyle(document.querySelector('#app')).display !== 'none' && document.querySelector('#btn-figure'), { timeout: 60000 });
     await new Promise((r) => setTimeout(r, 800));
-    const pressed = await page.$eval('#btn-figure', (b) => b.getAttribute('aria-pressed'));
-    if (pressed !== 'true') throw new UserError('Figure style toggle is not on the Frankenstein figure by default.');
+    const pressed = await selectFigureStyle(page, 'Figure: Frankenstein');
     // Scrub to the middle of the Transition_Window (paused), read from the scrub bar background is not needed:
     // the settings readout names Transition_Start and Transition_Length.
     const frame = await page.evaluate(() => {
@@ -117,7 +127,7 @@ const STAGES = {
       return mid;
     });
     await new Promise((r) => setTimeout(r, 400));
-    console.log(`Scrubbed to frame ${frame}; toggle aria-pressed=${pressed}`);
+    console.log(`Scrubbed to frame ${frame}; toggle label=${pressed}`);
     await page.evaluate(() => document.querySelector('.views')?.scrollIntoView({ block: 'start' }));
     await new Promise((r) => setTimeout(r, 200));
     await page.screenshot({ path: path.join(OUT_DIR, 'M2-figure.png') });
@@ -183,7 +193,90 @@ const STAGES = {
       throw new UserError(`Generated beat BPM ${report.measuredBpm} does not match the panel (${report.panelBpmLine}) within 1 percent.`);
     }
     await shoot(page, '#audio-panel', 'M3-audio.png');
-  },  async M1(page) {
+  },
+  // M4: record the sample pair with the generated beat for about 3 seconds, press Stop, wait for the
+  // report, and print the produced format, the size and the verification result. The clip stays in the page.
+  async 'M4-share'(page) {
+    await page.click('#sample-button');
+    await page.waitForFunction(() => document.querySelector('#share-panel') && getComputedStyle(document.querySelector('#app')).display !== 'none' && document.querySelector('#btn-record'), { timeout: 60000 });
+    // A Working_BPM is needed for the generated beat, so wait for the motion estimate.
+    await page.waitForFunction(() => /\d+\.\d BPM/.test(document.querySelector('#audio-beat-line')?.textContent ?? ''), { timeout: 60000 });
+    const state = await page.evaluate(() => ({
+      controlsHidden: document.querySelector('#share-controls')?.hidden ?? null,
+      support: document.querySelector('#share-support-message')?.textContent ?? '',
+      pickerShown: !(document.querySelector('#share-format')?.hidden ?? true),
+      recordDisabled: document.querySelector('#btn-record')?.disabled ?? null,
+      note: document.querySelector('#share-record-note')?.textContent ?? '',
+    }));
+    console.log(`Share panel before recording: ${JSON.stringify(state)}`);
+    if (state.controlsHidden) throw new UserError(`Recording is unsupported here: ${state.support}`);
+    if (state.recordDisabled) throw new UserError(`Record is disabled: ${state.note}`);
+    await page.click('#btn-record');
+    await new Promise((r) => setTimeout(r, 3000));
+    const during = await page.evaluate(() => ({
+      progress: document.querySelector('#share-progress')?.textContent ?? '',
+      startDisabled: document.querySelector('#in-start')?.disabled,
+      lengthDisabled: document.querySelector('#in-length')?.disabled,
+      bStartDisabled: document.querySelector('#in-bstart')?.disabled,
+      formatDisabled: document.querySelector('#rad-format-webm')?.disabled,
+      error: document.querySelector('#share-error')?.textContent ?? '',
+    }));
+    console.log(`While recording: ${JSON.stringify(during)}`);
+    await page.click('#btn-record-stop');
+    await page.waitForFunction(
+      () => (document.querySelector('#share-check')?.textContent ?? '').length > 0 || (document.querySelector('#share-error')?.textContent ?? '').length > 0,
+      { timeout: 60000 },
+    );
+    await new Promise((r) => setTimeout(r, 300));
+    const after = await page.evaluate(() => {
+      const a = document.querySelector('#lnk-share-download');
+      return {
+        report: document.querySelector('#share-report')?.textContent ?? '',
+        check: document.querySelector('#share-check')?.textContent ?? '',
+        error: document.querySelector('#share-error')?.textContent ?? '',
+        downloadShown: Boolean(a && !a.hidden),
+        fileName: a?.getAttribute('download') ?? '',
+        href: a?.href ? a.href.slice(0, 5) : '',
+        settingsDisabledAfter: document.querySelector('#in-start')?.disabled,
+      };
+    });
+    console.log(JSON.stringify(after, null, 2));
+    await shoot(page, '#share-panel', 'M4-share.png');
+    const size = /,\s*([\d.]+\s*(?:KB|MB))/.exec(after.report)?.[1] ?? 'unknown';
+    console.log(`Produced format: ${after.report}`);
+    console.log(`Size: ${size}`);
+    console.log(`Verification: ${after.check}`);
+    if (after.error) throw new UserError(`The page showed an error: ${after.error}`);
+  },
+  // M4: the three views mid-transition with the Skeleton default; checks the toggle cycle and that a press leaves playback alone.
+  async 'M4-skeleton'(page) {
+    await page.click('#sample-button');
+    await page.waitForFunction(() => document.querySelector('#cv-blend') && getComputedStyle(document.querySelector('#app')).display !== 'none' && document.querySelector('#btn-figure'), { timeout: 60000 });
+    await new Promise((r) => setTimeout(r, 800));
+    const first = await page.$eval('#btn-figure', (b) => b.textContent.trim());
+    if (first !== 'Figure: Skeleton') throw new UserError(`Default figure style is "${first}", expected Figure: Skeleton.`);
+    const frame = await page.evaluate(() => {
+      const m = /Transition_Start \d+\.\d+ s \((\d+) frames\), Transition_Length \d+\.\d+ s \((\d+) frames\)/.exec(document.querySelector('#settings-readout')?.textContent ?? '');
+      const mid = m ? Number(m[1]) + Math.floor(Number(m[2]) / 2) : 0;
+      const s = document.querySelector('#scrub');
+      s.value = String(mid);
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+      return mid;
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    const before = await page.$eval('#frame-readout', (e) => e.textContent);
+    const cycle = [first];
+    for (let n = 0; n < 3; n++) { await page.click('#btn-figure'); cycle.push(await page.$eval('#btn-figure', (b) => b.textContent.trim())); }
+    const after = await page.$eval('#frame-readout', (e) => e.textContent);
+    console.log(`Scrubbed to frame ${frame}; cycle: ${cycle.join(' -> ')}`);
+    if (cycle.join('|') !== 'Figure: Skeleton|Figure: Frankenstein|Figure: Stick figure|Figure: Skeleton') throw new UserError('Figure style cycle is wrong.');
+    if (before !== after) throw new UserError(`Playback readout changed: "${before}" -> "${after}".`);
+    await page.evaluate(() => document.querySelector('.views')?.scrollIntoView({ block: 'start' }));
+    await new Promise((r) => setTimeout(r, 200));
+    await page.screenshot({ path: path.join(OUT_DIR, 'M4-skeleton.png') });
+    console.log('Saved .kiro/specs/posecraft-mashup-video/show-me/M4-skeleton.png');
+  },
+  async M1(page) {
     await page.click('#sample-button');
     // Tempo panel with both estimates, the pair fallback explanation, and the cut area.
     await page.waitForFunction(

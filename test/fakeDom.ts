@@ -23,6 +23,7 @@ export class FakeElement {
   height = 0;
   files: unknown[] | null = null;
   style: Record<string, string> = {};
+  dataset: Record<string, string> = {};
   children: FakeElement[] = [];
   private listeners = new Map<string, Listener[]>();
   private classes = new Set<string>();

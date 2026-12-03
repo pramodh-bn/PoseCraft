@@ -204,16 +204,21 @@ describe('drawFrankensteinFigure geometry', () => {
             // Points drawn under a panel or head clip (patterns, half planes) are cut by that clip and are not checked.
             const checked = ctx.points.filter((p) => p.clips <= 1);
             expect(checked.length).toBeGreaterThan(50);
+            // One assertion per frame on the extremes: the same condition as one check per point, without
+            // tens of thousands of expect() calls (which made this test take about 1.5 s alone).
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
             for (const p of checked) {
-              expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
-              expect(p.x).toBeGreaterThanOrEqual(-1e-6);
-              expect(p.y).toBeGreaterThanOrEqual(-1e-6);
-              expect(p.x).toBeLessThanOrEqual(area.widthPx + 1e-6);
-              expect(p.y).toBeLessThanOrEqual(area.heightPx + 1e-6);
+              minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+              minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
             }
+            expect(Number.isFinite(minX + maxX + minY + maxY)).toBe(true);
+            expect(minX).toBeGreaterThanOrEqual(-1e-6);
+            expect(minY).toBeGreaterThanOrEqual(-1e-6);
+            expect(maxX).toBeLessThanOrEqual(area.widthPx + 1e-6);
+            expect(maxY).toBeLessThanOrEqual(area.heightPx + 1e-6);
           }
         }
-      });
+      }, 20000);
     }
   }
 

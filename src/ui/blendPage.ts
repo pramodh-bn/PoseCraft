@@ -2,7 +2,7 @@ import { scaleClip, toOutputFrames } from '../blend/timeScale';
 import { Blender, BlendError, FitConstraintError, TransitionLengthError } from '../blend/blender';
 import { MAX_TRANSITION_LENGTH } from '../blend/constants';
 import { SKELETON_BONES } from '../blend/skeleton';
-import type { Clip, PoseFrame, TransitionSettings } from '../blend/types';
+import type { Clip, FrameSource, PoseFrame, TransitionSettings } from '../blend/types';
 import { easeInOut } from '../blend/easing';
 import { DEFAULT_TRANSITION_LENGTH } from '../extract/cutPointSearch';
 import { estimateMotionTempo } from '../extract/motionTempo';
@@ -17,11 +17,13 @@ import type { ClipTempo } from '../tempo/tempoTypes';
 import { buildBeatInputs, type BeatInputs } from '../tempo/beatInputs';
 import { selectTempoSource } from '../tempo/tempoSource';
 import { AUDIO_PANEL_MARKUP, mountAudioPanel, type AudioPlan, type AudioPanel } from './audioPanel';
+import { mountSharePanel, SHARE_PANEL_MARKUP, type SharePanel } from './sharePanel';
 import { createWorkerDetector, decodeClipAudio, detectSeparateAudioFile, type AudioOutcome } from '../audio/audioBeat';
 import { buildTempoPanelModel, mountTempoPanel, NO_BEAT_MESSAGE, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
 import {
   drawingAreaFor,
   drawStickFigure,
+  type FigureExtras,
   transitionWindowGradient,
   viewScale,
 } from './canvasView';
@@ -38,6 +40,7 @@ import {
   type ComparisonViews,
 } from './comparisonView';
 import { drawFrankensteinFigure } from './frankensteinFigure';
+import { drawSkeletonFigure } from './skeletonFigure';
 import {
   advance,
   createPlaybackState,
@@ -50,7 +53,17 @@ import {
   viewFrameIndexB,
   type PlaybackState,
 } from './playback';
-import { boneKey, medianBoneLengths, type BoneLengths, type DrawingArea } from './projection';
+import {
+  boneKey,
+  computeDepthCue,
+  computeFacing,
+  hipBounceOf,
+  medianBoneLengths,
+  medianHipY,
+  type BoneLengths,
+  type DepthCue,
+  type DrawingArea,
+} from './projection';
 import {
   applySetting,
   remapSettingsByScale,
@@ -64,6 +77,10 @@ export interface VideoSizes { a: VideoSize | null; b: VideoSize | null }
 /** The uploaded video File of each slot, or null for a sample Clip (sample pose JSON has no audio). */
 export interface ClipFiles { A: File | null; B: File | null }
 
+type FigureStyle = 'skeleton' | 'frankenstein' | 'stick';
+const FIGURE_STYLE_LABEL: Record<FigureStyle, string> = { skeleton: 'Figure: Skeleton', frankenstein: 'Figure: Frankenstein', stick: 'Figure: Stick figure' };
+const FIGURE_STYLE_NEXT: Record<FigureStyle, FigureStyle> = { skeleton: 'frankenstein', frankenstein: 'stick', stick: 'skeleton' };
+function nextFigureStyle(s: FigureStyle): FigureStyle { return FIGURE_STYLE_NEXT[s]; }
 const MAX_VIEW_W = 450;
 const MAX_VIEW_H = 640;
 const MIN_VIEW_H = 240;
@@ -88,7 +105,7 @@ const MARKUP = `
     </span>
     <span id="frame-readout"></span>
     <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
-    <button id="btn-figure" type="button" class="figure-style" aria-pressed="true" title="Draw the dancer as a patchwork Frankenstein figure (on) or a plain stick figure (off)">Frankenstein figure</button>
+    <button id="btn-figure" type="button" class="figure-style" data-figure-style="skeleton" title="Change the figure style: Skeleton, Frankenstein, Stick figure">Figure: Skeleton</button>
     <span id="scrub-legend" class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</span>
   </div>
   <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub" />
@@ -96,6 +113,7 @@ const MARKUP = `
 <div id="tempo-root"></div>
 <div id="tempo-note" class="clamp" role="status"></div>
 ${AUDIO_PANEL_MARKUP}
+${SHARE_PANEL_MARKUP}
 <section class="panel">
   <h2>Transition settings</h2>
   <div id="proposed" class="status"></div>
@@ -222,12 +240,43 @@ export function createBlendPage(
   let lastT = 0;
   let dirty = true;
   let followCamera = true;
-  // Figure_Style_Toggle (24.4, 24.8): the Frankenstein figure is the default.
-  let frankenstein = true;
+  // Depth_Cue and Hip_Bounce inputs (Requirement 43). One Median_Hip_Y per view, set in rebuild() whenever
+  // the Clips, Transition_Settings or Speed_Scale change (43.13). `blendFrames` holds the Blender output of
+  // the current settings so the 5-frame depth window can read the neighbours of a blend frame.
+  type ViewKey = 'a' | 'b' | 'blend' | 'hard' | 'plain' | 'beat';
+  const medianHip: Record<ViewKey, number> = { a: 0.5, b: 0.5, blend: 0.5, hard: 0.5, plain: 0.5, beat: 0.5 };
+  let blendFrames: PoseFrame[] | null = null;
+  let blendSourcesCache: FrameSource[] = [];
+  // Last Depth_Cue per view, used as `previous` only while playback is continuous (43.16).
+  const lastCue = new Map<ViewKey, DepthCue>();
+
+  /** Depth_Cue and Hip_Bounce for frame `index` of the view `key`, whose frames are `frames` (43.9, 43.10, 43.16). */
+  function figureExtras(
+    key: ViewKey,
+    pose: PoseFrame,
+    frames: readonly PoseFrame[] | null,
+    sources: readonly FrameSource[],
+    index: number,
+  ): FigureExtras {
+    const hipBounce = hipBounceOf(pose, medianHip[key]);
+    if (!frames) return { hipBounce };
+    const depth = computeDepthCue(frames, sources, index, playback.playing ? lastCue.get(key) : undefined);
+    lastCue.set(key, depth);
+    return { depth, hipBounce, facing: computeFacing(frames, sources, index) };
+  }
+  // Figure_Style_Toggle (24.4, 43.4, 43.5): the Skeleton figure is the default; Skeleton, Frankenstein, Stick figure, then Skeleton.
+  let figureStyle: FigureStyle = 'skeleton';
   // View switch: 'Clips and blend' (A, B, Blend) or 'Compare cuts' (Hard cut, Plain interpolation, Beat-aware blend).
   let compareMode = false;
+  function drawInStyle(ctx: CanvasRenderingContext2D, pose: PoseFrame, area: DrawingArea, scale: number, unfilled: boolean, label: string, extras: FigureExtras, blendWeight?: number): void {
+    if (figureStyle === 'skeleton') drawSkeletonFigure(ctx, pose, area, scale, unfilled, followCamera, blendWeight, label, extras);
+    else if (figureStyle === 'frankenstein') drawFrankensteinFigure(ctx, pose, area, scale, unfilled, followCamera, blendWeight, label, extras);
+    else drawStickFigure(ctx, pose, area, scale, unfilled, followCamera, label, extras);
+  }
   let compareViews: ComparisonViews | null = null;
   let compareUserCut = false;
+  // True while the Recorder runs (33.9): the controls that change the cut are disabled.
+  let recording = false;
 
   /** Largest drawn size per view: fits three views in the row and one viewport height, within the fixed caps. */
   function viewLimits(): { w: number; h: number } {
@@ -341,6 +390,7 @@ export function createBlendPage(
     scrubEl.style.background = compareMode ? '' : transitionWindowGradient(s, len);
     scaleA = viewScale(referenceBoneLengths(), areaA);
     scaleB = viewScale(medianBoneLengths(clipB), areaB);
+    updateDepthInputs(s);
     for (const k of Object.keys(inputs) as SettingControl[]) inputs[k].value = String(s[k]);
     q('settings-readout').textContent =
       `Current: Transition_Start ${fmt(s.transitionStart)}, Transition_Length ${fmt(s.transitionLength)}, B_Start ${fmt(s.bStart)}. Output timeline ${blendLen} frames.`;
@@ -352,6 +402,37 @@ export function createBlendPage(
     }
     dirty = true;
     audioPanel.refresh();
+    sharePanel.refresh();
+  }
+
+  /** Recomputes the Median_Hip_Y of every view and the blend frames the depth window reads (43.13). */
+  function updateDepthInputs(s: TransitionSettings): void {
+    lastCue.clear();
+    blendFrames = null;
+    blendSourcesCache = [];
+    if (!clipA || !clipB) return;
+    medianHip.a = medianHipY(clipA.frames, clipA.sources);
+    medianHip.b = medianHipY(clipB.frames, clipB.sources);
+    if (blender) {
+      try {
+        blendFrames = blender.blendClip();
+        const end = s.transitionStart + s.transitionLength;
+        blendSourcesCache = blendFrames.map((_, i) => {
+          const aUnf = i < end && clipA!.sources[Math.min(i, clipA!.frames.length - 1)] === 'unfilled';
+          const bUnf = i >= s.transitionStart && clipB!.sources[viewFrameIndexB(i, clipB!, s)] === 'unfilled';
+          return aUnf || bUnf ? 'unfilled' : 'detected';
+        });
+        medianHip.blend = medianHipY(blendFrames, blendSourcesCache);
+      } catch {
+        blendFrames = null; // the draw call reports the Blender error
+      }
+    }
+    const v = compareMode ? compareViews : null;
+    if (v) {
+      medianHip.hard = medianHipY(v.hardCut, v.hardCutSources);
+      medianHip.plain = medianHipY(v.plainInterpolation.frames, v.plainInterpolation.sources);
+      medianHip.beat = medianHipY(v.beatAwareBlend.frames, v.beatAwareBlend.sources);
+    }
   }
 
   function drawCompare(i: number): void {
@@ -366,15 +447,23 @@ export function createBlendPage(
         index >= cut.transitionStart && index < cut.transitionStart + cut.transitionLength
           ? easeInOut((index - cut.transitionStart) / cut.transitionLength)
           : undefined;
-      const one = (ctx: CanvasRenderingContext2D, fr: ComparisonFrame, name: string, w?: number): void => {
+      const one = (
+        ctx: CanvasRenderingContext2D,
+        key: ViewKey,
+        frames: readonly PoseFrame[],
+        sources: readonly FrameSource[],
+        fr: ComparisonFrame,
+        name: string,
+        w?: number,
+      ): void => {
         const unfilled = fr.source === 'unfilled';
         const label = `${name} frame ${fr.index}`;
-        if (frankenstein) drawFrankensteinFigure(ctx, fr.pose, areaA, scaleA, unfilled, followCamera, w, label);
-        else drawStickFigure(ctx, fr.pose, areaA, scaleA, unfilled, followCamera, label);
+        const extras = figureExtras(key, fr.pose, frames, sources, fr.index);
+        drawInStyle(ctx, fr.pose, areaA, scaleA, unfilled, label, extras, w);
       };
-      one(ctxs[0], f.hardCut, HARD_CUT_LABEL);
-      one(ctxs[1], f.plainInterpolation, 'Plain', weight(v.cuts.plainInterpolation, f.plainInterpolation.index));
-      one(ctxs[2], f.beatAwareBlend, 'Beat-aware', weight(v.cuts.beatAwareBlend, f.beatAwareBlend.index));
+      one(ctxs[0], 'hard', v.hardCut, v.hardCutSources, f.hardCut, HARD_CUT_LABEL);
+      one(ctxs[1], 'plain', v.plainInterpolation.frames, v.plainInterpolation.sources, f.plainInterpolation, 'Plain', weight(v.cuts.plainInterpolation, f.plainInterpolation.index));
+      one(ctxs[2], 'beat', v.beatAwareBlend.frames, v.beatAwareBlend.sources, f.beatAwareBlend, 'Beat-aware', weight(v.cuts.beatAwareBlend, f.beatAwareBlend.index));
     }
     q('frame-readout').textContent = ` frame ${i} / ${Math.max(playback.length - 1, 0)} ${playback.playing ? '(playing)' : '(paused)'}`;
     scrubEl.value = String(i);
@@ -390,12 +479,13 @@ export function createBlendPage(
     const ctxB = cvB.getContext('2d')!;
     const ctxBl = cvBlend.getContext('2d')!;
     for (const c of [ctxA, ctxB, ctxBl]) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
-    const drawFigure = (ctx: CanvasRenderingContext2D, pose: PoseFrame, area: DrawingArea, scale: number, unfilled: boolean, label: string, blendWeight?: number): void => {
-      if (frankenstein) drawFrankensteinFigure(ctx, pose, area, scale, unfilled, followCamera, blendWeight, label);
-      else drawStickFigure(ctx, pose, area, scale, unfilled, followCamera, label);
+    const drawFigure = (ctx: CanvasRenderingContext2D, pose: PoseFrame, area: DrawingArea, scale: number, unfilled: boolean, label: string, extras: FigureExtras, blendWeight?: number): void => {
+      drawInStyle(ctx, pose, area, scale, unfilled, label, extras, blendWeight);
     };
-    drawFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', `A frame ${ia}`);
-    drawFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', `B frame ${ib}`);
+    drawFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', `A frame ${ia}`,
+      figureExtras('a', clipA.frames[ia], clipA.frames, clipA.sources, ia));
+    drawFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', `B frame ${ib}`,
+      figureExtras('b', clipB.frames[ib], clipB.frames, clipB.sources, ib));
     if (blender) {
       const { transitionStart: st, transitionLength: tl } = settings;
       let frame: PoseFrame | null = null;
@@ -409,7 +499,8 @@ export function createBlendPage(
         const bUnf = i >= st && clipB.sources[ib] === 'unfilled';
         // 24.7: inside the Transition_Window the Frankenstein panels follow the Blend_Weight.
         const inWindow = i >= st && i < st + tl;
-        drawFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, `Blend frame ${i}`, inWindow ? blender.weightAt(i) : undefined);
+        drawFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, `Blend frame ${i}`,
+          figureExtras('blend', frame, blendFrames, blendSourcesCache, i), inWindow ? blender.weightAt(i) : undefined);
       }
     } else {
       ctxBl.clearRect(0, 0, areaA.widthPx, areaA.heightPx);
@@ -434,7 +525,7 @@ export function createBlendPage(
   }
 
   function applyControl(control: SettingControl): void {
-    if (!clipA || !clipB || !settings) return;
+    if (recording || !clipA || !clipB || !settings) return;
     const r = applySetting(settings, control, inputs[control].valueAsNumber, clipA, clipB);
     settings = r.settings;
     settingsEdited = true;
@@ -511,7 +602,7 @@ export function createBlendPage(
     defaults = { transitionStart: 0, transitionLength: len, bStart: 0 };
     if (!settingsEdited) settings = restoreProposed(proposed ?? defaults);
     showProposed();
-    (q('btn-restore') as HTMLButtonElement).disabled = res.currentCut === null;
+    (q('btn-restore') as HTMLButtonElement).disabled = recording || res.currentCut === null;
     showCutInfo();
   }
 
@@ -720,6 +811,40 @@ export function createBlendPage(
     plan: audioPlan,
     compare: () => compareMode,
     frameSeconds: () => playback.frame / PLAYBACK_FPS,
+    onChange: () => sharePanel.refresh(),
+  });
+
+  // ---- Share (stage M4) ----
+  /** Disables the controls that change the cut, the format picker (in the panel) and playback while recording (33.9). */
+  function lockControls(locked: boolean): void {
+    recording = locked;
+    for (const k of Object.keys(inputs) as SettingControl[]) inputs[k].disabled = locked;
+    q<HTMLSelectElement>('sel-cut-style').disabled = locked;
+    q<HTMLButtonElement>('btn-restore').disabled = locked || !lastBeat || lastBeat.currentCut === null;
+    tempoPanel.setDisabled(locked);
+    for (const id of ['btn-play', 'btn-pause', 'btn-view-clips', 'btn-view-compare']) q<HTMLButtonElement>(id).disabled = locked;
+    scrubEl.disabled = locked;
+  }
+
+  /** Rewinds to frame 0 and plays with sound. Runs inside the Record click. */
+  function restartForRecording(): void {
+    audioPanel.pause();
+    playback = play(scrub(playback, 0));
+    dirty = true;
+    audioPanel.play(0);
+  }
+
+  const sharePanel: SharePanel = mountSharePanel(q('share-panel'), {
+    canvas: cvBlend,
+    outputLengthSeconds: () => playback.length / PLAYBACK_FPS,
+    blocker: () =>
+      !clipA || !blender || playback.length <= 0
+        ? 'There is nothing to record: the blend has an error or no pair is loaded.'
+        : audioPanel.recordingBlocker(),
+    openAudioTap: () => audioPanel.openRecordingTap(),
+    audioClockMs: () => audioPanel.contextTimeMs(),
+    restartPlayback: restartForRecording,
+    lockControls,
   });
 
   /** Frame from the audio clock. Reaching the last frame stops playback, like `advance`. */
@@ -752,8 +877,9 @@ export function createBlendPage(
   // Figure_Style_Toggle: redraws all views at the current frame; playback state is untouched.
   const figureBtn = q<HTMLButtonElement>('btn-figure');
   figureBtn.addEventListener('click', () => {
-    frankenstein = !frankenstein;
-    figureBtn.setAttribute('aria-pressed', String(frankenstein));
+    figureStyle = nextFigureStyle(figureStyle);
+    figureBtn.textContent = FIGURE_STYLE_LABEL[figureStyle];
+    figureBtn.dataset.figureStyle = figureStyle;
     dirty = true;
     draw();
   });
@@ -761,7 +887,7 @@ export function createBlendPage(
   const SPACE_IGNORED = /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/;
   function onKeyDown(e: KeyboardEvent): void {
     if (e.code !== 'Space' && e.key !== ' ') return;
-    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !clipA) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !clipA || recording) return;
     const t = e.target as HTMLElement | null;
     if (t && (SPACE_IGNORED.test(t.tagName ?? '') || t.isContentEditable)) return;
     e.preventDefault();
@@ -807,6 +933,7 @@ export function createBlendPage(
   return {
     show(a: Clip, b: Clip, files?: ClipFiles): void {
       showToken++;
+      sharePanel.reset();
       hasAudio.A = hasAudio.B = false;
       audioMessages.A = audioMessages.B = null;
       compareMode = false;
@@ -854,6 +981,7 @@ export function createBlendPage(
     },
     clear(): void {
       showToken++;
+      sharePanel.reset();
       hasAudio.A = hasAudio.B = false;
       audioMessages.A = audioMessages.B = null;
       cancelAnimationFrame(rafId);
