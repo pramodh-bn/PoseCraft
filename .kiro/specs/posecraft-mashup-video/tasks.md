@@ -358,13 +358,13 @@ Rules that apply to every stage:
     - Create `feature/mashup-m3-audio-crossfade` from the current `dev`, after the M2 pull request is merged
     - _Requirements: 8.4_
 
-  - [~] 4.2 Implement the audio source selection
+  - [x] 4.2 Implement the audio source selection
     - Create `src/audio/audioSource.ts` with `AudioSourceName`, `AudioSourceState` and `selectAudioSource`
     - One source at a time. Default to the generated beat for the sample pair and for any pair where a Clip lacks Usable_Audio. Reject "clip audio" with a message naming the Clip when a Clip has no Usable_Audio, and keep the previous source
     - Offer only the generated beat when Cut-4 is applied
     - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.7_
 
-  - [~] 4.3 Implement the beat schedule (never cut)
+  - [x] 4.3 Implement the beat schedule (never cut)
     - Create `src/audio/beatSchedule.ts` with `BeatEvent` and `buildBeatSchedule` for the regular grid: kick on every beat, clap on beats 2 and 4, hi-hat on half-beats
     - Use one constant interval of `60 / workingBpm` through the whole Output_Timeline with no special case in the Transition_Window. Start the first kick on Clip A's first beat at or after time 0, mapped through Speed_Scale_A and shifted by the Beat_Offset
     - _Requirements: 28.3, 28.4, 28.7, 31.1, 31.2, 31.3_
@@ -393,7 +393,7 @@ Rules that apply to every stage:
     - Check that no network request or audio file load happens during the render
     - _Requirements: 28.1, 28.2, 28.3, 28.6_
 
-  - [~] 4.9 Implement the clip-audio and uploaded-track crossfade (Cut-4)
+  - [x] 4.9 Implement the clip-audio and uploaded-track crossfade (Cut-4)
     - Create `src/audio/crossfade.ts` with `crossfadeGains(t)` (`cos` and `sin` equal-power law) and a player that plays the audio of Clip A, crossfades across the Transition_Window and plays Clip B, with `playbackRate` set to Speed_Scale_A and Speed_Scale_B
     - Use one uploaded file per Clip for the uploaded-track option, as drafted in Requirement 30.2
     - Force both rates to 1 when the Working_BPM selection carries the out-of-range warning
