@@ -444,7 +444,7 @@ Rules that apply to every stage:
     - If Cut-1 is applied, skip this stage and record the cut in `design.md` and in the M5 show-me check
     - _Requirements: 8.4_
 
-  - [-] 5.2 Implement format detection and the format report (Cut-1)
+  - [x] 5.2 Implement format detection and the format report (Cut-1)
     - Create `src/share/recorder.ts` with `supportedRecordingFormats` (WebM first, then MP4, via `MediaRecorder.isTypeSupported`), `formatChoice` (picker only when both are supported, WebM default, the MP4 note), `recordingSupportStatus`, and a pure `describeProducedFormat(chosen, mimeType)` that returns the produced container, the file extension and, on a mismatch, both formats
     - _Requirements: 34.1, 34.2, 34.3, 34.4, 34.5, 34.6, 34.7, 35.1, 35.2_
 
