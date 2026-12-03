@@ -3,6 +3,7 @@ import { Blender, BlendError, FitConstraintError, TransitionLengthError } from '
 import { MAX_TRANSITION_LENGTH } from '../blend/constants';
 import { SKELETON_BONES } from '../blend/skeleton';
 import type { Clip, PoseFrame, TransitionSettings } from '../blend/types';
+import { easeInOut } from '../blend/easing';
 import { DEFAULT_TRANSITION_LENGTH } from '../extract/cutPointSearch';
 import { estimateMotionTempo } from '../extract/motionTempo';
 import {
@@ -22,6 +23,19 @@ import {
   transitionWindowGradient,
   viewScale,
 } from './canvasView';
+import {
+  BEAT_AWARE_LABEL,
+  BEAT_AWARE_NO_BEAT_LABEL,
+  buildComparisonFromTempo,
+  buildComparisonViews,
+  comparisonFramesAt,
+  comparisonLength,
+  HARD_CUT_LABEL,
+  PLAIN_INTERPOLATION_LABEL,
+  type ComparisonFrame,
+  type ComparisonViews,
+} from './comparisonView';
+import { drawFrankensteinFigure } from './frankensteinFigure';
 import {
   advance,
   createPlaybackState,
@@ -57,17 +71,23 @@ const VIEW_GAP = 20;
 
 const MARKUP = `
 <div class="views">
-  <div class="view"><div class="view-label">Clip A</div><canvas id="cv-a"></canvas></div>
-  <div class="view"><div class="view-label">Clip B</div><canvas id="cv-b"></canvas></div>
-  <div class="view"><div class="view-label">Blend</div><canvas id="cv-blend"></canvas></div>
+  <div class="view"><div class="view-label" id="lbl-a">Clip A</div><canvas id="cv-a"></canvas></div>
+  <div class="view"><div class="view-label" id="lbl-b">Clip B</div><canvas id="cv-b"></canvas></div>
+  <div class="view"><div class="view-label" id="lbl-blend">Blend</div><canvas id="cv-blend"></canvas></div>
 </div>
+<div id="compare-note" class="clamp" role="status"></div>
 <div class="transport" role="group" aria-label="Playback">
   <div class="playback-row">
     <button id="btn-play" type="button" title="Play (Space)">Play</button>
     <button id="btn-pause" type="button" title="Pause (Space)">Pause</button>
+    <span class="view-switch" role="group" aria-label="View">
+      <button id="btn-view-clips" type="button" aria-pressed="true" title="Show Clip A, Clip B and the blend">Clips and blend</button>
+      <button id="btn-view-compare" type="button" aria-pressed="false" title="Show the pair as a hard cut, a plain interpolation and a beat-aware blend">Compare cuts</button>
+    </span>
     <span id="frame-readout"></span>
     <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
-    <span class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</span>
+    <button id="btn-figure" type="button" class="figure-style" aria-pressed="true" title="Draw the dancer as a patchwork Frankenstein figure (on) or a plain stick figure (off)">Frankenstein figure</button>
+    <span id="scrub-legend" class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</span>
   </div>
   <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub" />
 </div>
@@ -199,6 +219,12 @@ export function createBlendPage(
   let lastT = 0;
   let dirty = true;
   let followCamera = true;
+  // Figure_Style_Toggle (24.4, 24.8): the Frankenstein figure is the default.
+  let frankenstein = true;
+  // View switch: 'Clips and blend' (A, B, Blend) or 'Compare cuts' (Hard cut, Plain interpolation, Beat-aware blend).
+  let compareMode = false;
+  let compareViews: ComparisonViews | null = null;
+  let compareUserCut = false;
 
   /** Largest drawn size per view: fits three views in the row and one viewport height, within the fixed caps. */
   function viewLimits(): { w: number; h: number } {
@@ -215,7 +241,7 @@ export function createBlendPage(
     const fallback = { widthPx: lim.w, heightPx: lim.h };
     areaA = s.a ? drawingAreaFor(s.a.width, s.a.height, lim.w, lim.h) : fallback;
     areaB = s.b ? drawingAreaFor(s.b.width, s.b.height, lim.w, lim.h) : fallback;
-    for (const [cv, area] of [[cvA, areaA], [cvB, areaB], [cvBlend, areaA]] as const) {
+    for (const [cv, area] of [[cvA, areaA], [cvB, compareMode ? areaA : areaB], [cvBlend, areaA]] as const) {
       // CSS size equals the Drawing_Area; backing store is scaled by devicePixelRatio.
       const cssW = Math.max(1, Math.round(area.widthPx));
       const cssH = Math.max(1, Math.round(area.heightPx));
@@ -239,6 +265,55 @@ export function createBlendPage(
     return s.transitionStart + (clipB!.frames.length - s.bStart);
   }
 
+  /** Builds the three comparison views from the loaded pair and the tempo state (Requirement 26). */
+  function buildCompare(): void {
+    compareViews = null;
+    compareUserCut = false;
+    const note = q('compare-note');
+    note.textContent = '';
+    if (!origA || !origB || !clipA || !clipB || !settings) return;
+    try {
+      const model = buildTempoPanelModel(tempoInput());
+      let v = buildComparisonFromTempo(origA, origB, { a: model.a.view, b: model.b.view, working: model.pair.working });
+      if (v && settingsEdited) {
+        // The user edited the cut: the beat-aware view uses it (on the scaled Clips it was made for).
+        v = buildComparisonViews(origA, origB, v.cuts.hardCut, v.beatTermActive ? settings : null, { a: clipA, b: clipB, cut: settings });
+        compareUserCut = true;
+      }
+      compareViews = v;
+      if (!v) note.textContent = 'No comparison is available: a clip is too short for a transition.';
+    } catch (e) {
+      note.textContent = errorText(e);
+    }
+  }
+
+  function updateViewLabels(): void {
+    let names: readonly string[] = ['Clip A', 'Clip B', 'Blend'];
+    if (compareMode) {
+      const v = compareViews;
+      let third = v ? v.labels[2] : BEAT_AWARE_LABEL;
+      if (v && compareUserCut) third = v.beatTermActive ? `${BEAT_AWARE_LABEL} (your cut)` : BEAT_AWARE_NO_BEAT_LABEL.replace('current cut', 'your cut');
+      names = [HARD_CUT_LABEL, PLAIN_INTERPOLATION_LABEL, third];
+    }
+    q('lbl-a').textContent = names[0];
+    q('lbl-b').textContent = names[1];
+    q('lbl-blend').textContent = names[2];
+    q('scrub-legend').textContent = compareMode
+      ? 'Compare cuts: the three views have different transition windows, so the scrub bar shows no band'
+      : 'Blue band on the scrub bar marks the Transition_Window';
+    q('scrub-legend').classList.toggle('compare', compareMode);
+  }
+
+  function setCompareMode(on: boolean): void {
+    if (on === compareMode) return;
+    compareMode = on;
+    q('btn-view-clips').setAttribute('aria-pressed', String(!on));
+    q('btn-view-compare').setAttribute('aria-pressed', String(on));
+    if (!clipA) { updateViewLabels(); return; }
+    sizeCanvases();
+    rebuild();
+  }
+
   function rebuild(): void {
     if (!clipA || !clipB || !settings) return;
     const s = settings;
@@ -251,16 +326,20 @@ export function createBlendPage(
       blender = null;
       errEl.textContent = errorText(e);
     }
-    const len = blender ? timelineLength(s) : clipA.frames.length;
+    const blendLen = blender ? timelineLength(s) : clipA.frames.length;
+    if (compareMode) buildCompare();
+    const len = compareMode ? (compareViews ? comparisonLength(compareViews) : 0) : blendLen;
+    updateViewLabels();
     playback = setLength(playback, len);
     scrubEl.max = String(Math.max(len - 1, 0));
     scrubEl.value = String(playback.frame);
-    scrubEl.style.background = transitionWindowGradient(s, len);
+    // Compare mode: the three views have different windows, so no single band is drawn.
+    scrubEl.style.background = compareMode ? '' : transitionWindowGradient(s, len);
     scaleA = viewScale(referenceBoneLengths(), areaA);
     scaleB = viewScale(medianBoneLengths(clipB), areaB);
     for (const k of Object.keys(inputs) as SettingControl[]) inputs[k].value = String(s[k]);
     q('settings-readout').textContent =
-      `Current: Transition_Start ${fmt(s.transitionStart)}, Transition_Length ${fmt(s.transitionLength)}, B_Start ${fmt(s.bStart)}. Output timeline ${len} frames.`;
+      `Current: Transition_Start ${fmt(s.transitionStart)}, Transition_Length ${fmt(s.transitionLength)}, B_Start ${fmt(s.bStart)}. Output timeline ${blendLen} frames.`;
     q('boundary-warnings').innerHTML = '';
     for (const w of unfilledBoundaryWarnings(s, clipA, clipB)) {
       const d = document.createElement('div');
@@ -270,17 +349,48 @@ export function createBlendPage(
     dirty = true;
   }
 
+  function drawCompare(i: number): void {
+    const ctxs = [cvA, cvB, cvBlend].map((c) => c.getContext('2d')!);
+    for (const c of ctxs) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
+    const v = compareViews;
+    if (!v) {
+      for (const c of ctxs) c.clearRect(0, 0, areaA.widthPx, areaA.heightPx);
+    } else {
+      const f = comparisonFramesAt(v, i);
+      const weight = (cut: TransitionSettings, index: number): number | undefined =>
+        index >= cut.transitionStart && index < cut.transitionStart + cut.transitionLength
+          ? easeInOut((index - cut.transitionStart) / cut.transitionLength)
+          : undefined;
+      const one = (ctx: CanvasRenderingContext2D, fr: ComparisonFrame, name: string, w?: number): void => {
+        const unfilled = fr.source === 'unfilled';
+        const label = `${name} frame ${fr.index}`;
+        if (frankenstein) drawFrankensteinFigure(ctx, fr.pose, areaA, scaleA, unfilled, followCamera, w, label);
+        else drawStickFigure(ctx, fr.pose, areaA, scaleA, unfilled, followCamera, label);
+      };
+      one(ctxs[0], f.hardCut, HARD_CUT_LABEL);
+      one(ctxs[1], f.plainInterpolation, 'Plain', weight(v.cuts.plainInterpolation, f.plainInterpolation.index));
+      one(ctxs[2], f.beatAwareBlend, 'Beat-aware', weight(v.cuts.beatAwareBlend, f.beatAwareBlend.index));
+    }
+    q('frame-readout').textContent = ` frame ${i} / ${Math.max(playback.length - 1, 0)} ${playback.playing ? '(playing)' : '(paused)'}`;
+    scrubEl.value = String(i);
+  }
+
   function draw(): void {
     if (!clipA || !clipB || !settings) return;
     const i = playback.frame;
+    if (compareMode) { drawCompare(i); return; }
     const ia = viewFrameIndexA(i, clipA);
     const ib = viewFrameIndexB(i, clipB, settings);
     const ctxA = cvA.getContext('2d')!;
     const ctxB = cvB.getContext('2d')!;
     const ctxBl = cvBlend.getContext('2d')!;
     for (const c of [ctxA, ctxB, ctxBl]) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
-    drawStickFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', followCamera, `A frame ${ia}`);
-    drawStickFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', followCamera, `B frame ${ib}`);
+    const drawFigure = (ctx: CanvasRenderingContext2D, pose: PoseFrame, area: DrawingArea, scale: number, unfilled: boolean, label: string, blendWeight?: number): void => {
+      if (frankenstein) drawFrankensteinFigure(ctx, pose, area, scale, unfilled, followCamera, blendWeight, label);
+      else drawStickFigure(ctx, pose, area, scale, unfilled, followCamera, label);
+    };
+    drawFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', `A frame ${ia}`);
+    drawFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', `B frame ${ib}`);
     if (blender) {
       const { transitionStart: st, transitionLength: tl } = settings;
       let frame: PoseFrame | null = null;
@@ -292,7 +402,9 @@ export function createBlendPage(
       if (frame) {
         const aUnf = i < st + tl && clipA.sources[Math.min(i, clipA.frames.length - 1)] === 'unfilled';
         const bUnf = i >= st && clipB.sources[ib] === 'unfilled';
-        drawStickFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, followCamera, `Blend frame ${i}`);
+        // 24.7: inside the Transition_Window the Frankenstein panels follow the Blend_Weight.
+        const inWindow = i >= st && i < st + tl;
+        drawFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, `Blend frame ${i}`, inWindow ? blender.weightAt(i) : undefined);
       }
     } else {
       ctxBl.clearRect(0, 0, areaA.widthPx, areaA.heightPx);
@@ -415,6 +527,8 @@ export function createBlendPage(
       if (settings !== before) {
         q('clamp-message').textContent = '';
         rebuild();
+      } else if (compareMode) {
+        rebuild(); // the beat grid can change the third view even when the cut did not
       }
     }, CUT_DEBOUNCE_MS);
   }
@@ -567,6 +681,14 @@ export function createBlendPage(
     followCamera = (e.target as HTMLInputElement).checked;
     dirty = true;
   });
+  // Figure_Style_Toggle: redraws all views at the current frame; playback state is untouched.
+  const figureBtn = q<HTMLButtonElement>('btn-figure');
+  figureBtn.addEventListener('click', () => {
+    frankenstein = !frankenstein;
+    figureBtn.setAttribute('aria-pressed', String(frankenstein));
+    dirty = true;
+    draw();
+  });
   // Space toggles play/pause. Keys meant for a control (text, number, select, range, button, checkbox) are left alone.
   const SPACE_IGNORED = /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/;
   function onKeyDown(e: KeyboardEvent): void {
@@ -586,7 +708,10 @@ export function createBlendPage(
       sizeCanvases();
       rebuild();
     });
-  }  q('btn-play').addEventListener('click', () => { playback = play(playback); dirty = true; });
+  }
+  q('btn-view-clips').addEventListener('click', () => setCompareMode(false));
+  q('btn-view-compare').addEventListener('click', () => setCompareMode(true));
+  q('btn-play').addEventListener('click', () => { playback = play(playback); dirty = true; });
   q('btn-pause').addEventListener('click', () => { playback = pause(playback); dirty = true; });
   scrubEl.addEventListener('input', () => { playback = scrub(playback, scrubEl.valueAsNumber); dirty = true; });
   q('sel-cut-style').addEventListener('change', onCutStyleChange);
@@ -612,6 +737,12 @@ export function createBlendPage(
       showToken++;
       hasAudio.A = hasAudio.B = false;
       audioMessages.A = audioMessages.B = null;
+      compareMode = false;
+      compareViews = null;
+      q('btn-view-clips').setAttribute('aria-pressed', 'true');
+      q('btn-view-compare').setAttribute('aria-pressed', 'false');
+      updateViewLabels();
+      q('compare-note').textContent = '';
       origA = a;
       origB = b;
       clipA = a;
@@ -661,6 +792,8 @@ export function createBlendPage(
       settings = proposed = defaults = null;
       blender = null;
       playback = createPlaybackState(0);
+      compareMode = false;
+      compareViews = null;
       root.style.display = 'none';
     },
   };

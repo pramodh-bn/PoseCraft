@@ -64,7 +64,7 @@ Rules that apply to every stage:
   - [x] 1.8 Checkpoint - the owner reviews and merges the setup pull request
     - Ask the owner to review the setup pull request and merge it into `dev` before M1 starts. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 2. Stage M1: beat alignment
+- [x] 2. Stage M1: beat alignment
   - [x] 2.1 Create the M1 branch from `dev`
     - Create `feature/mashup-m1-beat-alignment` from the current `dev`
     - _Requirements: 8.4_
@@ -294,58 +294,58 @@ Rules that apply to every stage:
     - Open a pull request from `feature/mashup-m1-beat-alignment` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 8.3, 11.3, 42.6_
 
-  - [~] 2.40 Checkpoint - the owner reviews the M1 show-me check
+  - [x] 2.40 Checkpoint - the owner reviews the M1 show-me check
     - Ask the owner to read `show-me/M1.md`, answer the open items (hand counts, the 3-pair judgement, the audio clips), and merge the M1 pull request into `dev` before M2 starts. Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 3. Stage M2: Frankenstein figure and comparison view
-  - [~] 3.1 Create the M2 branch from `dev`
+  - [x] 3.1 Create the M2 branch from `dev`
     - Create `feature/mashup-m2-frankenstein-figure` from the current `dev`, after the M1 pull request is merged
     - _Requirements: 8.4_
 
-  - [~] 3.2 Implement the Frankenstein figure renderer (never cut)
+  - [x] 3.2 Implement the Frankenstein figure renderer (never cut)
     - Create `src/ui/frankensteinFigure.ts` with `patchStyleFor` (deterministic per Bone and side) and `drawFrankensteinFigure`
     - Reuse `projectPose`, `keepInside` and `viewScale` unchanged so the Follow_Camera, Drawing_Scale and Keep_Inside_Margin rules match the Stick_Figure
     - Draw limb panels with different patterns for left and right, a seam and a row of stitches at every joint (a stitched cap at end joints), a rounded head, and no neck bolts. Use an abstract patchwork palette with no reference to any studio's character
     - Inside the Transition_Window, tint each Bone as Clip A when the Blend_Weight is below 0.5 and as Clip B otherwise
     - _Requirements: 24.1, 24.2, 24.3, 24.6, 24.7, 25.1, 25.2, 25.3_
 
-  - [~] 3.3 Write example tests for the figure
+  - [x] 3.3 Write example tests for the figure
     - With a mock canvas context on a fixed sample frame, assert that seam and stitch drawing ran for every Bone and joint, the head is a rounded shape, nothing is drawn as a neck bolt, and left and right panels use different styles
     - Assert `patchStyleFor` returns the same style for the same Bone on every call
     - Assert drawing does not change the pose data
     - _Requirements: 24.1, 24.2, 24.3, 25.2, 25.3_
 
-  - [~] 3.4 Add the Figure_Style_Toggle
+  - [x] 3.4 Add the Figure_Style_Toggle
     - Wire the toggle into `src/ui/canvasView.ts` and `src/ui/blendPage.ts` as a native button with an accessible name and a visible focus ring
     - Default to the Frankenstein figure. Redraw all views at the current playback position within 100 ms
     - Pass the Blend_Weight to the blend view inside the Transition_Window
     - _Requirements: 5.1, 24.4, 24.5, 24.7, 24.8_
 
-  - [~] 3.5 Implement the comparison view builder (Cut-3)
+  - [x] 3.5 Implement the comparison view builder (Cut-3)
     - Create `src/ui/comparisonView.ts` with `buildComparisonViews`: the Hard_Cut frames, the Plain_Interpolation (existing Blender, unscaled Clips, Current_Cut) and the beat-aware blend (scaled Clips, Beat_Aware_Cut, or the Current_Cut when no Tempo_Source applies)
     - Drive all three views from one `PlaybackState` whose length is the longest view, hold the last frame of shorter views, and pause at the end
     - _Requirements: 26.1, 26.3, 26.4, 26.6, 26.7, 26.8_
 
-  - [~] 3.6 Write integration tests for the comparison view (Cut-3)
+  - [x] 3.6 Write integration tests for the comparison view (Cut-3)
     - On the sample pair, check that the three views stay within 1 frame of each other across play, pause, scrub and the end of the timeline, that shorter views hold their last frame, and that all views pause at the end
     - Check that the Plain_Interpolation equals the Blender output with unscaled Clips and the Current_Cut, and that the third view is labelled "no beat term" when a Tempo_Source is `none`
     - _Requirements: 26.1, 26.4, 26.5, 26.6, 26.7, 26.8_
 
-  - [~] 3.7 Wire the comparison view into the page (Cut-3)
+  - [x] 3.7 Wire the comparison view into the page (Cut-3)
     - Add three labelled canvases, the Master_Control (play, pause, scrub) as native keyboard-operable controls, and the view labels. Use the figure style toggle on all three
     - _Requirements: 5.1, 26.1, 26.2, 26.3, 26.8_
 
-  - [~] 3.8 Re-run the blend regression checks with the new renderer
+  - [x] 3.8 Re-run the blend regression checks with the new renderer
     - Confirm the tests of 2.19 (A-with-A identity, constant bone lengths) still pass, and that the renderer and the comparison view write nothing back into the Clip data
     - _Requirements: 8.1, 8.2, 8.3_
 
-  - [~] 3.9 Write show-me/M2.md
+  - [x] 3.9 Write show-me/M2.md
     - Add a screenshot or short recording of the Frankenstein figure (blend view, and the comparison view if built) and a plain-English note on what was built and decided
     - State the design decisions that make the figure original: rounded head, no neck bolts, generic patchwork palette and no character cues
     - If Cut-3 was applied, record that the comparison view was cut
     - _Requirements: 11.1, 11.2, 11.4, 25.4_
 
-  - [~] 3.10 Run all checks and open the M2 pull request
+  - [x] 3.10 Run all checks and open the M2 pull request
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request from `feature/mashup-m2-frankenstein-figure` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_

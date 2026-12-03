@@ -190,3 +190,16 @@ input[type='file'].sample-loaded { color: transparent; width: 9.5rem; }
 .transport .follow-camera { margin: 0; }
 .transport .scrub-legend { margin-bottom: 0; }
 .transport #scrub { margin: 4px 0 0; }
+
+/* Figure_Style_Toggle: native button with a visible focus ring; pressed state shown by fill. */
+.transport .figure-style { padding: 2px 10px; }
+.transport .figure-style[aria-pressed="true"] { border-color: var(--info); }
+.transport .figure-style:focus-visible,
+.transport #chk-follow:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+
+/* View switch (Clips and blend / Compare cuts): native buttons, pressed state shown by outline. */
+.transport .view-switch { display: inline-flex; gap: 6px; }
+.transport .view-switch button { padding: 2px 10px; }
+.transport .view-switch button[aria-pressed="true"] { outline: 2px solid var(--info); outline-offset: 1px; }
+.transport .view-switch button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.scrub-legend.compare::before { display: none; }
