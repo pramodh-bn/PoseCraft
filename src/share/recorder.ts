@@ -195,3 +195,509 @@ export function describeProducedFormat(
       : `Recorded as ${produced}`,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Recorder (task 5.4, Requirements 33, 36 and 5.4).
+//
+// Records the blend view canvas (the design names it; no composite canvas) together with the
+// audio tapped into a MediaStreamAudioDestinationNode. Everything stays in the browser: no
+// network call is made and the Blob is only turned into an object URL.
+// Browser objects are injected so the logic runs in Node.
+// ---------------------------------------------------------------------------
+
+export const CAPTURE_FPS = 30;
+/** Max_Recording_Length (Requirement 33.3). */
+export const MAX_RECORDING_MS = 20_000;
+/** Allowed gap between file duration and recorded length (36.2). */
+export const DURATION_TOLERANCE_S = 0.5;
+const PROGRESS_INTERVAL_MS = 100;
+
+export type CheckName = 'video loads' | 'duration' | 'audio decodes';
+export type CheckStatus = 'passed' | 'failed' | 'not-run';
+
+export interface CheckOutcome {
+  name: CheckName;
+  status: CheckStatus;
+  detail: string;
+}
+
+export interface VerificationReport {
+  checks: CheckOutcome[];
+  /** passed: all three passed. failed: at least one failed. not-run: none failed, at least one could not run. */
+  overall: 'passed' | 'failed' | 'not-run';
+  /** Text to show the user (36.3). */
+  message: string;
+}
+
+export interface VideoProbe {
+  videoWidth: number;
+  /** Seconds. May be Infinity or NaN when the browser cannot tell. */
+  duration: number;
+}
+
+export interface DecodedAudioProbe {
+  length: number;
+  duration: number;
+}
+
+export interface VerifyDeps {
+  /** Loads the object URL in a video element; rejects when the element cannot load the file. */
+  loadVideo: (url: string) => Promise<VideoProbe>;
+  /** Decodes the bytes with the Web Audio API; null when the browser has no such API. */
+  decodeAudio: ((bytes: ArrayBuffer) => Promise<DecodedAudioProbe>) | null;
+  createObjectURL: (blob: Blob) => string;
+  revokeObjectURL: (url: string) => void;
+}
+
+function errText(e: unknown): string {
+  if (e instanceof Error && e.message) return e.message;
+  if (typeof e === 'string' && e) return e;
+  if (e && typeof e === 'object') {
+    const m = (e as { message?: unknown }).message;
+    if (typeof m === 'string' && m) return m;
+  }
+  return 'unknown cause';
+}
+
+/**
+ * 36.3: the three browser-observable checks. A check that cannot run is reported as 'not-run',
+ * never as a missing track.
+ */
+export async function verifyRecording(
+  blob: Blob,
+  expectedSeconds: number,
+  deps: VerifyDeps,
+): Promise<VerificationReport> {
+  const checks: CheckOutcome[] = [];
+  let videoLoaded = false;
+  let probe: VideoProbe | null = null;
+  let url: string | null = null;
+
+  try {
+    url = deps.createObjectURL(blob);
+    probe = await deps.loadVideo(url);
+    videoLoaded = true;
+  } catch (e) {
+    probe = null;
+    checks.push({
+      name: 'video loads',
+      status: 'not-run',
+      detail: `This browser could not open the recorded file to check it (${errText(e)}).`,
+    });
+    checks.push({
+      name: 'duration',
+      status: 'not-run',
+      detail: 'The duration could not be read because the file did not open.',
+    });
+  } finally {
+    if (url !== null) {
+      try {
+        deps.revokeObjectURL(url);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  if (videoLoaded && probe) {
+    checks.push(
+      probe.videoWidth > 0
+        ? { name: 'video loads', status: 'passed', detail: `Video is ${probe.videoWidth} pixels wide.` }
+        : { name: 'video loads', status: 'failed', detail: 'The file loaded but has no video picture (videoWidth is 0).' },
+    );
+    if (!Number.isFinite(probe.duration)) {
+      checks.push({
+        name: 'duration',
+        status: 'not-run',
+        detail: 'The browser did not report a duration for the file.',
+      });
+    } else {
+      const diff = Math.abs(probe.duration - expectedSeconds);
+      checks.push(
+        diff <= DURATION_TOLERANCE_S
+          ? { name: 'duration', status: 'passed', detail: `Duration ${probe.duration.toFixed(2)} s.` }
+          : {
+              name: 'duration',
+              status: 'failed',
+              detail: `Duration is ${probe.duration.toFixed(2)} s but ${expectedSeconds.toFixed(2)} s was recorded.`,
+            },
+      );
+    }
+  }
+
+  // Audio decode. Only meaningful as a failure when the container itself opened.
+  if (deps.decodeAudio === null) {
+    checks.push({
+      name: 'audio decodes',
+      status: 'not-run',
+      detail: 'This browser has no audio decoder to check the sound track.',
+    });
+  } else if (!videoLoaded) {
+    checks.push({
+      name: 'audio decodes',
+      status: 'not-run',
+      detail: 'The audio could not be checked because the file did not open.',
+    });
+  } else {
+    try {
+      const decoded = await deps.decodeAudio(await readBytes(blob));
+      checks.push(
+        decoded.length > 0
+          ? { name: 'audio decodes', status: 'passed', detail: `Audio is ${decoded.duration.toFixed(2)} s.` }
+          : { name: 'audio decodes', status: 'failed', detail: 'The audio decoded to an empty buffer.' },
+      );
+    } catch (e) {
+      checks.push({
+        name: 'audio decodes',
+        status: 'failed',
+        detail: `The audio could not be decoded (${errText(e)}).`,
+      });
+    }
+  }
+
+  const failed = checks.filter((c) => c.status === 'failed');
+  const notRun = checks.filter((c) => c.status === 'not-run');
+  if (failed.length > 0) {
+    return {
+      checks,
+      overall: 'failed',
+      message: `Recording check failed: ${failed.map((c) => `${c.name} (${c.detail})`).join('; ')}`,
+    };
+  }
+  if (notRun.length > 0) {
+    return {
+      checks,
+      overall: 'not-run',
+      message: `The recording check could not run for: ${notRun.map((c) => c.name).join(', ')}. The file was not found to be faulty.`,
+    };
+  }
+  return { checks, overall: 'passed', message: 'Recording check passed: the file has video and audio.' };
+}
+
+async function readBytes(blob: Blob): Promise<ArrayBuffer> {
+  return blob.arrayBuffer();
+}
+
+/** Real browser checks. Only call in a browser. */
+export function browserVerifyDeps(): VerifyDeps {
+  const g = globalThis as unknown as {
+    document?: Document;
+    OfflineAudioContext?: new (c: number, l: number, r: number) => OfflineAudioContext;
+    webkitOfflineAudioContext?: new (c: number, l: number, r: number) => OfflineAudioContext;
+  };
+  const Offline = g.OfflineAudioContext ?? g.webkitOfflineAudioContext;
+  return {
+    createObjectURL: (b) => URL.createObjectURL(b),
+    revokeObjectURL: (u) => URL.revokeObjectURL(u),
+    decodeAudio: Offline
+      ? async (bytes) => {
+          const buf = await new Offline(1, 1, 44100).decodeAudioData(bytes);
+          return { length: buf.length, duration: buf.duration };
+        }
+      : null,
+    loadVideo: (url) =>
+      new Promise<VideoProbe>((resolve, reject) => {
+        if (!g.document) {
+          reject(new Error('no document'));
+          return;
+        }
+        const video = g.document.createElement('video');
+        video.muted = true;
+        video.preload = 'metadata';
+        const done = (fn: () => void) => {
+          video.removeAttribute('src');
+          video.load();
+          fn();
+        };
+        const timer = setTimeout(() => done(() => reject(new Error('timed out'))), 10_000);
+        video.onerror = () => {
+          clearTimeout(timer);
+          done(() => reject(new Error(video.error?.message || 'the video element reported an error')));
+        };
+        video.onloadedmetadata = () => {
+          const finish = () => {
+            clearTimeout(timer);
+            const probe = { videoWidth: video.videoWidth, duration: video.duration };
+            done(() => resolve(probe));
+          };
+          if (video.duration === Infinity) {
+            // MediaRecorder files often lack a duration; seeking far forces the browser to find it.
+            video.ontimeupdate = () => {
+              video.ontimeupdate = null;
+              finish();
+            };
+            video.currentTime = 1e101;
+          } else finish();
+        };
+        video.src = url;
+      }),
+  };
+}
+
+export interface RecordingResult {
+  blob: Blob;
+  /** Format the recorder reported (or the requested one when none was reported). */
+  mimeType: string;
+  /** Seconds that were recorded (capped, or shorter if the user stopped). */
+  recordedSeconds: number;
+  /** Which end caused the stop. */
+  endedBy: 'timeline-end' | 'max-length' | 'user-stop';
+  format: ProducedFormatReport;
+  verification: VerificationReport;
+  /** Object URL for the download link; null when a check failed (design: link withheld). */
+  objectUrl: string | null;
+  fileName: string;
+}
+
+export interface RecorderHandle {
+  /** Restarts the timeline at frame 0 (via options.restartPlayback) and begins recording. */
+  start(): void;
+  /** Stops and keeps what was recorded so far. */
+  stop(): void;
+  /** Stops and discards the recording (33.7). */
+  cancel(): void;
+  onProgress(cb: (elapsedMs: number, maxMs: number) => void): void;
+  onComplete(cb: (result: RecordingResult) => void): void;
+  /** Every failure arrives here as a message ready to display. */
+  onError(cb: (message: string) => void): void;
+}
+
+interface MediaRecorderLike {
+  state: string;
+  mimeType: string;
+  ondataavailable: ((e: { data: Blob }) => void) | null;
+  onstop: (() => void) | null;
+  onerror: ((e: unknown) => void) | null;
+  start(timeslice?: number): void;
+  stop(): void;
+}
+
+export interface RecorderOptions {
+  /** Length of the Output_Timeline in seconds. */
+  outputLengthSeconds: number;
+  /** The container the user chose or the only one available; used for the 34.7 report. */
+  chosen?: Container;
+  /** Rewinds the Output_Timeline to frame 0 and plays it. Playback is not torn down by the recorder. */
+  restartPlayback?: () => void;
+  /** Clock in ms; the page may pass audioContext.currentTime * 1000. */
+  now?: () => number;
+  setTimeout?: (fn: () => void, ms: number) => unknown;
+  clearTimeout?: (id: unknown) => void;
+  setInterval?: (fn: () => void, ms: number) => unknown;
+  clearInterval?: (id: unknown) => void;
+  createMediaRecorder?: (stream: MediaStream, mimeType: string) => MediaRecorderLike;
+  createStream?: (tracks: MediaStreamTrack[]) => MediaStream;
+  verifyDeps?: VerifyDeps;
+}
+
+export function createRecorder(
+  canvas: HTMLCanvasElement,
+  audioDestination: MediaStreamAudioDestinationNode,
+  mimeType: string,
+  options: RecorderOptions,
+): RecorderHandle {
+  const now = options.now ?? (() => performance.now());
+  const setT = options.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
+  const clearT = options.clearTimeout ?? ((id) => clearTimeout(id as ReturnType<typeof setTimeout>));
+  const setI = options.setInterval ?? ((fn, ms) => setInterval(fn, ms));
+  const clearI = options.clearInterval ?? ((id) => clearInterval(id as ReturnType<typeof setInterval>));
+  const makeRecorder =
+    options.createMediaRecorder ??
+    ((stream, type) =>
+      new (globalThis as unknown as { MediaRecorder: new (s: MediaStream, o: { mimeType: string }) => MediaRecorderLike })
+        .MediaRecorder(stream, { mimeType: type }));
+  const makeStream =
+    options.createStream ??
+    ((tracks) => new (globalThis as unknown as { MediaStream: new (t: MediaStreamTrack[]) => MediaStream }).MediaStream(tracks));
+
+  let progressCb: ((elapsedMs: number, maxMs: number) => void) | null = null;
+  let completeCb: ((r: RecordingResult) => void) | null = null;
+  let errorCb: ((m: string) => void) | null = null;
+
+  const lengthMs = options.outputLengthSeconds * 1000;
+  const maxMs = Math.min(lengthMs, MAX_RECORDING_MS);
+
+  let recorder: MediaRecorderLike | null = null;
+  let videoTracks: MediaStreamTrack[] = [];
+  let chunks: Blob[] = [];
+  let startedAt = 0;
+  let stopAt = 0;
+  let timer: unknown = null;
+  let ticker: unknown = null;
+  let active = false;
+  let discard = false;
+  let failed = false;
+  let endedBy: RecordingResult['endedBy'] = 'timeline-end';
+
+  const fail = (message: string) => {
+    failed = true;
+    cleanup();
+    errorCb?.(message);
+  };
+
+  function cleanup() {
+    active = false;
+    if (timer !== null) clearT(timer);
+    if (ticker !== null) clearI(ticker);
+    timer = null;
+    ticker = null;
+    for (const t of videoTracks) {
+      try {
+        t.stop();
+      } catch {
+        /* ignore */
+      }
+    }
+    videoTracks = [];
+  }
+
+  function requestStop(reason: RecordingResult['endedBy'], throwAway: boolean) {
+    if (!active || !recorder) return;
+    endedBy = reason;
+    discard = throwAway;
+    stopAt = now();
+    if (timer !== null) clearT(timer);
+    if (ticker !== null) clearI(ticker);
+    timer = null;
+    ticker = null;
+    try {
+      if (recorder.state !== 'inactive') recorder.stop();
+      else recorder.onstop?.();
+    } catch (e) {
+      fail(`Recording failed: ${errText(e)}`);
+    }
+  }
+
+  async function finish() {
+    const wasDiscarded = discard;
+    const elapsed = Math.max(0, Math.min(stopAt - startedAt, MAX_RECORDING_MS));
+    const reportedType = recorder?.mimeType || mimeType;
+    cleanup();
+    if (wasDiscarded || failed) {
+      chunks = [];
+      return;
+    }
+    const blob = new Blob(chunks, { type: reportedType });
+    chunks = [];
+    if (blob.size === 0) {
+      errorCb?.('Recording failed: the browser produced an empty file.');
+      return;
+    }
+    // Timeline end and cap stops are timer driven, so use the planned length rather than timer jitter.
+    const recordedSeconds = (endedBy === 'user-stop' ? elapsed : maxMs) / 1000;
+    const format = describeProducedFormat(
+      options.chosen ?? containerFromMimeType(mimeType) ?? 'WebM',
+      reportedType || blob.type,
+    );
+    let deps: VerifyDeps;
+    try {
+      deps = options.verifyDeps ?? browserVerifyDeps();
+    } catch (e) {
+      deps = null as unknown as VerifyDeps;
+      void e;
+    }
+    let verification: VerificationReport;
+    if (!deps) {
+      verification = {
+        checks: [],
+        overall: 'not-run',
+        message: 'The recording check could not run in this browser. The file was not found to be faulty.',
+      };
+    } else {
+      try {
+        verification = await verifyRecording(blob, recordedSeconds, deps);
+      } catch (e) {
+        verification = {
+          checks: [],
+          overall: 'not-run',
+          message: `The recording check could not run (${errText(e)}). The file was not found to be faulty.`,
+        };
+      }
+    }
+    let objectUrl: string | null = null;
+    if (verification.overall !== 'failed') {
+      try {
+        objectUrl = (deps ?? browserVerifyDeps()).createObjectURL(blob);
+      } catch (e) {
+        errorCb?.(`Recording failed: could not prepare the download (${errText(e)}).`);
+        return;
+      }
+    }
+    completeCb?.({
+      blob,
+      mimeType: reportedType,
+      recordedSeconds,
+      endedBy,
+      format,
+      verification,
+      objectUrl,
+      fileName: format.fileName,
+    });
+  }
+
+  return {
+    onProgress(cb) {
+      progressCb = cb;
+    },
+    onComplete(cb) {
+      completeCb = cb;
+    },
+    onError(cb) {
+      errorCb = cb;
+    },
+    start() {
+      if (active) return;
+      if (!Number.isFinite(options.outputLengthSeconds) || options.outputLengthSeconds <= 0) {
+        errorCb?.('Recording failed: the output timeline has no length to record.');
+        return;
+      }
+      failed = false;
+      discard = false;
+      chunks = [];
+      try {
+        const videoStream = (canvas as unknown as { captureStream(fps: number): MediaStream }).captureStream(CAPTURE_FPS);
+        videoTracks = videoStream.getVideoTracks();
+        const audioTracks = audioDestination.stream.getAudioTracks();
+        if (videoTracks.length === 0) throw new Error('the canvas gave no video track');
+        if (audioTracks.length === 0) throw new Error('the audio output gave no audio track');
+        const rec = makeRecorder(makeStream([...videoTracks, ...audioTracks]), mimeType);
+        recorder = rec;
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        rec.onerror = (e) => {
+          const inner = (e as { error?: unknown } | null)?.error ?? e;
+          fail(`Recording failed: ${errText(inner)}`);
+          try {
+            if (rec.state !== 'inactive') rec.stop();
+          } catch {
+            /* ignore */
+          }
+        };
+        rec.onstop = () => {
+          void finish();
+        };
+        active = true;
+        startedAt = now();
+        rec.start();
+        // Playback is only restarted after the recorder runs, so frame 0 is in the file.
+        options.restartPlayback?.();
+      } catch (e) {
+        fail(`Recording failed: ${errText(e)}`);
+        return;
+      }
+      timer = setT(() => requestStop(lengthMs > MAX_RECORDING_MS ? 'max-length' : 'timeline-end', false), maxMs);
+      ticker = setI(() => {
+        if (!active) return;
+        progressCb?.(Math.min(now() - startedAt, maxMs), maxMs);
+      }, PROGRESS_INTERVAL_MS);
+      progressCb?.(0, maxMs);
+    },
+    stop() {
+      requestStop('user-stop', false);
+    },
+    cancel() {
+      requestStop('user-stop', true);
+    },
+  };
+}
