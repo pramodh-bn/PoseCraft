@@ -388,7 +388,7 @@ Rules that apply to every stage:
     - Load no audio file and no sample. Report a Web Audio start failure with the browser's message
     - _Requirements: 28.1, 28.2, 28.6, 28.8, 31.4, 5.5, 4.2_
 
-  - [~] 4.8 Write the OfflineAudioContext timing test
+  - [x] 4.8 Write the OfflineAudioContext timing test
     - Render one kick, clap and hi-hat cycle in an `OfflineAudioContext` and check that each attack lands at its scheduled time within 1 ms. Node has no `OfflineAudioContext`, so run the render in headless Chrome or Edge with puppeteer-core as `scripts/exportSamples.mjs` does, and skip with a visible message when no browser is found
     - Check that no network request or audio file load happens during the render
     - _Requirements: 28.1, 28.2, 28.3, 28.6_
@@ -408,11 +408,11 @@ Rules that apply to every stage:
     - Rates equal the Speed_Scale values in range and equal 1 under the out-of-range warning
     - _Requirements: 10.3, 30.3, 30.4, 30.5_
 
-  - [~] 4.12 Write the beat-jump test on the sample pair
+  - [x] 4.12 Write the beat-jump test on the sample pair
     - Call `buildBeatSchedule` with the sample pair's actual Working_BPM, beat times and Transition_Window, find the kick events just before and after the end of the window, and assert the gap equals the beat interval within 30 ms. Use the values the running app produces for the sample pair, including its fallback case
     - _Requirements: 32.1, 32.3_
 
-  - [~] 4.13 Wire the audio panel into the page
+  - [x] 4.13 Wire the audio panel into the page
     - Add the source selector (clip audio and uploaded track hidden if Cut-4 is applied), the active-source text, the accent toggle (Cut-2), the two upload inputs (Cut-4), and the line "generated beat plays at {Working_BPM} BPM"
     - Start, stop and seek the beat with play, pause and scrub of the shared `PlaybackState`. Switch sources within 200 ms at the current position
     - Start no beat and show the "set a tempo" message when there is no Working_BPM. Describe the beat as a basic drum loop, never as music production
