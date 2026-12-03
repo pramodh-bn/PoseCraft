@@ -331,7 +331,7 @@ Rules that apply to every stage:
     - Check that the Plain_Interpolation equals the Blender output with unscaled Clips and the Current_Cut, and that the third view is labelled "no beat term" when a Tempo_Source is `none`
     - _Requirements: 26.1, 26.4, 26.5, 26.6, 26.7, 26.8_
 
-  - [-] 3.7 Wire the comparison view into the page (Cut-3)
+  - [x] 3.7 Wire the comparison view into the page (Cut-3)
     - Add three labelled canvases, the Master_Control (play, pause, scrub) as native keyboard-operable controls, and the view labels. Use the figure style toggle on all three
     - _Requirements: 5.1, 26.1, 26.2, 26.3, 26.8_
 
