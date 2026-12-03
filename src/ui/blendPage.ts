@@ -22,6 +22,7 @@ import {
   transitionWindowGradient,
   viewScale,
 } from './canvasView';
+import { drawFrankensteinFigure } from './frankensteinFigure';
 import {
   advance,
   createPlaybackState,
@@ -67,6 +68,7 @@ const MARKUP = `
     <button id="btn-pause" type="button" title="Pause (Space)">Pause</button>
     <span id="frame-readout"></span>
     <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
+    <button id="btn-figure" type="button" class="figure-style" aria-pressed="true" title="Draw the dancer as a patchwork Frankenstein figure (on) or a plain stick figure (off)">Frankenstein figure</button>
     <span class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</span>
   </div>
   <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub" />
@@ -199,6 +201,8 @@ export function createBlendPage(
   let lastT = 0;
   let dirty = true;
   let followCamera = true;
+  // Figure_Style_Toggle (24.4, 24.8): the Frankenstein figure is the default.
+  let frankenstein = true;
 
   /** Largest drawn size per view: fits three views in the row and one viewport height, within the fixed caps. */
   function viewLimits(): { w: number; h: number } {
@@ -279,8 +283,12 @@ export function createBlendPage(
     const ctxB = cvB.getContext('2d')!;
     const ctxBl = cvBlend.getContext('2d')!;
     for (const c of [ctxA, ctxB, ctxBl]) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
-    drawStickFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', followCamera, `A frame ${ia}`);
-    drawStickFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', followCamera, `B frame ${ib}`);
+    const drawFigure = (ctx: CanvasRenderingContext2D, pose: PoseFrame, area: DrawingArea, scale: number, unfilled: boolean, label: string, blendWeight?: number): void => {
+      if (frankenstein) drawFrankensteinFigure(ctx, pose, area, scale, unfilled, followCamera, blendWeight, label);
+      else drawStickFigure(ctx, pose, area, scale, unfilled, followCamera, label);
+    };
+    drawFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', `A frame ${ia}`);
+    drawFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', `B frame ${ib}`);
     if (blender) {
       const { transitionStart: st, transitionLength: tl } = settings;
       let frame: PoseFrame | null = null;
@@ -292,7 +300,9 @@ export function createBlendPage(
       if (frame) {
         const aUnf = i < st + tl && clipA.sources[Math.min(i, clipA.frames.length - 1)] === 'unfilled';
         const bUnf = i >= st && clipB.sources[ib] === 'unfilled';
-        drawStickFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, followCamera, `Blend frame ${i}`);
+        // 24.7: inside the Transition_Window the Frankenstein panels follow the Blend_Weight.
+        const inWindow = i >= st && i < st + tl;
+        drawFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, `Blend frame ${i}`, inWindow ? blender.weightAt(i) : undefined);
       }
     } else {
       ctxBl.clearRect(0, 0, areaA.widthPx, areaA.heightPx);
@@ -566,6 +576,14 @@ export function createBlendPage(
   q<HTMLInputElement>('chk-follow').addEventListener('change', (e) => {
     followCamera = (e.target as HTMLInputElement).checked;
     dirty = true;
+  });
+  // Figure_Style_Toggle: redraws all views at the current frame; playback state is untouched.
+  const figureBtn = q<HTMLButtonElement>('btn-figure');
+  figureBtn.addEventListener('click', () => {
+    frankenstein = !frankenstein;
+    figureBtn.setAttribute('aria-pressed', String(frankenstein));
+    dirty = true;
+    draw();
   });
   // Space toggles play/pause. Keys meant for a control (text, number, select, range, button, checkbox) are left alone.
   const SPACE_IGNORED = /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/;
