@@ -592,9 +592,9 @@ Rules that apply to every stage:
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`, then commit to `feature/mashup-m4-share-video` and push it. Do not merge and do not touch `main`
     - _Requirements: 43.3, 43.18, 11.1, 11.2, 11.4_
 
-- [ ] 8. RTMW pose-tracker spike (owner request Dec 3, throwaway, never ships)
+- [x] 8. RTMW pose-tracker spike (owner request Dec 3, throwaway, never ships)
   - This is a research spike. Its code lives only on `spike/rtmw` and is never merged. Only the report and one image go onto the release branch.
-  - [~] 8.1 Run the RTMW spike and write the report
+  - [x] 8.1 Run the RTMW spike and write the report
     - Owner's words, verbatim: "is mediapipe the only game in town, can we experiment with others?" and "Yes, lets do RTMW spike and see where we land"
     - Time box: 90 minutes. Stop at the limit and report what was reached
     - Create a separate git worktree on a new branch `spike/rtmw` from `dev`. Never merge it and do not touch `main`. Make no change to `src/` on the release branch
