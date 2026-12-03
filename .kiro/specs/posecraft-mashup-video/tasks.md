@@ -339,7 +339,7 @@ Rules that apply to every stage:
     - Confirm the tests of 2.19 (A-with-A identity, constant bone lengths) still pass, and that the renderer and the comparison view write nothing back into the Clip data
     - _Requirements: 8.1, 8.2, 8.3_
 
-  - [~] 3.9 Write show-me/M2.md
+  - [x] 3.9 Write show-me/M2.md
     - Add a screenshot or short recording of the Frankenstein figure (blend view, and the comparison view if built) and a plain-English note on what was built and decided
     - State the design decisions that make the figure original: rounded head, no neck bolts, generic patchwork palette and no character cues
     - If Cut-3 was applied, record that the comparison view was cut
