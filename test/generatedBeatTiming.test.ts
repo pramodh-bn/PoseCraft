@@ -21,6 +21,8 @@ import beatSource from '../src/audio/generatedBeat.ts?raw';
 import scheduleSource from '../src/audio/beatSchedule.ts?raw';
 import spookyScheduleSource from '../src/audio/spookySchedule.ts?raw';
 import spookyVoicesSource from '../src/audio/spookyVoices.ts?raw';
+import seededRandomSource from '../src/audio/seededRandom.ts?raw';
+import { buildSpookyLayer } from '../src/audio/spookySchedule';
 import sampleA from '../public/samples/a.json?raw';
 import sampleB from '../public/samples/b.json?raw';
 
@@ -125,7 +127,7 @@ const sweepBpms = [60, 90, 120, 150, 180];
 
 describe('generated beat module loads no audio file (static check)', () => {
   it('uses no fetch, XHR, decodeAudioData, Audio element, audio file name or dynamic import', () => {
-    for (const src of [beatSource, scheduleSource, spookyScheduleSource, spookyVoicesSource]) {
+    for (const src of [beatSource, scheduleSource, spookyScheduleSource, spookyVoicesSource, seededRandomSource]) {
       const code = stripComments(src);
       expect(code).not.toMatch(/\bfetch\s*\(/);
       expect(code).not.toMatch(/XMLHttpRequest|WebSocket|sendBeacon/);
@@ -154,6 +156,7 @@ describe.skipIf(!browserPath)('generated beat rendered in an OfflineAudioContext
     renderFull: (e: unknown, l: number, style: Style, bpm: number, o: unknown) => Promise<unknown>;
     classicFingerprint: () => Promise<number[]>;
     playerCheck: (bpm: number) => Promise<unknown>;
+    probeLayerOnsets: (e: unknown, bpm: number) => Promise<{ errors: number[]; peaks: number[] }>;
   };
 
   async function renderInPage(schedule: BeatEvent[], style: Style, bpm: number): Promise<RenderResult> {
@@ -283,8 +286,29 @@ describe.skipIf(!browserPath)('generated beat rendered in an OfflineAudioContext
     console.log(`[generatedBeatTiming] Spooky 16-bar peak at ${sampleWorkingBpm} BPM: ${result.peak.toFixed(4)}`);
     expect(result.peak).toBeGreaterThan(0.1); // not a silent render
     expect(result.peak).toBeLessThanOrEqual(BEAT_PEAK_LIMIT);
-  }, 60000);
+  }, 150000);
 
+  it.each([['sample pair', 0], ['120 BPM', 120]])('Spooky music-box and pizzicato attacks land within 1 ms of their scheduled time (%s)', async (_label, fixed) => {
+    const b = fixed || sampleWorkingBpm;
+    const schedule = buildBeatSchedule(b, [0.2], [], { startSeconds: 4, endSeconds: 5 }, LENGTH_SECONDS);
+    const layer = buildSpookyLayer(b, schedule, LENGTH_SECONDS).filter((e) => e.kind === 'melody' || e.kind === 'pizz');
+    expect(layer.some((e) => e.kind === 'melody')).toBe(true);
+    expect(layer.some((e) => e.kind === 'pizz')).toBe(true);
+    const step = Math.max(1, Math.floor(layer.length / 24));
+    const probe = layer.filter((_, i) => i % step === 0);
+    const { errors, peaks } = await page.evaluate(
+      (events, bpm) => (window as unknown as { __beatPage: BeatPageApi }).__beatPage.probeLayerOnsets(events, bpm),
+      probe,
+      b,
+    );
+    expect(errors).toHaveLength(probe.length);
+    errors.forEach((err, i) => {
+      expect(Number.isNaN(err), `${probe[i].kind} ${i} is silent`).toBe(false);
+      expect(Math.abs(err), `${probe[i].kind} ${i} attack error in seconds`).toBeLessThanOrEqual(ATTACK_TOLERANCE_SECONDS);
+      expect(peaks[i]).toBeGreaterThan(0.02);
+      expect(peaks[i]).toBeLessThanOrEqual(BEAT_PEAK_LIMIT);
+    });
+  }, 40000);
   it('Classic voices are unchanged: the render matches the fingerprint taken before task 9.2', async () => {
     const got = await page.evaluate(
       () => (window as unknown as { __beatPage: BeatPageApi }).__beatPage.classicFingerprint(),

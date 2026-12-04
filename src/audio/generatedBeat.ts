@@ -19,6 +19,8 @@ import {
   spookyClap,
   spookyHihat,
   spookyKick,
+  spookyMusicBox,
+  spookyPizz,
   type SpookyRig,
 } from './spookyVoices';
 
@@ -103,10 +105,12 @@ export interface SpookyVoiceSet {
   beatSeconds: number;
 }
 
-/** Plays a chord or bell event of the Spooky layer. */
+/** Plays a pad, bell, music-box or pizzicato event of the Spooky layer. */
 function scheduleLayer(ctx: BaseAudioContext, e: LayerEvent, when: number, spooky: SpookyVoiceSet, remaining?: number): void {
   if (e.kind === 'chord') spookyChord(ctx, when, spooky.rig, e.chord, remaining ?? e.durationSeconds);
-  else spookyBell(ctx, when, spooky.rig, e.chord);
+  else if (e.kind === 'bell') spookyBell(ctx, when, spooky.rig, e.chord);
+  else if (e.kind === 'melody') spookyMusicBox(ctx, when, spooky.rig, e.midi, e.velocity);
+  else spookyPizz(ctx, when, spooky.rig, e.midi, e.velocity);
 }
 
 /** Level of the Spooky final bus gain. The shaper already keeps the peak under 0.891. */
@@ -147,7 +151,7 @@ export interface RenderedBeat {
  * Schedules a whole schedule at once: an event at output time t sounds at `offsetSeconds + t`
  * on the context clock. For offline rendering. Call `startRendering()` after.
  *
- * `style` is 'classic' (default, the original sound) or 'spooky'. Spooky adds the drone and bell
+ * `style` is 'classic' (default, the original sound) or 'spooky'. Spooky adds the pad, bell, music-box and pizzicato
  * layer built from the grid; `workingBpm` is read back from the grid kicks when not given.
  * `layer` replaces the generated layer (the timing test passes [] to measure one drum alone).
  */
@@ -195,7 +199,7 @@ export interface GeneratedBeatOptions {
   onError?: (message: string) => void;
   /** Where the beat goes. Default: `ctx.destination`. */
   destination?: AudioNode;
-  /** Beat style. Default 'classic', the original sound. 'spooky' adds the drone, bell and reverb voices. */
+  /** Beat style. Default 'classic', the original sound. 'spooky' adds the music box, pizzicato, pad, bell and reverb voices. */
   style?: BeatStyle;
   /** Working_BPM of the schedule. Read back from the grid kicks when not given. Spooky only. */
   workingBpm?: number;

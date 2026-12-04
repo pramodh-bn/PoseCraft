@@ -4,7 +4,7 @@
 // or Audio element use during the render.
 import { renderBeatSchedule, startGeneratedBeat } from '../../src/audio/generatedBeat';
 import type { BeatEvent } from '../../src/audio/beatSchedule';
-import type { BeatStyle } from '../../src/audio/spookySchedule';
+import type { BeatStyle, LayerEvent } from '../../src/audio/spookySchedule';
 
 const SAMPLE_RATE = 44100;
 /** An onset is the first sample above this share of the buffer peak. */
@@ -162,6 +162,24 @@ async function render(
   return { onsets, peaks, forbiddenCalls };
 }
 
+
+/**
+ * Renders each given music-box or pizzicato event alone (moved to 0.3 s) through the real Spooky
+ * voices and returns the onset error in seconds (found minus scheduled), NaN when silent. Alone,
+ * so that the ring of the previous note and the reverb tail cannot hide the attack.
+ */
+async function probeLayerOnsets(events: LayerEvent[], workingBpm: number): Promise<{ errors: number[]; peaks: number[] }> {
+  const errors: number[] = [];
+  const peaks: number[] = [];
+  for (const e of events) {
+    const ctx = new OfflineAudioContext(1, Math.ceil(1.5 * SAMPLE_RATE), SAMPLE_RATE);
+    renderBeatSchedule(ctx, [], 0, ctx.destination, 'spooky', workingBpm, [{ ...e, timeSeconds: 0.3 }]);
+    const data = (await ctx.startRendering()).getChannelData(0);
+    errors.push(detectOnsetsAt(data, SAMPLE_RATE, [0.3])[0] - 0.3);
+    peaks.push(detectOnsets(data, SAMPLE_RATE).peak);
+  }
+  return { errors, peaks };
+}
 /** Fixed events for the Classic fingerprint (test input only, not a tempo). */
 const FINGERPRINT_EVENTS: BeatEvent[] = [
   { timeSeconds: 0.1, kind: 'kick' },
@@ -267,10 +285,11 @@ async function playerCheck(workingBpm: number): Promise<PlayerCheck> {
   }
 }
 
-(window as unknown as { __beatPage: { render: typeof render; renderFull: typeof renderFull; playerCheck: typeof playerCheck; sampleRate: number; classicFingerprint: typeof classicFingerprint } }).__beatPage = {
+(window as unknown as { __beatPage: { render: typeof render; renderFull: typeof renderFull; playerCheck: typeof playerCheck; probeLayerOnsets: typeof probeLayerOnsets; sampleRate: number; classicFingerprint: typeof classicFingerprint } }).__beatPage = {
   render,
   renderFull,
   playerCheck,
+  probeLayerOnsets,
   sampleRate: SAMPLE_RATE,
   classicFingerprint,
 };

@@ -10,6 +10,7 @@ import {
 } from '../src/audio/spookyVoices';
 import voicesSource from '../src/audio/spookyVoices.ts?raw';
 import scheduleSource from '../src/audio/spookySchedule.ts?raw';
+import randomSource from '../src/audio/seededRandom.ts?raw';
 
 describe('mulberry32', () => {
   it('gives the same sequence for the same seed and stays in [0, 1)', () => {
@@ -52,7 +53,7 @@ describe('Spooky sources', () => {
   });
 
   it('uses no Math.random, no network and no audio file', () => {
-    for (const src of [voicesSource, scheduleSource]) {
+    for (const src of [voicesSource, scheduleSource, randomSource]) {
       const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
       expect(code).not.toMatch(/Math\.random/);
       expect(code).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|decodeAudioData|new\s+Audio\s*\(/);

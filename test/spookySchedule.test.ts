@@ -4,6 +4,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { buildBeatSchedule, type BeatEvent } from '../src/audio/beatSchedule';
 import {
+  DRONE_CHORD_ROOTS,
+  MELODY_CHORD_PITCH_CLASSES,
+  SCALE_PITCH_CLASSES,
   bpmFromGrid,
   buildSpookyLayer,
   buildStyledSchedule,
@@ -154,5 +157,120 @@ describe('buildSpookyLayer', () => {
       }),
       { numRuns: 100 },
     );
+  });
+});
+
+type Melody = Extract<LayerEvent, { kind: 'melody' }>;
+type Pizz = Extract<LayerEvent, { kind: 'pizz' }>;
+const melodyOf = (layer: LayerEvent[]) => layer.filter((e): e is Melody => e.kind === 'melody');
+const pizzOf = (layer: LayerEvent[]) => layer.filter((e): e is Pizz => e.kind === 'pizz');
+
+describe('music-box melody and pizzicato bass', () => {
+  it('melody: every note is in A harmonic minor and in the high register', () => {
+    const notes = melodyOf(buildSpookyLayer(bpm, grid, TOTAL_SECONDS));
+    expect(notes.length).toBeGreaterThan(20);
+    for (const n of notes) {
+      expect(SCALE_PITCH_CLASSES).toContain(n.midi % 12);
+      expect(n.midi).toBeGreaterThanOrEqual(72);
+      expect(n.midi).toBeLessThanOrEqual(93);
+      expect(n.velocity).toBeGreaterThan(0);
+      expect(n.velocity).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('melody: strong beats (1 and 3) carry chord tones, with a note on the first beat of each phrase', () => {
+    const layer = buildSpookyLayer(bpm, grid, TOTAL_SECONDS);
+    const first = times(grid, 'kick')[0];
+    const eighth = 30 / bpm;
+    const notes = melodyOf(layer);
+    let strongCount = 0;
+    for (const n of notes) {
+      const k = (n.timeSeconds - first) / eighth;
+      if (Math.abs(k - Math.round(k)) > 1e-6) continue; // a triplet note
+      const inBar = Math.round(k) % 8;
+      if (inBar === 0 || inBar === 4) {
+        strongCount++;
+        expect(MELODY_CHORD_PITCH_CLASSES[n.chord]).toContain(n.midi % 12);
+      }
+    }
+    expect(strongCount).toBeGreaterThan(10);
+    const phraseStarts = notes.filter((n) => {
+      const k = (n.timeSeconds - first) / eighth;
+      return Math.abs(k - 16 * Math.round(k / 16)) < 1e-6;
+    });
+    const phrases = Math.floor((TOTAL_SECONDS - first) / (16 * eighth));
+    expect(phraseStarts.length).toBeGreaterThanOrEqual(phrases - 1);
+  });
+
+  it('melody: eighth-note grid with triplets, rests, a breath before every phrase end, and each note under its chord', () => {
+    const layer = buildSpookyLayer(bpm, grid, 64 * 240 / bpm + 1);
+    const first = times(grid, 'kick')[0];
+    const eighth = 30 / bpm;
+    const notes = melodyOf(layer);
+    let triplets = 0;
+    const taken = new Set<number>();
+    for (const n of notes) {
+      const k = (n.timeSeconds - first) / eighth;
+      const phrase = Math.floor((k + 1e-6) / 16);
+      expect(n.chord).toBe(phrase % 4);
+      const grid3 = Math.abs(k * 3 - Math.round(k * 3));
+      expect(grid3).toBeLessThan(1e-6); // eighth or triplet-eighth grid
+      if (Math.abs(k - Math.round(k)) > 1e-6) triplets++;
+      else {
+        taken.add(Math.round(k));
+        expect(Math.round(k) % 16).not.toBe(14);
+      }
+    }
+    expect(triplets).toBeGreaterThan(0);
+    const eighthsAvailable = 64 * 8;
+    expect(taken.size).toBeLessThan(eighthsAvailable * 0.7); // it breathes
+    expect(taken.size).toBeGreaterThan(eighthsAvailable * 0.2);
+  });
+
+  it('melody: the same notes on every run and the same tune at any tempo; it repeats every 8 bars and varies every second cycle', () => {
+    const bar = 240 / bpm;
+    const make = (b: number, bars: number) => {
+      const g = buildBeatSchedule(b, [0.2], [], WINDOW, bars * (240 / b));
+      return melodyOf(buildSpookyLayer(b, g, bars * (240 / b))).map((n) => n.midi);
+    };
+    expect(make(bpm, 24)).toEqual(make(bpm, 24));
+    expect(make(bpm, 24)).toEqual(make(bpm * 1.7, 24));
+    const all = melodyOf(buildSpookyLayer(bpm, grid, 24 * bar + times(grid, 'kick')[0]));
+    const first = times(grid, 'kick')[0];
+    const cycle = (c: number) => all.filter((n) => n.timeSeconds >= first + 8 * c * bar - 1e-9 && n.timeSeconds < first + 8 * (c + 1) * bar - 1e-9).map((n) => n.midi);
+    expect(cycle(0).length).toBeGreaterThan(8);
+    expect(cycle(2)).toEqual(cycle(0));
+    expect(cycle(1)).not.toEqual(cycle(0));
+  });
+
+  it('pizz: one note on every beat, roots on beats 1 and 3, fifths on 2 and 4, all on the eighth grid', () => {
+    const layer = buildSpookyLayer(bpm, grid, TOTAL_SECONDS);
+    const first = times(grid, 'kick')[0];
+    const beat = 60 / bpm;
+    const notes = pizzOf(layer);
+    const bars = Math.floor((TOTAL_SECONDS - first) / (4 * beat));
+    for (let n = 0; n < bars; n++) {
+      const chord = Math.floor(n / 2) % 4;
+      const root = DRONE_CHORD_ROOTS[chord];
+      for (let b = 0; b < 4; b++) {
+        const t = first + (4 * n + b) * beat;
+        const hit = notes.filter((x) => Math.abs(x.timeSeconds - t) < 1e-9);
+        expect(hit.length, `bar ${n} beat ${b}`).toBe(1);
+        expect(hit[0].midi).toBe(b % 2 === 0 ? root : root + 7);
+      }
+    }
+    for (const n of notes) {
+      const k = (n.timeSeconds - first) / (beat / 2);
+      expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-6);
+      const root = DRONE_CHORD_ROOTS[n.chord];
+      expect([root, root + 7, root - 5]).toContain(n.midi); // root, fifth, or the fifth below
+    }
+  });
+
+  it('Spooky keeps the drum grid untouched after adding melody and pizz', () => {
+    const styled = buildStyledSchedule('spooky', bpm, grid, TOTAL_SECONDS);
+    expect(styled.filter((e) => !isLayerEvent(e))).toEqual(grid);
+    expect(styled.some((e) => e.kind === 'melody')).toBe(true);
+    expect(styled.some((e) => e.kind === 'pizz')).toBe(true);
   });
 });

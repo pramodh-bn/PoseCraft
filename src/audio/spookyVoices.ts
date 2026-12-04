@@ -1,8 +1,12 @@
-// Spooky beat voices, reverb and master limiter (Requirement 44, task 9.2).
+// Spooky beat voices, reverb and master limiter (Requirement 44, task 9.2): a playful-creepy loop with a
+// music-box lead, pizzicato bass, an eerie pad, soft percussion and a wobbly bell.
 // Only oscillators and seeded generated noise. No audio file, no sample, no recording, no vocal,
 // no existing melody, no network. All values are the proposals of Open Question 19 and 20.
 // Nothing here holds a BPM: the clap repeat takes the beat length from the caller.
+import { mulberry32 } from './seededRandom';
 import { chordMidi, chordRootMidi, midiToHz, type ChordIndex } from './spookySchedule';
+
+export { mulberry32 };
 
 const MIN_GAIN = 0.001;
 /** Peak ceiling of the shaper: 10^(-1/20) is 0.8913, so 0.891 stays under -1 dBFS (44.13). */
@@ -15,21 +19,9 @@ const NOISE_SECONDS = 0.5;
 export const COMPRESSOR_LATENCY_SECONDS = 0.006;
 /** Fade of the final bus gain on stop, seek and style change. Well inside 100 ms (44.14). */
 export const SPOOKY_FADE_OUT_SECONDS = 0.01;
-const CHORD_GAIN = 0.14;
-const CHORD_FADE_SECONDS = 0.25;
+const PAD_GAIN = 0.045;
+const PAD_FADE_SECONDS = 0.6;
 const BELL_SECONDS = 3;
-
-/** Seeded generator in [0, 1). The same seed gives the same sequence on every run (44.16). */
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** 0.5 s of seeded white noise for clap and hi-hat. Built in memory, no file. */
 export function createSpookyNoise(ctx: BaseAudioContext): AudioBuffer {
@@ -158,95 +150,85 @@ function start(rig: SpookyRig, src: AudioScheduledSourceNode, at: number, stopAt
   src.stop(stopAt);
 }
 
-/** Deep booming kick: sine 120 Hz to 45 Hz in 0.15 s, level 0.95 (1.0 for an accent) down over 0.5 s. */
+/** Soft low thump: sine 100 Hz to 52 Hz in 0.07 s, level 0.7 (0.85 for an accent) down over 0.22 s. Not a boom. */
 export function spookyKick(ctx: BaseAudioContext, when: number, rig: SpookyRig, accent = false): void {
   const t = spookyStart(ctx, when);
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = 'sine';
-  osc.frequency.setValueAtTime(120, t);
-  osc.frequency.exponentialRampToValueAtTime(45, t + 0.15);
-  gain.gain.setValueAtTime(accent ? 1 : 0.95, t);
-  gain.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.5);
+  osc.frequency.setValueAtTime(100, t);
+  osc.frequency.exponentialRampToValueAtTime(52, t + 0.07);
+  gain.gain.setValueAtTime(accent ? 0.85 : 0.7, t);
+  gain.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.22);
   osc.connect(gain).connect(rig.input);
-  start(rig, osc, t, t + 0.55);
+  start(rig, osc, t, t + 0.26);
 }
 
-function clapOnce(ctx: BaseAudioContext, t: number, rig: SpookyRig, scale: number): void {
-  const src = ctx.createBufferSource();
-  const filter = ctx.createBiquadFilter();
-  const env = ctx.createGain();
+function snapOnce(ctx: BaseAudioContext, t: number, rig: SpookyRig, scale: number): void {
+  // A finger snap: a short band-passed noise body (1900 Hz) and a shorter bright crack (4000 Hz).
+  const parts: [number, number, number, number][] = [
+    // frequency, Q, level, decay seconds
+    [1900, 3, 0.9, 0.035],
+    [4000, 2, 0.45, 0.012],
+  ];
   const dry = ctx.createGain();
   const send = ctx.createGain();
-  src.buffer = rig.noise;
-  filter.type = 'bandpass';
-  filter.frequency.value = 1500;
-  filter.Q.value = 1.2;
-  // The Classic clap envelope: three quick repeats 10 ms apart, then a short tail.
-  const levels = [0.9, 0.7, 0.5];
-  env.gain.setValueAtTime(MIN_GAIN, t);
-  levels.forEach((level, i) => {
-    const at = t + i * 0.01;
-    env.gain.setValueAtTime(level, at);
-    env.gain.exponentialRampToValueAtTime(0.05, at + 0.008);
-  });
-  const tail = t + levels.length * 0.01;
-  env.gain.setValueAtTime(0.5, tail);
-  env.gain.exponentialRampToValueAtTime(MIN_GAIN, tail + 0.12);
-  dry.gain.value = 0.8 * scale;
-  send.gain.value = 0.5 * scale;
-  src.connect(filter).connect(env);
-  env.connect(dry).connect(rig.input);
-  env.connect(send).connect(rig.reverbSend);
-  rig.track(src);
-  src.start(t, 0, 0.2);
+  dry.gain.value = 0.4 * scale;
+  send.gain.value = 0.2 * scale;
+  dry.connect(rig.input);
+  send.connect(rig.reverbSend);
+  for (const [hz, q, level, decay] of parts) {
+    const src = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const env = ctx.createGain();
+    src.buffer = rig.noise;
+    filter.type = 'bandpass';
+    filter.frequency.value = hz;
+    filter.Q.value = q;
+    env.gain.setValueAtTime(level, t);
+    env.gain.exponentialRampToValueAtTime(MIN_GAIN, t + decay);
+    src.connect(filter).connect(env);
+    env.connect(dry);
+    env.connect(send);
+    rig.track(src);
+    src.start(t, 0, 0.1);
+  }
 }
 
 /**
- * Clap: band-pass noise at 1500 Hz with a reverb send, plus a repeat half a beat later at 40
- * percent of the level. `beatSeconds` is the beat length of the Working_BPM (60 / bpm).
+ * Light snap (finger click) with a quieter echo half a beat later at 35 percent of the level.
+ * `beatSeconds` is the beat length of the Working_BPM (60 / bpm).
  */
 export function spookyClap(ctx: BaseAudioContext, when: number, rig: SpookyRig, beatSeconds: number): void {
   const t = spookyStart(ctx, when);
-  clapOnce(ctx, t, rig, 1);
-  clapOnce(ctx, t + beatSeconds / 2, rig, 0.4);
+  snapOnce(ctx, t, rig, 1);
+  snapOnce(ctx, t + beatSeconds / 2, rig, 0.35);
 }
 
-/** Hi-hat: a 20 ms high-pass noise tick plus a 12 ms band-pass click. Dry only, no repeat. */
+/** Soft tick: a 15 ms band-pass noise click at 5 kHz, dry only. */
 export function spookyHihat(ctx: BaseAudioContext, when: number, rig: SpookyRig): void {
   const t = spookyStart(ctx, when);
   const tick = ctx.createBufferSource();
-  const hp = ctx.createBiquadFilter();
-  const tickGain = ctx.createGain();
+  const bp = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
   tick.buffer = rig.noise;
-  hp.type = 'highpass';
-  hp.frequency.value = 8000;
-  tickGain.gain.setValueAtTime(0.25, t);
-  tickGain.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.02);
-  tick.connect(hp).connect(tickGain).connect(rig.input);
+  bp.type = 'bandpass';
+  bp.frequency.value = 5000;
+  bp.Q.value = 1.5;
+  gain.gain.setValueAtTime(0.14, t);
+  gain.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.015);
+  tick.connect(bp).connect(gain).connect(rig.input);
   rig.track(tick);
   tick.start(t, 0, 0.05);
-
-  const click = ctx.createBufferSource();
-  const bp = ctx.createBiquadFilter();
-  const clickGain = ctx.createGain();
-  click.buffer = rig.noise;
-  bp.type = 'bandpass';
-  bp.frequency.value = 3200;
-  bp.Q.value = 10;
-  clickGain.gain.setValueAtTime(0.08, t);
-  clickGain.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.012);
-  click.connect(bp).connect(clickGain).connect(rig.input);
-  rig.track(click);
-  click.start(t, 0, 0.05);
 }
 
 /**
- * Drone chord held for `durationSeconds`: two sawtooth oscillators on the root (the second +7
- * cents) through a 400 Hz low-pass whose cutoff drifts slowly, a sine one octave below the root,
- * and sines on the third and fifth at 0.35 of the root level. It fades in over 0.25 s and out
- * over 0.25 s at its end, so the next chord (which fades in at that moment) joins without a gap
- * and nothing retriggers inside the chord.
+ * Eerie pad held for `durationSeconds`: the minor chord tones (root, third, fifth, one octave above
+ * the chord root MIDI note) as two triangles each, detuned plus and minus 6 cents. A 4.8 Hz vibrato
+ * of plus or minus 7 cents runs on all of them. They pass a low-pass filter at 900 Hz whose cutoff
+ * moves slowly (0.07 Hz, plus or minus 350 Hz). It fades in over 0.6 s and out over 0.6 s at its
+ * end, so the next chord (which fades in at that moment) crossfades with it and nothing retriggers
+ * inside the chord.
  */
 export function spookyChord(
   ctx: BaseAudioContext,
@@ -258,50 +240,125 @@ export function spookyChord(
   if (!(durationSeconds > 0)) return;
   const t = spookyStart(ctx, when);
   const end = t + durationSeconds;
-  const stopAt = end + CHORD_FADE_SECONDS + 0.05;
-  const [root, third, fifth] = chordMidi(chord).map(midiToHz);
+  const fade = Math.min(PAD_FADE_SECONDS, durationSeconds / 2);
+  const stopAt = end + fade + 0.05;
   const out = ctx.createGain();
-  const fade = Math.min(CHORD_FADE_SECONDS, durationSeconds / 2);
   out.gain.setValueAtTime(0, t);
-  out.gain.linearRampToValueAtTime(CHORD_GAIN, t + fade);
-  out.gain.setValueAtTime(CHORD_GAIN, end);
+  out.gain.linearRampToValueAtTime(PAD_GAIN, t + fade);
+  out.gain.setValueAtTime(PAD_GAIN, end);
   out.gain.linearRampToValueAtTime(0, end + fade);
+  const send = ctx.createGain();
+  send.gain.value = 0.3;
   out.connect(rig.input);
+  out.connect(send).connect(rig.reverbSend);
 
   const lowpass = ctx.createBiquadFilter();
   lowpass.type = 'lowpass';
-  lowpass.frequency.value = 400;
-  lowpass.Q.value = 0.8;
+  lowpass.frequency.value = 900;
+  lowpass.Q.value = 1.2;
   lowpass.connect(out);
-  // Slow cutoff drift (0.1 Hz, plus or minus 120 Hz): the dark tone breathes. No pitch change.
-  const drift = ctx.createOscillator();
-  const driftDepth = ctx.createGain();
-  drift.frequency.value = 0.1;
-  driftDepth.gain.value = 120;
-  drift.connect(driftDepth).connect(lowpass.frequency);
-  start(rig, drift, t, stopAt);
+  const sweep = ctx.createOscillator();
+  const sweepDepth = ctx.createGain();
+  sweep.frequency.value = 0.07;
+  sweepDepth.gain.value = 350;
+  sweep.connect(sweepDepth).connect(lowpass.frequency);
+  start(rig, sweep, t, stopAt);
 
-  const saws: [number, number][] = [[root, 0], [root, 7]];
-  for (const [hz, cents] of saws) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = 'sawtooth';
-    o.frequency.value = hz;
-    o.detune.value = cents;
-    g.gain.value = 0.5;
-    o.connect(g).connect(lowpass);
-    start(rig, o, t, stopAt);
+  const vibrato = ctx.createOscillator();
+  const vibratoDepth = ctx.createGain();
+  vibrato.frequency.value = 4.8;
+  vibratoDepth.gain.value = 7; // cents, the target is `detune`
+  vibrato.connect(vibratoDepth);
+  start(rig, vibrato, t, stopAt);
+
+  for (const midi of chordMidi(chord)) {
+    const hz = midiToHz(midi + 12);
+    for (const cents of [-6, 6]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.value = hz;
+      o.detune.value = cents;
+      vibratoDepth.connect(o.detune);
+      g.gain.value = 0.5;
+      o.connect(g).connect(lowpass);
+      start(rig, o, t, stopAt);
+    }
   }
-  const sines: [number, number][] = [[root / 2, 0.8], [third, 0.35], [fifth, 0.35]];
-  for (const [hz, level] of sines) {
+}
+
+/** Partials of the music box: frequency ratio, level, decay seconds, detune cents. */
+const MUSIC_BOX_PARTIALS: readonly (readonly [number, number, number, number])[] = [
+  [1, 0.6, 0.95, 0],
+  [1, 0.4, 0.8, 7],
+  [2.76, 0.3, 0.55, -3],
+  [5.4, 0.1, 0.28, 4],
+];
+const MUSIC_BOX_GAIN = 0.2;
+const MUSIC_BOX_SEND = 0.45;
+
+/**
+ * Music-box note: additive sines at 1, 2.76 and 5.4 times the fundamental (the fundamental twice,
+ * the second 7 cents sharp, so it shimmers), 3 ms attack, 0.28 to 0.95 s decay by partial. A note
+ * gets a fixed small detune from its pitch (plus or minus 3 cents). Reverb send 0.45 of the dry level.
+ */
+export function spookyMusicBox(ctx: BaseAudioContext, when: number, rig: SpookyRig, midi: number, velocity = 1): void {
+  const t = spookyStart(ctx, when);
+  const hz = midiToHz(midi);
+  const pitchOffset = ((midi * 5) % 7) - 3;
+  const out = ctx.createGain();
+  const send = ctx.createGain();
+  out.gain.value = MUSIC_BOX_GAIN * Math.max(0, Math.min(1, velocity));
+  send.gain.value = MUSIC_BOX_SEND;
+  out.connect(rig.input);
+  out.connect(send).connect(rig.reverbSend);
+  for (const [ratio, level, decay, cents] of MUSIC_BOX_PARTIALS) {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.type = 'sine';
-    o.frequency.value = hz;
-    g.gain.value = level;
+    o.frequency.value = hz * ratio;
+    o.detune.value = cents + pitchOffset;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(MIN_GAIN, t + decay);
     o.connect(g).connect(out);
-    start(rig, o, t, stopAt);
+    start(rig, o, t, t + decay + 0.05);
   }
+}
+
+/**
+ * Pizzicato bass note: a sawtooth through a low-pass filter whose cutoff falls from 1600 Hz to
+ * 220 Hz in 0.12 s (the pluck), plus a sine on the fundamental. 4 ms attack, 0.28 s decay.
+ */
+export function spookyPizz(ctx: BaseAudioContext, when: number, rig: SpookyRig, midi: number, velocity = 1): void {
+  const t = spookyStart(ctx, when);
+  const hz = midiToHz(midi);
+  const v = Math.max(0, Math.min(1, velocity));
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0, t);
+  out.gain.linearRampToValueAtTime(0.4 * v, t + 0.004);
+  out.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.28);
+  out.connect(rig.input);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 2;
+  filter.frequency.setValueAtTime(1600, t);
+  filter.frequency.exponentialRampToValueAtTime(220, t + 0.12);
+  filter.connect(out);
+  const saw = ctx.createOscillator();
+  const sawGain = ctx.createGain();
+  saw.type = 'sawtooth';
+  saw.frequency.value = hz;
+  sawGain.gain.value = 0.6;
+  saw.connect(sawGain).connect(filter);
+  start(rig, saw, t, t + 0.33);
+  const body = ctx.createOscillator();
+  const bodyGain = ctx.createGain();
+  body.type = 'sine';
+  body.frequency.value = hz;
+  bodyGain.gain.value = 0.6;
+  body.connect(bodyGain).connect(out);
+  start(rig, body, t, t + 0.33);
 }
 
 /**
