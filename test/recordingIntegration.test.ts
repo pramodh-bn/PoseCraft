@@ -191,6 +191,8 @@ describe.skipIf(!browserPath)('recording contains video and audio (headless brow
       { timeout: 20000 },
     );
     const picker = await page.$eval('#share-format', (el) => !(el as HTMLElement).hidden);
+    // The format picker sits inside the collapsed "More options" section since the UX pass.
+    if (picker) await page.evaluate(() => { document.querySelector<HTMLDetailsElement>('#more-options')?.setAttribute('open', ''); });
     if (picker) await page.click(format === 'MP4' ? '#rad-format-mp4' : '#rad-format-webm');
 
     // Only requests made from here to the end of the recording matter for the network check.
