@@ -117,9 +117,20 @@ describe('Skeleton_Figure parts', () => {
     expect(distinct(is('moveTo', 'arc'))).toBeGreaterThanOrEqual(20);
   });
 
-  it('draws 4 finger bones on each hand and 3 toe bones on each foot', () => {
-    expect(distinct(is('moveTo', 'lineTo', 'lineTo'))).toBe(8);
-    expect(distinct(is('moveTo', 'lineTo')) >= 6).toBe(true);
+  it('draws each hand as 5 metacarpals and 14 finger bones with 24 knuckle knobs, and each foot as 3 arch bones and 10 toe bones with 21 knobs (50.1, 50.2)', () => {
+    const count = (p: { ops: string[] }, op: string): number => p.ops.filter((o) => o === op).length;
+    // Shafts have two quadratic curves each; the hand and the foot are one path each, so count shafts and knobs per path.
+    const hands = new Set(ctx.paths.filter((p) => count(p, 'quadraticCurveTo') === 38 && count(p, 'arc') === 24).map((p) => p.key));
+    const feet = new Set(ctx.paths.filter((p) => count(p, 'quadraticCurveTo') === 26 && count(p, 'arc') === 21).map((p) => p.key));
+    expect(hands.size).toBe(2);
+    expect(feet.size).toBe(2);
+  });
+
+  it('draws the hands and feet in the same pixels on repeat calls', () => {
+    const again = draw('skeleton', pose, area, scale, true, { ...extrasFor(clipB, 30), facing: { score: 0.9, away: false } });
+    const small = (c: RecordingContext): string[] => c.paths.filter((p) => p.ops.filter((o) => o === 'arc').length >= 21).map((p) => p.key);
+    expect(small(again)).toEqual(small(ctx));
+    expect(small(ctx).length).toBeGreaterThan(0);
   });
 
   it('marks an unfilled frame with text and a dashed-outline colour change', () => {

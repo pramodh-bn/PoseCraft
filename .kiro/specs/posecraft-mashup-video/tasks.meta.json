@@ -1455,6 +1455,11 @@
         "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796272966325
+      },
+      {
+        "executionId": "4681eb37-a6c9-4748-9976-213fe004a264",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796303387937
       }
     ],
     "6.8 Owner go-ahead gate 1: ship `dev` to `main`": [
@@ -1467,6 +1472,11 @@
         "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796272966453
+      },
+      {
+        "executionId": "15945aff-5eb3-4941-ade5-43f583d1e31b",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796303508402
       }
     ],
     "6.9 Open the `dev` to `main` pull request": [
@@ -1479,6 +1489,16 @@
         "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796272966599
+      },
+      {
+        "executionId": "15945aff-5eb3-4941-ade5-43f583d1e31b",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796303521681
+      },
+      {
+        "executionId": "15945aff-5eb3-4941-ade5-43f583d1e31b",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796303528255
       }
     ],
     "6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page": [
@@ -1491,6 +1511,31 @@
         "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796272966763
+      },
+      {
+        "executionId": "caa5ae9d-5a03-44d0-ac41-97b37c696a49",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796311507641
+      },
+      {
+        "executionId": "f059b80c-b16b-4ee4-88b3-aae6a2809a15",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796313084461
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319529204
+      },
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796348190129
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355970563
       }
     ],
     "6.11 Owner go-ahead gate 2: tag the release": [
@@ -1503,6 +1548,26 @@
         "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796272966911
+      },
+      {
+        "executionId": "f059b80c-b16b-4ee4-88b3-aae6a2809a15",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796313084720
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319529652
+      },
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796348190311
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355970642
       }
     ],
     "6.12 Create the `v1.0.0` tag": [
@@ -1515,6 +1580,26 @@
         "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796272967061
+      },
+      {
+        "executionId": "f059b80c-b16b-4ee4-88b3-aae6a2809a15",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796313084964
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319529970
+      },
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796348190638
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355970728
       }
     ],
     "6.13 Final checkpoint - confirm the submission": [
@@ -1527,6 +1612,26 @@
         "executionId": "d5e5e9d6-0a92-48b0-b55d-f63a06726c5c",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796272967220
+      },
+      {
+        "executionId": "f059b80c-b16b-4ee4-88b3-aae6a2809a15",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796313085373
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319530303
+      },
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796348190908
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355970941
       }
     ],
     "1. Shared setup: branch, tracking check, steering, hooks, network-test harness": [
@@ -1654,6 +1759,268 @@
         "executionId": "f60a3c8a-771f-4d7c-a1ea-baec017b0122",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796276575832
+      }
+    ],
+    "8.1 Run the RTMW spike and write the report": [
+      {
+        "executionId": "f059b80c-b16b-4ee4-88b3-aae6a2809a15",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796313085847
+      },
+      {
+        "executionId": "f059b80c-b16b-4ee4-88b3-aae6a2809a15",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796313113160
+      },
+      {
+        "executionId": "f059b80c-b16b-4ee4-88b3-aae6a2809a15",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796318378256
+      },
+      {
+        "executionId": "bf882d30-e13e-4a70-bcba-9254ab58a80d",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796318749832
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796318912881
+      }
+    ],
+    "8. RTMW pose-tracker spike (owner request Dec 3, throwaway, never ships)": [
+      {
+        "executionId": "f059b80c-b16b-4ee4-88b3-aae6a2809a15",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796318378593
+      }
+    ],
+    "9.1 Implement pose interpolation and the fractional-time playback API (G4, pure parts)": [
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319530667
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319551149
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796324515699
+      }
+    ],
+    "9.2 Implement the Spooky beat layer, voices and limiter, with timing tests for both styles (G1)": [
+      {
+        "executionId": "88f2a44f-81a1-456e-b5e0-5a4774bbd653",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796345099332
+      },
+      {
+        "executionId": "182402e6-da3f-45d2-bd94-7478901c3641",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796348132674
+      },
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796348189759
+      },
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796349877332
+      },
+      {
+        "executionId": "5cd473e9-b277-4fb0-b975-2e677e0f7eb0",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796350120138
+      },
+      {
+        "executionId": "45a3b447-6ba8-440b-ad70-905d8d3f1653",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796350224966
+      },
+      {
+        "executionId": "45a3b447-6ba8-440b-ad70-905d8d3f1653",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796352900583
+      },
+      {
+        "executionId": "f370bce2-17b2-4f39-bb55-60112fa34cba",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796353705037
+      },
+      {
+        "executionId": "a4c07900-8e58-457a-bc67-2b9a6e6beef2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355359925
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355961360
+      }
+    ],
+    "9.3 Implement the record windows, the recorder window option and 60 fps capture with fallback (G2)": [
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319532523
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319552118
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796331502470
+      }
+    ],
+    "9.4 Implement the GPU delegate with CPU fallback, trim window and extractor seek range (G3)": [
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319533153
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319553561
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796324517894
+      }
+    ],
+    "9.5 Draw fuller hands and feet on the Skeleton figure (G4)": [
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319533836
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319554227
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796324518489
+      }
+    ],
+    "9.6 Wire all final release changes into the page (G5, the only task that edits these files)": [
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319535121
+      },
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796331762548
+      },
+      {
+        "executionId": "bca8c020-a7d3-4974-9375-a3afb2ea07f9",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796334313936
+      },
+      {
+        "executionId": "88f2a44f-81a1-456e-b5e0-5a4774bbd653",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796345101236
+      }
+    ],
+    "9.7 Regenerate the show-me screenshots and write show-me/M6-final.md": [
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319535641
+      },
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796348191141
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355971075
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355985156
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796356258610
+      }
+    ],
+    "9.8 Run all checks and open the pull request into dev": [
+      {
+        "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796319536244
+      },
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796348191526
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355971215
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796356261512
+      }
+    ],
+    "9.9 UX review and cleanup of the page (owner request Dec 3)": [
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796348191981
+      },
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796348197042
+      },
+      {
+        "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796349877929
+      },
+      {
+        "executionId": "45a3b447-6ba8-440b-ad70-905d8d3f1653",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796350222134
+      },
+      {
+        "executionId": "45a3b447-6ba8-440b-ad70-905d8d3f1653",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796352900077
+      },
+      {
+        "executionId": "a4c07900-8e58-457a-bc67-2b9a6e6beef2",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355360075
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355961964
       }
     ]
   }

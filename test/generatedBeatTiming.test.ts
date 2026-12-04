@@ -1,4 +1,5 @@
-// Task 4.8: OfflineAudioContext timing test for the generated beat (Requirements 28.1, 28.2, 28.3, 28.6).
+// Task 4.8 and 9.2: OfflineAudioContext timing test for the generated beat, Classic and Spooky styles
+// (Requirements 28.1, 28.2, 28.3, 28.6, 44.3, 44.9, 44.13, 44.14).
 // Node has no OfflineAudioContext, so the render runs in headless Chrome or Edge through
 // puppeteer-core, against a Vite dev server on 127.0.0.1 (same approach as
 // scripts/showMeScreenshot.mjs). With no browser installed the suite is skipped and says so.
@@ -18,6 +19,10 @@ import { selectWorkingBpm } from '../src/tempo/workingBpm';
 import type { ClipTempoView, TempoEstimate } from '../src/tempo/tempoTypes';
 import beatSource from '../src/audio/generatedBeat.ts?raw';
 import scheduleSource from '../src/audio/beatSchedule.ts?raw';
+import spookyScheduleSource from '../src/audio/spookySchedule.ts?raw';
+import spookyVoicesSource from '../src/audio/spookyVoices.ts?raw';
+import seededRandomSource from '../src/audio/seededRandom.ts?raw';
+import { buildSpookyLayer, type LayerEvent } from '../src/audio/spookySchedule';
 import sampleA from '../public/samples/a.json?raw';
 import sampleB from '../public/samples/b.json?raw';
 
@@ -27,6 +32,14 @@ const BACKING_BEAT_TOLERANCE = 0.01;
 const ATTACK_TOLERANCE_SECONDS = 0.001;
 /** Rendered length of the Output_Timeline in the test. */
 const LENGTH_SECONDS = 10;
+/** Beat_Peak_Limit: -1 dBFS (Requirement 44.13). */
+const BEAT_PEAK_LIMIT = 0.891;
+/** Sound must be gone this long after a stop (Requirement 44.14). */
+const SILENCE_AFTER_STOP_SECONDS = 0.1;
+/** Fingerprint of the Classic voices (peak, RMS, ten window RMS values) rendered before task 9.2 changed generatedBeat.ts. */
+const CLASSIC_FINGERPRINT = [0.5649, 0.0419, 0.086, 0.001, 0.0134, 0.0003, 0.0134, 0.0988, 0.0009, 0, 0, 0];
+const STYLES = ['classic', 'spooky'] as const;
+type Style = (typeof STYLES)[number];
 const PAGE_PATH = '/test/browser/generatedBeatPage.html';
 
 interface RenderResult {
@@ -114,7 +127,7 @@ const sweepBpms = [60, 90, 120, 150, 180];
 
 describe('generated beat module loads no audio file (static check)', () => {
   it('uses no fetch, XHR, decodeAudioData, Audio element, audio file name or dynamic import', () => {
-    for (const src of [beatSource, scheduleSource]) {
+    for (const src of [beatSource, scheduleSource, spookyScheduleSource, spookyVoicesSource, seededRandomSource]) {
       const code = stripComments(src);
       expect(code).not.toMatch(/\bfetch\s*\(/);
       expect(code).not.toMatch(/XMLHttpRequest|WebSocket|sendBeacon/);
@@ -135,14 +148,36 @@ describe.skipIf(!browserPath)('generated beat rendered in an OfflineAudioContext
   const measured: string[] = [];
   let sampleWorkingBpm = 0;
   let sampleSchedule: BeatEvent[] = [];
+  let sampleBeatsA: number[] = [];
+  let sampleBeatsB: number[] = [];
 
-  async function renderInPage(schedule: BeatEvent[]): Promise<RenderResult> {
+  type BeatPageApi = {
+    render: (e: unknown, l: number, style: Style, bpm: number) => Promise<unknown>;
+    renderFull: (e: unknown, l: number, style: Style, bpm: number, o: unknown) => Promise<unknown>;
+    classicFingerprint: () => Promise<number[]>;
+    playerCheck: (bpm: number) => Promise<unknown>;
+    probeLayerOnsets: (e: unknown, bpm: number) => Promise<{ errors: number[]; peaks: number[] }>;
+  };
+
+  async function renderInPage(schedule: BeatEvent[], style: Style, bpm: number): Promise<RenderResult> {
     return page.evaluate(
-      (events, length) => (window as unknown as { __beatPage: { render: (e: unknown, l: number) => Promise<unknown> } })
-        .__beatPage.render(events, length),
+      (events, length, s, b) => (window as unknown as { __beatPage: BeatPageApi }).__beatPage.render(events, length, s, b),
       schedule,
       LENGTH_SECONDS + 0.5,
+      style,
+      bpm,
     ) as Promise<RenderResult>;
+  }
+
+  interface FullResult { peak: number; tailPeak: number }
+  async function renderFullInPage(
+    schedule: BeatEvent[], lengthSeconds: number, style: Style, bpm: number,
+    options: { stopAt?: number; silentFrom?: number },
+  ): Promise<FullResult> {
+    return page.evaluate(
+      (events, length, s, b, o) => (window as unknown as { __beatPage: BeatPageApi }).__beatPage.renderFull(events, length, s, b, o),
+      schedule, lengthSeconds, style, bpm, options,
+    ) as Promise<FullResult>;
   }
 
   beforeAll(async () => {
@@ -155,6 +190,8 @@ describe.skipIf(!browserPath)('generated beat rendered in an OfflineAudioContext
     const w = selectWorkingBpm(view(estA!), view(estB!), null);
     expect(w.bpm).not.toBeNull();
     sampleWorkingBpm = w.bpm!;
+    sampleBeatsA = estA!.beatTimes;
+    sampleBeatsB = estB!.beatTimes;
     sampleSchedule = buildBeatSchedule(
       sampleWorkingBpm, estA!.beatTimes, estB!.beatTimes, { startSeconds: 4, endSeconds: 5 }, LENGTH_SECONDS,
     );
@@ -172,7 +209,7 @@ describe.skipIf(!browserPath)('generated beat rendered in an OfflineAudioContext
     browser = await puppeteer.launch({
       executablePath: browserPath!,
       headless: true,
-      args: ['--mute-audio', '--no-first-run', '--no-default-browser-check'],
+      args: ['--mute-audio', '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required'],
     });
     page = await browser.newPage();
     page.on('request', (r) => requests.push(r.url()));
@@ -187,6 +224,11 @@ describe.skipIf(!browserPath)('generated beat rendered in an OfflineAudioContext
   });
 
   function check(label: string, workingBpm: number, schedule: BeatEvent[], result: RenderResult): void {
+    expect(result.forbiddenCalls).toEqual([]);
+    verifyOnsets(label, workingBpm, schedule, result);
+  }
+
+  function verifyOnsets(label: string, workingBpm: number, schedule: BeatEvent[], result: RenderResult): void {
     expect(result.forbiddenCalls).toEqual([]);
     for (const kind of ['kick', 'clap', 'hihat'] as const) {
       const scheduled = schedule.filter((e) => e.kind === kind).map((e) => e.timeSeconds);
@@ -203,21 +245,93 @@ describe.skipIf(!browserPath)('generated beat rendered in an OfflineAudioContext
     expect(Math.abs(bpm - workingBpm) / workingBpm, `${label}: measured ${bpm} BPM`).toBeLessThanOrEqual(BACKING_BEAT_TOLERANCE);
   }
 
-  it('sample pair: attacks on the schedule and measured BPM within 1 percent of the estimated Working_BPM', async () => {
-    const before = requests.length;
-    const result = await renderInPage(sampleSchedule);
-    check('sample pair', sampleWorkingBpm, sampleSchedule, result);
-    expect(requests.length).toBe(before); // no request at all during the render
-  }, 25000);
+  describe.each(STYLES)('%s style', (style) => {
+    it('sample pair: attacks on the schedule and measured BPM within 1 percent of the estimated Working_BPM', async () => {
+      const before = requests.length;
+      const result = await renderInPage(sampleSchedule, style, sampleWorkingBpm);
+      check(`${style} sample pair`, sampleWorkingBpm, sampleSchedule, result);
+      expect(requests.length).toBe(before); // no request at all during the render
+    }, 25000);
 
-  it.each(sweepBpms)('sweep %i BPM: attacks on the schedule and measured BPM within 1 percent', async (bpm) => {
-    const before = requests.length;
-    const schedule = buildBeatSchedule(bpm, [0.2], [], { startSeconds: 4, endSeconds: 5 }, LENGTH_SECONDS);
-    const result = await renderInPage(schedule);
-    check(`sweep`, bpm, schedule, result);
-    expect(requests.length).toBe(before);
-  }, 25000);
+    it.each(sweepBpms)('sweep %i BPM: attacks on the schedule and measured BPM within 1 percent', async (bpm) => {
+      const before = requests.length;
+      const schedule = buildBeatSchedule(bpm, [0.2], [], { startSeconds: 4, endSeconds: 5 }, LENGTH_SECONDS);
+      const result = await renderInPage(schedule, style, bpm);
+      check(`${style} sweep`, bpm, schedule, result);
+      expect(requests.length).toBe(before);
+    }, 25000);
 
+    it('is silent 100 ms after a stop in the middle of a bar', async () => {
+      const bar = (4 * 60) / sampleWorkingBpm;
+      const schedule = buildBeatSchedule(
+        sampleWorkingBpm, sampleBeatsA, sampleBeatsB, { startSeconds: 4, endSeconds: 5 }, 4 * bar,
+      );
+      const first = schedule.find((e) => e.kind === 'kick')!.timeSeconds;
+      const stopAt = first + 1.5 * bar; // the middle of bar 2, while organ, bass, reverb and snare tail are sounding
+      const result = await renderFullInPage(schedule, 4 * bar + 3, style, sampleWorkingBpm, {
+        stopAt,
+        silentFrom: stopAt + SILENCE_AFTER_STOP_SECONDS,
+      });
+      expect(result.peak, `${style}: sound existed before the stop`).toBeGreaterThan(0.1);
+      expect(result.tailPeak, `${style}: level after the stop`).toBeLessThan(1e-6);
+    }, 25000);
+  });
+
+  it('Spooky 16-bar render at the estimated Working_BPM peaks at or below the Beat_Peak_Limit', async () => {
+    const length = (16 * 4 * 60) / sampleWorkingBpm;
+    const schedule = buildBeatSchedule(
+      sampleWorkingBpm, sampleBeatsA, sampleBeatsB, { startSeconds: 4, endSeconds: 5 }, length,
+    );
+    const result = await renderFullInPage(schedule, length + 3, 'spooky', sampleWorkingBpm, {});
+    console.log(`[generatedBeatTiming] Spooky 16-bar peak at ${sampleWorkingBpm} BPM: ${result.peak.toFixed(4)}`);
+    expect(result.peak).toBeGreaterThan(0.1); // not a silent render
+    expect(result.peak).toBeLessThanOrEqual(BEAT_PEAK_LIMIT);
+  }, 150000);
+
+  it.each([['sample pair', 0], ['120 BPM', 120]])('Spooky organ, bass, stab, chord and crash attacks land within 1 ms of their scheduled time (%s)', async (_label, fixed) => {
+    const b = fixed || sampleWorkingBpm;
+    const schedule = buildBeatSchedule(b, [0.2], [], { startSeconds: 4, endSeconds: 5 }, LENGTH_SECONDS);
+    const layer = buildSpookyLayer(b, schedule, LENGTH_SECONDS);
+    const probe: LayerEvent[] = [];
+    for (const kind of ['riff', 'bass', 'stab', 'chord', 'crash'] as const) {
+      const ofKind = layer.filter((e) => e.kind === kind);
+      expect(ofKind.length, `${kind} events`).toBeGreaterThan(0);
+      const step = Math.max(1, Math.floor(ofKind.length / 5));
+      probe.push(...ofKind.filter((_, i) => i % step === 0));
+    }
+    const { errors, peaks } = await page.evaluate(
+      (events, bpm) => (window as unknown as { __beatPage: BeatPageApi }).__beatPage.probeLayerOnsets(events, bpm),
+      probe,
+      b,
+    );
+    expect(errors).toHaveLength(probe.length);
+    errors.forEach((err, i) => {
+      expect(Number.isNaN(err), `${probe[i].kind} ${i} is silent`).toBe(false);
+      expect(Math.abs(err), `${probe[i].kind} ${i} attack error in seconds`).toBeLessThanOrEqual(ATTACK_TOLERANCE_SECONDS);
+      expect(peaks[i]).toBeGreaterThan(0.02);
+      expect(peaks[i]).toBeLessThanOrEqual(BEAT_PEAK_LIMIT);
+    });
+  }, 40000);
+
+  it('Classic voices are unchanged: the render matches the fingerprint taken before task 9.2', async () => {
+    const got = await page.evaluate(
+      () => (window as unknown as { __beatPage: BeatPageApi }).__beatPage.classicFingerprint(),
+    );
+    expect(got).toHaveLength(CLASSIC_FINGERPRINT.length);
+    got.forEach((v, i) => expect(Math.abs(v - CLASSIC_FINGERPRINT[i]), `fingerprint value ${i}`).toBeLessThanOrEqual(0.002));
+  });
+
+  it('Spooky player: not silent after a start or a seek into the middle of a chord, silent within 150 ms of stop()', async () => {
+    const r = (await page.evaluate(
+      (b) => (window as unknown as { __beatPage: BeatPageApi }).__beatPage.playerCheck(b),
+      sampleWorkingBpm,
+    )) as { state: string; errors: string[]; rmsAfterStart: number; rmsAfterSeek: number; peakAfterStop: number };
+    expect(r.errors).toEqual([]);
+    expect(r.state).toBe('running');
+    expect(r.rmsAfterStart).toBeGreaterThan(0.005);
+    expect(r.rmsAfterSeek).toBeGreaterThan(0.005);
+    expect(r.peakAfterStop).toBeLessThan(1e-6);
+  }, 20000);
   it('sends no request outside 127.0.0.1 and requests no audio file', () => {
     expect(requests.length).toBeGreaterThan(0);
     for (const url of requests) {

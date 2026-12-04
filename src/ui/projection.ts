@@ -159,11 +159,42 @@ export function computeDepthCue(
   i: number,
   previous?: DepthCue,
 ): DepthCue {
+  return depthCueFrom((j) => smoothedDepth(frames, sources, i, j), previous);
+}
+
+/**
+ * Depth_Cue at a fractional position (Requirement 49.9): the Smoothed_Depth of frames floor(position) and
+ * the next frame is lerped by the fraction before ordering and sizing, so widths and darkening do not step
+ * at a frame boundary. At an integer position it equals `computeDepthCue` for that frame.
+ */
+export function computeDepthCueAt(
+  frames: readonly PoseFrame[],
+  sources: readonly FrameSource[],
+  position: number,
+  previous?: DepthCue,
+): DepthCue {
+  const last = Math.max(frames.length - 1, 0);
+  const p = Number.isFinite(position) ? Math.min(Math.max(position, 0), last) : 0;
+  const i0 = Math.min(Math.floor(p), last);
+  const i1 = Math.min(i0 + 1, last);
+  const t = p - i0;
+  if (t === 0 || i1 === i0) return computeDepthCue(frames, sources, i0, previous);
+  return depthCueFrom((j) => {
+    const d0 = smoothedDepth(frames, sources, i0, j);
+    const d1 = smoothedDepth(frames, sources, i1, j);
+    return d0 + (d1 - d0) * t;
+  }, previous);
+}
+
+function depthCueFrom(
+  smoothed: (joint: JointName) => number,
+  previous?: DepthCue,
+): DepthCue {
   const depthOf = new Map<JointName, number>();
   const jointDepth = (j: JointName): number => {
     let d = depthOf.get(j);
     if (d === undefined) {
-      d = smoothedDepth(frames, sources, i, j);
+      d = smoothed(j);
       depthOf.set(j, d);
     }
     return d;

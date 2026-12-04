@@ -74,6 +74,63 @@ if (!browserPath) {
   console.warn('[recordingIntegration] SKIPPED: no Chrome or Edge found (set CHROME_PATH to run the recording test).');
 }
 
+/**
+ * The first MediaRecorder of a fresh browser fires 'start' seconds late while it sets up its
+ * encoder. One throwaway recording per supported format (canvas plus a silent tone, as the real
+ * recorder uses) keeps that cold start out of the measured tests. The results are discarded.
+ */
+async function warmUpEncoders(browser: Browser, origin: string): Promise<void> {
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${origin}/index.html`, { waitUntil: 'load' });
+    await page.evaluate(async () => {
+      const R = (window as unknown as { MediaRecorder?: typeof MediaRecorder }).MediaRecorder;
+      if (!R) return;
+      const sets = [
+        ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'],
+        ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4'],
+      ];
+      for (const types of sets) {
+        const type = types.find((t) => R.isTypeSupported(t));
+        if (!type) continue;
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const g = canvas.getContext('2d')!;
+        const ac = new AudioContext();
+        const dest = ac.createMediaStreamDestination();
+        const osc = ac.createOscillator();
+        osc.connect(dest);
+        osc.start();
+        const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+        const rec = new R(stream, { mimeType: type });
+        const paint = setInterval(() => {
+          g.fillStyle = Math.random() < 0.5 ? '#000' : '#222';
+          g.fillRect(0, 0, 256, 256);
+        }, 33);
+        const stopped = new Promise<void>((resolve) => {
+          rec.onstop = () => resolve();
+          rec.onerror = () => resolve();
+        });
+        const started = new Promise<void>((resolve) => {
+          rec.onstart = () => resolve();
+          setTimeout(resolve, 30000);
+        });
+        rec.start();
+        await started;
+        await new Promise((r) => setTimeout(r, 500));
+        if (rec.state !== 'inactive') rec.stop();
+        await Promise.race([stopped, new Promise((r) => setTimeout(r, 5000))]);
+        clearInterval(paint);
+        osc.stop();
+        stream.getTracks().forEach((t) => t.stop());
+        await ac.close();
+      }
+    });
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
 interface PageResult {
   report: string;
   check: string;
@@ -87,6 +144,8 @@ interface PageResult {
   audioChannels: number;
   disabledAfter: string[];
   recordedSeconds: number;
+  captureFps: number;
+  sizeBytes: number;
 }
 
 describe.skipIf(!browserPath)('recording contains video and audio (headless browser)', () => {
@@ -110,7 +169,8 @@ describe.skipIf(!browserPath)('recording contains video and audio (headless brow
       headless: true,
       args: ['--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check'],
     });
-  }, 30000);
+    await warmUpEncoders(browser, origin);
+  }, 120000);
 
   afterAll(async () => {
     await browser?.close().catch(() => {});
@@ -131,6 +191,8 @@ describe.skipIf(!browserPath)('recording contains video and audio (headless brow
       { timeout: 20000 },
     );
     const picker = await page.$eval('#share-format', (el) => !(el as HTMLElement).hidden);
+    // The format picker sits inside the collapsed "More options" section since the UX pass.
+    if (picker) await page.evaluate(() => { document.querySelector<HTMLDetailsElement>('#more-options')?.setAttribute('open', ''); });
     if (picker) await page.click(format === 'MP4' ? '#rad-format-mp4' : '#rad-format-webm');
 
     // Only requests made from here to the end of the recording matter for the network check.
@@ -169,6 +231,8 @@ describe.skipIf(!browserPath)('recording contains video and audio (headless brow
         audioChannels: 0,
         disabledAfter: [],
         recordedSeconds: Number(/, ([\d.]+) s\)/.exec(text('#share-report'))?.[1] ?? NaN),
+        captureFps: (window as unknown as { __captureFps?: number }).__captureFps ?? NaN,
+        sizeBytes: 0,
       };
       const ids = ['in-start', 'in-length', 'sel-cut-style', 'btn-play', 'btn-view-clips', 'btn-view-compare', 'scrub',
         'rad-format-webm', 'rad-format-mp4', 'btn-record'];
@@ -179,6 +243,7 @@ describe.skipIf(!browserPath)('recording contains video and audio (headless brow
       });
       if (link.hidden) return out;
       const blob = await (await fetch(link.href)).blob();
+      out.sizeBytes = blob.size;
       const video = document.createElement('video');
       video.muted = true;
       video.src = URL.createObjectURL(blob);
@@ -203,6 +268,15 @@ describe.skipIf(!browserPath)('recording contains video and audio (headless brow
   for (const format of ['WebM', 'MP4'] as const) {
     it(`${format}: records video and audio, verifies, offers a download`, async (ctx) => {
       const page = await browser.newPage();
+      // Notes the frame rate of the last canvas capture so the log shows the Recording_Frame_Rate (49.11).
+      await page.evaluateOnNewDocument(() => {
+        const orig = HTMLCanvasElement.prototype.captureStream;
+        HTMLCanvasElement.prototype.captureStream = function (fps?: number) {
+          const s = orig.call(this, fps);
+          (window as unknown as { __captureFps?: number }).__captureFps = s.getVideoTracks()[0]?.getSettings().frameRate;
+          return s;
+        };
+      });
       try {
         await page.goto(`${origin}/index.html`, { waitUntil: 'load' });
         const supported = await page.evaluate((f) => {
@@ -217,7 +291,7 @@ describe.skipIf(!browserPath)('recording contains video and audio (headless brow
           return;
         }
         const { result: r, requests } = await recordOnce(page, format);
-        console.log(`[recordingIntegration] ${format}: report="${r.report}" check="${r.check}" width=${r.videoWidth} duration=${r.duration.toFixed(2)} peak=${r.peak.toFixed(3)}`);
+        console.log(`[recordingIntegration] ${format}: report="${r.report}" check="${r.check}" width=${r.videoWidth} duration=${r.duration.toFixed(2)} bytes=${r.sizeBytes} fps=${r.captureFps} peak=${r.peak.toFixed(3)}`);
 
         expect(r.error, 'share error').toBe('');
         expect(r.report).toContain(`Recorded as ${format}`);
@@ -236,6 +310,6 @@ describe.skipIf(!browserPath)('recording contains video and audio (headless brow
       } finally {
         await page.close().catch(() => {});
       }
-    }, 28000);
+    }, 60000);
   }
 });

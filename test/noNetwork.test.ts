@@ -481,3 +481,84 @@ describe('M4: source scan of src/share/recorder.ts and src/ui/sharePanel.ts', ()
     expect(offenders).toEqual([]);
   });
 });
+
+// ---- Final release (task 9.6): Spooky beat and recording from a window (Requirements 2.1, 2.3, 2.4) ----
+describe('Final release: Spooky beat and window recording (Requirements 2.1, 2.3, 2.4)', () => {
+  it('starts, reschedules, seeks and stops a Spooky beat with no network call', async () => {
+    net = installNoNetwork({ respond: () => new Response('ok') });
+    const { startGeneratedBeat } = await import('../src/audio/generatedBeat');
+    const { buildBeatSchedule } = await import('../src/audio/beatSchedule');
+    const { estimateMotionTempo } = await import('../src/extract/motionTempo');
+    const { parseSampleClip } = await import('../src/extract/sampleClip');
+    const { fillGaps } = await import('../src/extract/smoothing');
+    const { raw } = parseSampleClip(sampleA, 'a.json');
+    const { filled } = fillGaps(raw.frames);
+    const est = await estimateMotionTempo({ frames: filled.map((f) => f.pose), sources: filled.map((f) => f.source) });
+    expect(est).not.toBeNull(); // the BPM comes from the estimator, not from the test
+    const schedule = buildBeatSchedule(est!.bpm, est!.beatTimes, [], { startSeconds: 4, endSeconds: 5 }, 20);
+
+    // A stand-in AudioContext: every node is a permissive stub, so no sound and no network is involved.
+    const made = { oscillators: 0 };
+    const stub = (): any => new Proxy(function () {}, { get: (_t, p) => (p === 'then' ? undefined : p === 'value' ? 0 : stub()), apply: () => stub(), set: () => true });
+    const base: Record<string, unknown> = {
+      currentTime: 0,
+      sampleRate: 44100,
+      state: 'running',
+      destination: stub(),
+      createBuffer: (ch: number, len: number) => ({ length: len, numberOfChannels: ch, sampleRate: 44100, getChannelData: () => new Float32Array(len) }),
+      createOscillator: () => { made.oscillators++; return stub(); },
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const ctx = new Proxy(base, { get: (t, p) => (p in t ? t[p as string] : () => stub()) }) as unknown as AudioContext;
+    const handle = startGeneratedBeat(ctx, schedule, 0, { style: 'spooky', workingBpm: est!.bpm, destination: stub() });
+    handle.setSchedule(schedule, est!.bpm);
+    handle.seekTo(2);
+    handle.stop();
+    expect(made.oscillators).toBeGreaterThan(0); // the Spooky voices ran
+    expect(net.calls).toEqual([]);
+    net.assertNoMediaData();
+  });
+
+  it('records a window (start 12 s, 8 s long) with no network call', async () => {
+    net = installNoNetwork({ respond: () => new Response('ok') });
+    const { createRecorder } = await import('../src/share/recorder');
+    const timers: Array<{ fn: () => void; ms: number }> = [];
+    const chunk = new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'video/webm' });
+    const rec: any = { state: 'inactive', mimeType: 'video/webm', ondataavailable: null, onstop: null, onerror: null };
+    rec.start = () => { rec.state = 'recording'; };
+    rec.stop = () => { rec.state = 'inactive'; rec.ondataavailable?.({ data: chunk }); rec.onstop?.(); };
+    const canvas: any = { captureStream: () => ({ getVideoTracks: () => [{ stop() {} }] }) };
+    const destination: any = { stream: { getAudioTracks: () => [{}] } };
+    const starts: number[] = [];
+    const handle = createRecorder(canvas, destination, 'video/webm', {
+      outputLengthSeconds: 40,
+      chosen: 'WebM',
+      window: { startSeconds: 12, endSeconds: 20 },
+      restartPlayback: (s) => { starts.push(s); },
+      now: () => 0,
+      setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+      clearTimeout: () => {},
+      setInterval: () => 0,
+      clearInterval: () => {},
+      createMediaRecorder: () => rec,
+      createStream: (t) => ({ tracks: t }) as unknown as MediaStream,
+      verifyDeps: {
+        createObjectURL: (b) => URL.createObjectURL(b),
+        revokeObjectURL: (u) => URL.revokeObjectURL(u),
+        loadVideo: async () => ({ videoWidth: 640, duration: 8 }),
+        decodeAudio: async () => ({ length: 100, duration: 8 }),
+      },
+    });
+    const done = new Promise<import('../src/share/recorder').RecordingResult>((res, rej) => { handle.onComplete(res); handle.onError(rej); });
+    handle.start();
+    expect(starts).toEqual([12]);
+    expect(timers[0].ms).toBe(8000);
+    timers[0].fn();
+    const result = await done;
+    expect(result.blob.size).toBeGreaterThan(0);
+    URL.revokeObjectURL(result.objectUrl!);
+    expect(net.calls).toEqual([]);
+    net.assertNoMediaData();
+  });
+});
