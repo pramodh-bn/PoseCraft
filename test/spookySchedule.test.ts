@@ -1,11 +1,14 @@
-// Task 9.2: pure tests for the Spooky layer schedule (Requirement 44.3, 44.9, 44.10, 44.11, 44.16, 32.3).
+// Task 9.2: pure tests for the Spooky layer schedule (gothic rock-organ piece in D minor) (Requirement 44.3, 44.9, 44.10, 44.11, 44.16, 32.3).
 // The Working_BPM comes from the real estimator on the sample clips. The BPM sweep values are test inputs only.
 import { beforeAll, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { buildBeatSchedule, type BeatEvent } from '../src/audio/beatSchedule';
 import {
-  DRONE_CHORD_ROOTS,
-  MELODY_CHORD_PITCH_CLASSES,
+  CHORD_INTERVALS,
+  CHORD_ROOTS,
+  RIFF_CHORD_PITCH_CLASSES,
+  RIFF_HIGH,
+  RIFF_LOW,
   SCALE_PITCH_CLASSES,
   bpmFromGrid,
   buildSpookyLayer,
@@ -109,31 +112,39 @@ describe('buildSpookyLayer', () => {
     expect(b).toEqual(a);
   });
 
-  it('puts a 2-bar chord on every even bar cycling Am, Dm, Am, Em, and a bell on every 4th bar', () => {
+  it('holds a 2-bar chord and a crash on every even bar (Dm, Bb, Gm, A) and puts a one-beat stab on every bar start', () => {
     const layer = buildSpookyLayer(bpm, grid, TOTAL_SECONDS);
     const first = times(grid, 'kick')[0];
-    const bar = 240 / bpm;
+    const beat = 60 / bpm;
+    const bar = 4 * beat;
     const chords = layer.filter((e): e is Extract<LayerEvent, { kind: 'chord' }> => e.kind === 'chord');
+    expect(chords.length).toBeGreaterThan(4);
     chords.forEach((e, i) => {
       expect(e.timeSeconds).toBeCloseTo(first + 2 * i * bar, 9);
       expect(e.chord).toBe(i % 4);
       expect(e.durationSeconds).toBeCloseTo(2 * bar, 9);
     });
-    const bells = layer.filter((e) => e.kind === 'bell');
-    bells.forEach((e, i) => {
-      expect(e.timeSeconds).toBeCloseTo(first + 4 * i * bar, 9);
-      expect(e.chord).toBe((2 * i) % 4);
+    const crashes = layer.filter((e) => e.kind === 'crash');
+    expect(crashes.map((e) => e.timeSeconds)).toEqual(chords.map((e) => e.timeSeconds));
+    const stabs = layer.filter((e): e is Extract<LayerEvent, { kind: 'stab' }> => e.kind === 'stab');
+    stabs.forEach((e, i) => {
+      expect(e.timeSeconds).toBeCloseTo(first + i * bar, 9);
+      expect(e.chord).toBe(Math.floor(i / 2) % 4);
+      expect(e.durationSeconds).toBeCloseTo(beat, 9);
     });
+    expect(stabs.length).toBe(Math.ceil((TOTAL_SECONDS - first) / bar));
     expect(layer.every((e) => e.timeSeconds < TOTAL_SECONDS)).toBe(true);
   });
 
-  it('uses only chord tones: minor triads, bell two octaves above the drone root', () => {
+  it('chords: D minor, Bb, G minor, A major, all tones in D harmonic minor, roots in the bass register', () => {
+    expect(CHORD_ROOTS.map((r) => r % 12)).toEqual([2, 10, 7, 9]); // D Bb G A
+    expect(CHORD_INTERVALS.map((iv) => iv[1])).toEqual([3, 4, 3, 4]); // minor, major, minor, major
     for (const chord of [0, 1, 2, 3] as const) {
-      const [root, third, fifth] = chordMidi(chord);
-      expect([third - root, fifth - root]).toEqual([3, 7]);
+      for (const m of chordMidi(chord)) expect(SCALE_PITCH_CLASSES).toContain(m % 12);
+      for (const pc of RIFF_CHORD_PITCH_CLASSES[chord]) expect(chordMidi(chord).map((m) => m % 12)).toContain(pc);
     }
-    expect(midiToHz(chordMidi(0)[0])).toBeCloseTo(110, 6); // A minor drone root
-    expect(midiToHz(chordMidi(0)[0] + 24)).toBeCloseTo(440, 6); // bell on the same root, two octaves up
+    expect(midiToHz(CHORD_ROOTS[0])).toBeCloseTo(73.416, 2); // D2
+    expect(CHORD_ROOTS.every((r) => r >= 30 && r <= 48)).toBe(true);
   });
 
   it('returns nothing without a usable Working_BPM, kick or length', () => {
@@ -160,117 +171,97 @@ describe('buildSpookyLayer', () => {
   });
 });
 
-type Melody = Extract<LayerEvent, { kind: 'melody' }>;
-type Pizz = Extract<LayerEvent, { kind: 'pizz' }>;
-const melodyOf = (layer: LayerEvent[]) => layer.filter((e): e is Melody => e.kind === 'melody');
-const pizzOf = (layer: LayerEvent[]) => layer.filter((e): e is Pizz => e.kind === 'pizz');
+type Riff = Extract<LayerEvent, { kind: 'riff' }>;
+type Bass = Extract<LayerEvent, { kind: 'bass' }>;
+const riffOf = (layer: LayerEvent[]) => layer.filter((e): e is Riff => e.kind === 'riff');
+const bassOf = (layer: LayerEvent[]) => layer.filter((e): e is Bass => e.kind === 'bass');
 
-describe('music-box melody and pizzicato bass', () => {
-  it('melody: every note is in A harmonic minor and in the high register', () => {
-    const notes = melodyOf(buildSpookyLayer(bpm, grid, TOTAL_SECONDS));
-    expect(notes.length).toBeGreaterThan(20);
+describe('organ riff and pumping bass', () => {
+  it('riff: every note is in D harmonic minor, in the middle and upper register, and on the sixteenth grid', () => {
+    const first = times(grid, 'kick')[0];
+    const sixteenth = 15 / bpm;
+    const notes = riffOf(buildSpookyLayer(bpm, grid, TOTAL_SECONDS));
+    expect(notes.length).toBeGreaterThan(30);
     for (const n of notes) {
       expect(SCALE_PITCH_CLASSES).toContain(n.midi % 12);
-      expect(n.midi).toBeGreaterThanOrEqual(72);
-      expect(n.midi).toBeLessThanOrEqual(93);
+      expect(n.midi).toBeGreaterThanOrEqual(RIFF_LOW);
+      expect(n.midi).toBeLessThanOrEqual(RIFF_HIGH);
       expect(n.velocity).toBeGreaterThan(0);
       expect(n.velocity).toBeLessThanOrEqual(1);
+      expect(n.durationSeconds).toBeGreaterThan(0);
+      const k = (n.timeSeconds - first) / sixteenth;
+      expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-6);
     }
   });
 
-  it('melody: strong beats (1 and 3) carry chord tones, with a note on the first beat of each phrase', () => {
-    const layer = buildSpookyLayer(bpm, grid, TOTAL_SECONDS);
+  it('riff: each phrase starts on a high chord tone and has wide leaps, octave drops and a four-note turn', () => {
     const first = times(grid, 'kick')[0];
-    const eighth = 30 / bpm;
-    const notes = melodyOf(layer);
-    let strongCount = 0;
-    for (const n of notes) {
-      const k = (n.timeSeconds - first) / eighth;
-      if (Math.abs(k - Math.round(k)) > 1e-6) continue; // a triplet note
-      const inBar = Math.round(k) % 8;
-      if (inBar === 0 || inBar === 4) {
-        strongCount++;
-        expect(MELODY_CHORD_PITCH_CLASSES[n.chord]).toContain(n.midi % 12);
-      }
-    }
-    expect(strongCount).toBeGreaterThan(10);
-    const phraseStarts = notes.filter((n) => {
-      const k = (n.timeSeconds - first) / eighth;
-      return Math.abs(k - 16 * Math.round(k / 16)) < 1e-6;
+    const phrase = 16 * (30 / bpm); // 2 bars
+    const notes = riffOf(buildSpookyLayer(bpm, grid, 8 * phrase + first));
+    const phrases = [0, 1, 2, 3, 4, 5, 6, 7].map((p) =>
+      notes.filter((n) => n.timeSeconds >= first + p * phrase - 1e-9 && n.timeSeconds < first + (p + 1) * phrase - 1e-9),
+    );
+    phrases.forEach((ph, p) => {
+      const chord = p % 4;
+      expect(ph.length, `phrase ${p} notes`).toBe(15);
+      expect(ph[0].timeSeconds).toBeCloseTo(first + p * phrase, 9);
+      expect(RIFF_CHORD_PITCH_CLASSES[chord]).toContain(ph[0].midi % 12);
+      expect(ph[0].midi).toBeGreaterThanOrEqual(74);
+      const leaps = ph.slice(1).filter((n, i) => Math.abs(n.midi - ph[i].midi) >= 7).length;
+      const drops = ph.slice(1).filter((n, i) => n.midi - ph[i].midi === -12).length;
+      expect(leaps, `phrase ${p} wide leaps`).toBeGreaterThanOrEqual(3);
+      expect(drops, `phrase ${p} octave drops`).toBeGreaterThanOrEqual(3);
+      // The turn: upper neighbour, note, lower neighbour, note.
+      const [up, mid, low, back] = ph.slice(-4).map((n) => n.midi);
+      expect(back).toBe(mid);
+      expect(up).toBeGreaterThan(mid);
+      expect(low).toBeLessThan(mid);
+      expect(up - mid).toBeLessThanOrEqual(3);
+      expect(mid - low).toBeLessThanOrEqual(3);
+      expect(ph[ph.length - 4].timeSeconds).toBeCloseTo(first + (p + 14 / 16) * phrase, 9);
     });
-    const phrases = Math.floor((TOTAL_SECONDS - first) / (16 * eighth));
-    expect(phraseStarts.length).toBeGreaterThanOrEqual(phrases - 1);
   });
 
-  it('melody: eighth-note grid with triplets, rests, a breath before every phrase end, and each note under its chord', () => {
-    const layer = buildSpookyLayer(bpm, grid, 64 * 240 / bpm + 1);
-    const first = times(grid, 'kick')[0];
-    const eighth = 30 / bpm;
-    const notes = melodyOf(layer);
-    let triplets = 0;
-    const taken = new Set<number>();
-    for (const n of notes) {
-      const k = (n.timeSeconds - first) / eighth;
-      const phrase = Math.floor((k + 1e-6) / 16);
-      expect(n.chord).toBe(phrase % 4);
-      const grid3 = Math.abs(k * 3 - Math.round(k * 3));
-      expect(grid3).toBeLessThan(1e-6); // eighth or triplet-eighth grid
-      if (Math.abs(k - Math.round(k)) > 1e-6) triplets++;
-      else {
-        taken.add(Math.round(k));
-        expect(Math.round(k) % 16).not.toBe(14);
-      }
-    }
-    expect(triplets).toBeGreaterThan(0);
-    const eighthsAvailable = 64 * 8;
-    expect(taken.size).toBeLessThan(eighthsAvailable * 0.7); // it breathes
-    expect(taken.size).toBeGreaterThan(eighthsAvailable * 0.2);
-  });
-
-  it('melody: the same notes on every run and the same tune at any tempo; it repeats every 8 bars and varies every second cycle', () => {
+  it('riff: the same notes on every run and at any tempo; it repeats every 8 bars and varies every second cycle', () => {
     const bar = 240 / bpm;
     const make = (b: number, bars: number) => {
-      const g = buildBeatSchedule(b, [0.2], [], WINDOW, bars * (240 / b));
-      return melodyOf(buildSpookyLayer(b, g, bars * (240 / b))).map((n) => n.midi);
+      const length = 0.2 + bars * (240 / b);
+      const g = buildBeatSchedule(b, [0.2], [], WINDOW, length);
+      return riffOf(buildSpookyLayer(b, g, length)).map((n) => n.midi);
     };
     expect(make(bpm, 24)).toEqual(make(bpm, 24));
     expect(make(bpm, 24)).toEqual(make(bpm * 1.7, 24));
-    const all = melodyOf(buildSpookyLayer(bpm, grid, 24 * bar + times(grid, 'kick')[0]));
     const first = times(grid, 'kick')[0];
+    const all = riffOf(buildSpookyLayer(bpm, grid, 24 * bar + first));
     const cycle = (c: number) => all.filter((n) => n.timeSeconds >= first + 8 * c * bar - 1e-9 && n.timeSeconds < first + 8 * (c + 1) * bar - 1e-9).map((n) => n.midi);
-    expect(cycle(0).length).toBeGreaterThan(8);
+    expect(cycle(0).length).toBe(60);
     expect(cycle(2)).toEqual(cycle(0));
     expect(cycle(1)).not.toEqual(cycle(0));
   });
 
-  it('pizz: one note on every beat, roots on beats 1 and 3, fifths on 2 and 4, all on the eighth grid', () => {
+  it('bass: eight eighths per bar on the chord root, root in the bass register on the beat and an octave up off the beat', () => {
     const layer = buildSpookyLayer(bpm, grid, TOTAL_SECONDS);
     const first = times(grid, 'kick')[0];
-    const beat = 60 / bpm;
-    const notes = pizzOf(layer);
-    const bars = Math.floor((TOTAL_SECONDS - first) / (4 * beat));
+    const eighth = 30 / bpm;
+    const notes = bassOf(layer);
+    const bars = Math.floor((TOTAL_SECONDS - first) / (8 * eighth));
     for (let n = 0; n < bars; n++) {
-      const chord = Math.floor(n / 2) % 4;
-      const root = DRONE_CHORD_ROOTS[chord];
-      for (let b = 0; b < 4; b++) {
-        const t = first + (4 * n + b) * beat;
+      const root = CHORD_ROOTS[Math.floor(n / 2) % 4];
+      for (let k = 0; k < 8; k++) {
+        const t = first + (8 * n + k) * eighth;
         const hit = notes.filter((x) => Math.abs(x.timeSeconds - t) < 1e-9);
-        expect(hit.length, `bar ${n} beat ${b}`).toBe(1);
-        expect(hit[0].midi).toBe(b % 2 === 0 ? root : root + 7);
+        expect(hit.length, `bar ${n} eighth ${k}`).toBe(1);
+        expect(hit[0].midi).toBe(k % 2 === 0 ? root : root + 12);
+        expect(hit[0].durationSeconds).toBeLessThan(eighth);
       }
-    }
-    for (const n of notes) {
-      const k = (n.timeSeconds - first) / (beat / 2);
-      expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-6);
-      const root = DRONE_CHORD_ROOTS[n.chord];
-      expect([root, root + 7, root - 5]).toContain(n.midi); // root, fifth, or the fifth below
     }
   });
 
-  it('Spooky keeps the drum grid untouched after adding melody and pizz', () => {
+  it('Spooky keeps the drum grid untouched after adding the layer, and hi-hats sit on every eighth', () => {
     const styled = buildStyledSchedule('spooky', bpm, grid, TOTAL_SECONDS);
     expect(styled.filter((e) => !isLayerEvent(e))).toEqual(grid);
-    expect(styled.some((e) => e.kind === 'melody')).toBe(true);
-    expect(styled.some((e) => e.kind === 'pizz')).toBe(true);
+    for (const kind of ['riff', 'bass', 'stab', 'chord', 'crash']) expect(styled.some((e) => e.kind === kind)).toBe(true);
+    const hats = times(grid, 'hihat');
+    hats.slice(1).forEach((t, i) => expect(t - hats[i]).toBeCloseTo(30 / bpm, 6));
   });
 });

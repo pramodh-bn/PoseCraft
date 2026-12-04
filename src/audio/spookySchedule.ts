@@ -1,7 +1,10 @@
-// Spooky beat layer schedule (Requirement 44, task 9.2). Pure and deterministic: no Web Audio,
-// no DOM, no network, no random input. The tempo is always the Working_BPM passed in.
-// The drum grid (kick, clap, hi-hat) comes unchanged from `buildBeatSchedule`, so both beat
-// styles share one grid. This module only adds the drone chord and bell events on top of it.
+// Spooky beat layer schedule (Requirement 44, task 9.2): an original gothic rock-organ piece in D minor.
+// Pure and deterministic: no Web Audio, no DOM, no network, no random input. The tempo is always the
+// Working_BPM passed in. The drum grid (kick, clap, hi-hat) comes unchanged from `buildBeatSchedule`,
+// so both beat styles share one grid. This module only adds the organ, bass and crash events on top.
+//
+// Everything here is original. The chord pattern and the riff below are not taken from any existing
+// piece: the chords are a plain four-chord cycle and the riff is generated from a fixed seed.
 import type { BeatEvent } from './beatSchedule';
 import { mulberry32 } from './seededRandom';
 
@@ -11,38 +14,52 @@ export type BeatStyle = 'spooky' | 'classic';
 export type ChordIndex = 0 | 1 | 2 | 3;
 
 export type LayerEvent =
+  /** Sustained organ chord, held for `durationSeconds` (2 bars). */
   | { timeSeconds: number; kind: 'chord'; chord: ChordIndex; durationSeconds: number }
-  | { timeSeconds: number; kind: 'bell'; chord: ChordIndex }
-  /** Music-box note. `velocity` is 0 to 1. */
-  | { timeSeconds: number; kind: 'melody'; chord: ChordIndex; midi: number; velocity: number }
-  /** Pizzicato bass note on a chord root or fifth. `velocity` is 0 to 1. */
-  | { timeSeconds: number; kind: 'pizz'; chord: ChordIndex; midi: number; velocity: number };
+  /** Short organ chord stab on a bar start, held for `durationSeconds` (one beat). */
+  | { timeSeconds: number; kind: 'stab'; chord: ChordIndex; durationSeconds: number }
+  /** Organ riff note. `velocity` is 0 to 1. */
+  | { timeSeconds: number; kind: 'riff'; chord: ChordIndex; midi: number; velocity: number; durationSeconds: number }
+  /** Pumping bass note (organ pedal and synth bass). `velocity` is 0 to 1. */
+  | { timeSeconds: number; kind: 'bass'; chord: ChordIndex; midi: number; velocity: number; durationSeconds: number }
+  /** Crash cymbal at a phrase start. */
+  | { timeSeconds: number; kind: 'crash'; chord: ChordIndex };
 
 /** Anything the Spooky player schedules: the shared drum grid plus the layer. */
 export type StyledEvent = BeatEvent | LayerEvent;
 
 /**
- * Drone_Chord_Pattern (Open Question 19): A minor, D minor, A minor, E minor. Each value is the
- * root as a MIDI note (45 is A2, 110 Hz). Every chord is a minor triad: root, +3, +7 semitones.
+ * Chord_Pattern (original, 2 bars per chord, 8 bars per cycle), in D harmonic minor:
+ *   Dm (D F A) | Bb (Bb D F) | Gm (G Bb D) | A (A C# E, the dominant of D minor, major).
+ * Each value is the chord root as a MIDI note in the bass register (38 is D2, 73.4 Hz).
  */
-export const DRONE_CHORD_ROOTS: readonly [number, number, number, number] = [45, 50, 45, 52];
-export const MINOR_TRIAD: readonly [number, number, number] = [0, 3, 7];
+export const CHORD_ROOTS: readonly [number, number, number, number] = [38, 34, 43, 45];
+/** Semitones above the root of the three chord tones, per chord: Dm, Bb, Gm minor or major, A major. */
+export const CHORD_INTERVALS: readonly (readonly [number, number, number])[] = [
+  [0, 3, 7],
+  [0, 4, 7],
+  [0, 3, 7],
+  [0, 4, 7],
+];
 /** Beats per bar. The grid is 4 beats to the bar (clap on beats 2 and 4). */
 export const BEATS_PER_BAR = 4;
+/** Bars per chord and per phrase. */
+export const BARS_PER_PHRASE = 2;
 
 export function midiToHz(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
-/** Chord tones of one chord: root, third, fifth as MIDI notes. */
+/** Chord tones of one chord as MIDI notes: root, third, fifth, two octaves above the bass root (the organ chord register). */
 export function chordMidi(chord: ChordIndex): [number, number, number] {
-  const root = DRONE_CHORD_ROOTS[chord];
-  return [root + MINOR_TRIAD[0], root + MINOR_TRIAD[1], root + MINOR_TRIAD[2]];
+  const root = CHORD_ROOTS[chord] + 24;
+  const iv = CHORD_INTERVALS[chord];
+  return [root + iv[0], root + iv[1], root + iv[2]];
 }
 
-/** The MIDI note of the chord root, which is the drone root and the bell root two octaves down. */
+/** The MIDI note of the chord root in the bass register. */
 export function chordRootMidi(chord: ChordIndex): number {
-  return DRONE_CHORD_ROOTS[chord];
+  return CHORD_ROOTS[chord];
 }
 
 function firstKick(grid: BeatEvent[]): number | null {
@@ -68,126 +85,133 @@ export function bpmFromGrid(grid: BeatEvent[]): number | null {
   return gap > 0 && Number.isFinite(gap) ? 60 / gap : null;
 }
 
-/** Fixed seed of the music-box melody. The same seed gives the same notes on every run (44.16). */
-export const MELODY_SEED = 0x2b0c5eed;
-/** A harmonic minor as pitch classes (0 is C): A B C D E F G#. */
-export const SCALE_PITCH_CLASSES: readonly number[] = [9, 11, 0, 2, 4, 5, 8];
-/** The music box plays between C5 (72) and A6 (93). */
-const MELODY_LOW = 72;
-const MELODY_HIGH = 93;
+/** Fixed seed of the organ riff. The same seed gives the same notes on every run (44.16). */
+export const RIFF_SEED = 0x0b5e55ed;
+/** D harmonic minor as pitch classes (0 is C): D E F G A Bb C#. */
+export const SCALE_PITCH_CLASSES: readonly number[] = [2, 4, 5, 7, 9, 10, 1];
+/** The riff plays between D4 (62) and E6 (88): middle and upper register. */
+export const RIFF_LOW = 62;
+export const RIFF_HIGH = 88;
+/** Anchors that start a drop sit at or above this note (D5), so the octave drop stays above RIFF_LOW. */
+const RIFF_HIGH_ANCHOR = 74;
 const SCALE_NOTES: readonly number[] = (() => {
   const notes: number[] = [];
-  for (let m = MELODY_LOW; m <= MELODY_HIGH; m++) if (SCALE_PITCH_CLASSES.includes(m % 12)) notes.push(m);
+  for (let m = RIFF_LOW; m <= RIFF_HIGH; m++) if (SCALE_PITCH_CLASSES.includes(m % 12)) notes.push(m);
   return notes;
 })();
-/**
- * Pitch classes the melody lands on at strong beats, per chord (Am, Dm, Am, Em). Em has no G here:
- * G natural is not in A harmonic minor, so the melody lands on E and B only.
- */
-export const MELODY_CHORD_PITCH_CLASSES: readonly (readonly number[])[] = [
-  [9, 0, 4],
+/** Pitch classes of the chord tones per chord (Dm, Bb, Gm, A). The riff anchors land on these. */
+export const RIFF_CHORD_PITCH_CLASSES: readonly (readonly number[])[] = [
   [2, 5, 9],
-  [9, 0, 4],
-  [4, 11],
+  [10, 2, 5],
+  [7, 10, 2],
+  [9, 1, 4],
 ];
-/** Eighth notes in one 2-bar phrase. Eighth 0 and 4 of each bar are the strong beats (beats 1 and 3). */
+
+/** Eighth notes in one 2-bar phrase. */
 const EIGHTHS_PER_PHRASE = 16;
 
+type Role = 'high' | 'anchor' | 'leap' | 'drop' | 'step';
 /**
- * Music-box melody. One phrase is 2 bars and sits on one chord. Eight bars (four phrases, the whole
- * chord cycle) are generated from one seed, and the seed alternates between two values every cycle,
- * so the tune comes back after 8 bars and varies after 16. Strong beats land on chord tones,
- * other eighths move by scale step, a triplet sometimes replaces two eighths on beat 2 or 4, the
- * second half of bar 2 breathes (eighth 14 is always a rest) and eighth 15 may be a pickup.
+ * One phrase of the riff, on the sixteenth grid: [start in eighths, length in eighths, role, velocity].
+ * 'high' and 'anchor' are chord tones (high is D5 or above), 'leap' is a scale tone at least a fifth
+ * away, 'drop' is the previous note one octave down, 'step' moves down one scale step. Positions
+ * 14 to 15.5 are the turn: upper neighbour, note, lower neighbour, note.
  */
-function buildMelody(first: number, bar: number, totalLengthSeconds: number): LayerEvent[] {
+const RIFF_TEMPLATE: readonly (readonly [number, number, Role, number])[] = [
+  [0, 1.5, 'high', 1],
+  [2, 0.5, 'drop', 0.85],
+  [3, 1, 'leap', 0.8],
+  [4, 1.5, 'anchor', 0.95],
+  [6, 0.5, 'leap', 0.75],
+  [7, 0.5, 'step', 0.7],
+  [8, 2, 'high', 1],
+  [10, 1, 'drop', 0.85],
+  [11, 0.5, 'leap', 0.75],
+  [12, 1, 'high', 0.95],
+  [13, 0.5, 'drop', 0.85],
+];
+
+/**
+ * Organ riff. One phrase is 2 bars and sits on one chord. Eight bars (four phrases, the whole chord
+ * cycle) come from one seed, and the seed alternates between two values every cycle, so the riff
+ * comes back after 8 bars and varies after 16. Wide leaps, octave drops and the turn at the end
+ * of the phrase (the leading tone C# next to D gives the menacing step) come from RIFF_TEMPLATE.
+ */
+function buildRiff(first: number, bar: number, totalLengthSeconds: number): LayerEvent[] {
   const eighth = bar / 8;
   const out: LayerEvent[] = [];
-  let rng = mulberry32(MELODY_SEED);
-  let prev = SCALE_NOTES.indexOf(81);
-  const clamp = (i: number) => Math.max(0, Math.min(SCALE_NOTES.length - 1, i));
+  let rng = mulberry32(RIFF_SEED);
+  let prev = 74;
   for (let p = 0; ; p++) {
-    const start = first + p * 2 * bar;
+    const start = first + p * BARS_PER_PHRASE * bar;
     if (start >= totalLengthSeconds) break;
     const chord = (p % 4) as ChordIndex;
     if (chord === 0) {
-      rng = mulberry32(MELODY_SEED + (Math.floor(p / 4) % 2));
-      prev = SCALE_NOTES.indexOf(81);
+      rng = mulberry32(RIFF_SEED + (Math.floor(p / 4) % 2));
+      prev = 74;
     }
-    const pcs = MELODY_CHORD_PITCH_CLASSES[chord];
-    const push = (i: number, offsetEighths: number, velocity: number) => {
-      out.push({ timeSeconds: start + (i + offsetEighths) * eighth, kind: 'melody', chord, midi: SCALE_NOTES[prev], velocity });
+    const pcs = RIFF_CHORD_PITCH_CLASSES[chord];
+    const push = (at: number, length: number, midi: number, velocity: number) => {
+      out.push({ timeSeconds: start + at * eighth, kind: 'riff', chord, midi, velocity, durationSeconds: length * eighth * 0.92 });
     };
-    let i = 0;
-    while (i < EIGHTHS_PER_PHRASE) {
-      const strong = i % 8 === 0 || i % 8 === 4;
-      if (strong) {
-        if (i === 0 || rng() < 0.8) {
-          // Nearest chord tones to the last note, mostly the nearest.
-          const tones: number[] = [];
-          SCALE_NOTES.forEach((m, k) => { if (pcs.includes(m % 12)) tones.push(k); });
-          tones.sort((a, b) => Math.abs(a - prev) - Math.abs(b - prev) || a - b);
-          prev = tones[Math.floor(rng() * rng() * Math.min(3, tones.length))];
-          push(i, 0, i === 0 ? 1 : 0.85);
-        }
-        i++;
-        continue;
+    const pick = (candidates: number[], far: number): number => {
+      const wide = candidates.filter((m) => Math.abs(m - prev) >= far && Math.abs(m - prev) <= 19);
+      const pool = wide.length > 0 ? wide : candidates.filter((m) => m !== prev);
+      return pool[Math.floor(rng() * pool.length)];
+    };
+    for (const [at, length, role, velocity] of RIFF_TEMPLATE) {
+      let midi: number;
+      if (role === 'drop') midi = prev - 12;
+      else if (role === 'step') midi = SCALE_NOTES[Math.max(0, SCALE_NOTES.indexOf(prev) - 1)];
+      else if (role === 'leap') midi = pick(SCALE_NOTES.slice(), 7);
+      else {
+        const tones = SCALE_NOTES.filter((m) => pcs.includes(m % 12) && (role !== 'high' || m >= RIFF_HIGH_ANCHOR));
+        midi = pick(tones, 5);
       }
-      if (i === 14) { i++; continue; } // the breath before the next phrase
-      if ((i === 2 || i === 6 || i === 10) && rng() < 0.15) {
-        const dir = rng() < 0.5 ? -1 : 1;
-        for (let k = 0; k < 3; k++) {
-          prev = clamp(prev + dir);
-          push(i, (2 * k) / 3, 0.5);
-        }
-        i += 2;
-        continue;
-      }
-      if (rng() < (i === 15 ? 0.3 : 0.5)) {
-        const steps = [-2, -1, -1, 1, 1, 2];
-        prev = clamp(prev + steps[Math.floor(rng() * steps.length)]);
-        push(i, 0, 0.65);
-      }
-      i++;
+      prev = midi;
+      push(at, length, midi, velocity);
     }
+    // The turn on the last four sixteenths.
+    const i = Math.max(1, Math.min(SCALE_NOTES.length - 2, SCALE_NOTES.indexOf(prev)));
+    const turn = [SCALE_NOTES[i + 1], SCALE_NOTES[i], SCALE_NOTES[i - 1], SCALE_NOTES[i]];
+    turn.forEach((m, k) => push(14 + k * 0.5, 0.5, m, k === 0 ? 0.9 : 0.8));
   }
   return out.filter((e) => e.timeSeconds < totalLengthSeconds);
 }
 
 /**
- * Pizzicato bass: one note on each beat, chord root on beats 1 and 3, chord fifth on beats 2 and 4.
- * Every second bar of a chord adds a quiet fifth below the root on the "and" of beat 4, which gives
- * the bounce. All notes are on the eighth-note grid.
+ * Pumping bass: eight eighth notes per bar on the chord root, the root in the bass register on every
+ * on-beat eighth and the root one octave up on every off-beat eighth.
  */
-function buildPizz(first: number, bar: number, totalLengthSeconds: number): LayerEvent[] {
-  const beat = bar / 4;
+function buildBass(first: number, bar: number, totalLengthSeconds: number): LayerEvent[] {
+  const eighth = bar / 8;
   const out: LayerEvent[] = [];
   for (let n = 0; ; n++) {
     const start = first + n * bar;
     if (start >= totalLengthSeconds) break;
-    const chord = (Math.floor(n / 2) % 4) as ChordIndex;
-    const root = DRONE_CHORD_ROOTS[chord];
-    const notes: [number, number, number][] = [
-      [0, root, 1], [1, root + 7, 0.7], [2, root, 0.85], [3, root + 7, 0.7],
-    ];
-    if (n % 2 === 1) notes.push([3.5, root - 5, 0.55]);
-    for (const [b, midi, velocity] of notes) {
-      const t = start + b * beat;
-      if (t < totalLengthSeconds) out.push({ timeSeconds: t, kind: 'pizz', chord, midi, velocity });
+    const chord = (Math.floor(n / BARS_PER_PHRASE) % 4) as ChordIndex;
+    const root = CHORD_ROOTS[chord];
+    for (let k = 0; k < 8; k++) {
+      const t = start + k * eighth;
+      if (t >= totalLengthSeconds) break;
+      const low = k % 2 === 0;
+      out.push({
+        timeSeconds: t, kind: 'bass', chord, midi: low ? root : root + 12, velocity: low ? 1 : 0.7, durationSeconds: eighth * 0.85,
+      });
     }
   }
   return out;
 }
 
-const KIND_RANK: Record<LayerEvent['kind'], number> = { chord: 0, bell: 1, pizz: 2, melody: 3 };
+const KIND_RANK: Record<LayerEvent['kind'], number> = { chord: 0, crash: 1, stab: 2, bass: 3, riff: 4 };
 
 /**
- * Pad, bell, pizzicato and music-box events for the Spooky beat.
+ * Organ, bass and crash events for the Spooky beat.
  * `first` is the time of the first kick of `gridEvents`, `bar = 4 * 60 / workingBpm`. Bar n starts
- * at `first + n * bar`. A chord (pad) event sits at every even bar (chord index floor(n / 2) % 4,
- * held for 2 bars). A bell event sits at every bar with n % 4 === 0, on the chord current at that
- * bar. Pizzicato and melody are described above. All come from the Working_BPM alone and a fixed seed.
- * Events at or after `totalLengthSeconds` are dropped. Sorted by time, then chord, bell, pizz, melody.
+ * at `first + n * bar`. A sustained chord and a crash sit at every even bar (chord index
+ * floor(n / 2) % 4, held for 2 bars). A chord stab sits at every bar start, held for one beat. The
+ * bass and the riff are described above. All come from the Working_BPM alone and a fixed seed.
+ * Events at or after `totalLengthSeconds` are dropped. Sorted by time, then chord, crash, stab, bass, riff.
  */
 export function buildSpookyLayer(
   workingBpm: number,
@@ -198,17 +222,20 @@ export function buildSpookyLayer(
   if (!Number.isFinite(totalLengthSeconds) || totalLengthSeconds <= 0) return [];
   const first = firstKick(gridEvents);
   if (first === null) return [];
-  const bar = (BEATS_PER_BAR * 60) / workingBpm;
+  const beat = 60 / workingBpm;
+  const bar = BEATS_PER_BAR * beat;
   const out: LayerEvent[] = [];
   for (let n = 0; ; n++) {
     const t = first + n * bar;
     if (t >= totalLengthSeconds) break;
-    if (n % 2 !== 0) continue;
-    const chord = (Math.floor(n / 2) % 4) as ChordIndex;
-    out.push({ timeSeconds: t, kind: 'chord', chord, durationSeconds: 2 * bar });
-    if (n % 4 === 0) out.push({ timeSeconds: t, kind: 'bell', chord });
+    const chord = (Math.floor(n / BARS_PER_PHRASE) % 4) as ChordIndex;
+    out.push({ timeSeconds: t, kind: 'stab', chord, durationSeconds: beat });
+    if (n % BARS_PER_PHRASE === 0) {
+      out.push({ timeSeconds: t, kind: 'chord', chord, durationSeconds: BARS_PER_PHRASE * bar });
+      out.push({ timeSeconds: t, kind: 'crash', chord });
+    }
   }
-  out.push(...buildPizz(first, bar, totalLengthSeconds), ...buildMelody(first, bar, totalLengthSeconds));
+  out.push(...buildBass(first, bar, totalLengthSeconds), ...buildRiff(first, bar, totalLengthSeconds));
   return out
     .map((e, k) => ({ e, k }))
     .sort((a, b) => a.e.timeSeconds - b.e.timeSeconds || KIND_RANK[a.e.kind] - KIND_RANK[b.e.kind] || a.k - b.k)
@@ -239,5 +266,5 @@ export function buildStyledSchedule(
 
 /** True for the Spooky-only events. */
 export function isLayerEvent(e: StyledEvent): e is LayerEvent {
-  return e.kind === 'chord' || e.kind === 'bell' || e.kind === 'melody' || e.kind === 'pizz';
+  return e.kind === 'chord' || e.kind === 'stab' || e.kind === 'riff' || e.kind === 'bass' || e.kind === 'crash';
 }

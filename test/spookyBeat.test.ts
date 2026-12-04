@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   COMPRESSOR_LATENCY_SECONDS,
+  ORGAN_STOPS,
   REVERB_SECONDS,
   SPOOKY_PEAK_CEILING,
   createLimiterCurve,
@@ -47,9 +48,21 @@ describe('limiter curve', () => {
 });
 
 describe('Spooky sources', () => {
-  it('has the 1.5 s reverb tail and the 6 ms compressor look-ahead', () => {
-    expect(REVERB_SECONDS).toBe(1.5);
+  it('has a cathedral reverb tail of 3 to 4 s and the 6 ms compressor look-ahead', () => {
+    expect(REVERB_SECONDS).toBeGreaterThanOrEqual(3);
+    expect(REVERB_SECONDS).toBeLessThanOrEqual(4);
     expect(COMPRESSOR_LATENCY_SECONDS).toBeCloseTo(0.006, 6);
+  });
+
+  it('organ stops: 16, 8, 4 and 2 foot at 0.5, 1, 2 and 4 times the fundamental, plus a mixture', () => {
+    const byName = new Map(ORGAN_STOPS.map((s) => [s.name, s.ratio]));
+    expect(byName.get("16'")).toBe(0.5);
+    expect(byName.get("8'")).toBe(1);
+    expect(byName.get("4'")).toBe(2);
+    expect(byName.get("2'")).toBe(4);
+    expect(ORGAN_STOPS.filter((s) => s.name.startsWith('mixture')).length).toBeGreaterThanOrEqual(2);
+    // The additive wave runs at half the note frequency, so every stop must be a whole harmonic of it.
+    for (const s of ORGAN_STOPS) expect(Number.isInteger(s.ratio * 2)).toBe(true);
   });
 
   it('uses no Math.random, no network and no audio file', () => {

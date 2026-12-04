@@ -14,13 +14,14 @@ import {
 } from './spookySchedule';
 import {
   createSpookyRig,
-  spookyBell,
+  spookyBass,
   spookyChord,
-  spookyClap,
+  spookyCrash,
   spookyHihat,
   spookyKick,
-  spookyMusicBox,
-  spookyPizz,
+  spookyRiff,
+  spookySnare,
+  spookyStab,
   type SpookyRig,
 } from './spookyVoices';
 
@@ -99,18 +100,18 @@ function hihat(ctx: BaseAudioContext, when: number, out: AudioNode, noise: Audio
   src.start(when, 0, 0.05);
 }
 
-/** What the Spooky voices need: the rig they play into and the beat length (60 / Working_BPM). */
+/** What the Spooky voices need: the rig they play into. */
 export interface SpookyVoiceSet {
   rig: SpookyRig;
-  beatSeconds: number;
 }
 
-/** Plays a pad, bell, music-box or pizzicato event of the Spooky layer. */
+/** Plays a chord, stab, riff, bass or crash event of the Spooky layer. */
 function scheduleLayer(ctx: BaseAudioContext, e: LayerEvent, when: number, spooky: SpookyVoiceSet, remaining?: number): void {
   if (e.kind === 'chord') spookyChord(ctx, when, spooky.rig, e.chord, remaining ?? e.durationSeconds);
-  else if (e.kind === 'bell') spookyBell(ctx, when, spooky.rig, e.chord);
-  else if (e.kind === 'melody') spookyMusicBox(ctx, when, spooky.rig, e.midi, e.velocity);
-  else spookyPizz(ctx, when, spooky.rig, e.midi, e.velocity);
+  else if (e.kind === 'stab') spookyStab(ctx, when, spooky.rig, e.chord, e.durationSeconds);
+  else if (e.kind === 'riff') spookyRiff(ctx, when, spooky.rig, e.midi, e.velocity, e.durationSeconds);
+  else if (e.kind === 'bass') spookyBass(ctx, when, spooky.rig, e.midi, e.velocity, e.durationSeconds);
+  else spookyCrash(ctx, when, spooky.rig);
 }
 
 /** Level of the Spooky final bus gain. The shaper already keeps the peak under 0.891. */
@@ -132,7 +133,7 @@ export function scheduleDrum(
     // Spooky voices go through the rig (reverb, compressor, limiter), which feeds the destination.
     if (kind === 'kick') spookyKick(ctx, when, spooky.rig, false);
     else if (kind === 'accent-kick') spookyKick(ctx, when, spooky.rig, true);
-    else if (kind === 'clap') spookyClap(ctx, when, spooky.rig, spooky.beatSeconds);
+    else if (kind === 'clap') spookySnare(ctx, when, spooky.rig);
     else spookyHihat(ctx, when, spooky.rig);
     return;
   }
@@ -151,7 +152,7 @@ export interface RenderedBeat {
  * Schedules a whole schedule at once: an event at output time t sounds at `offsetSeconds + t`
  * on the context clock. For offline rendering. Call `startRendering()` after.
  *
- * `style` is 'classic' (default, the original sound) or 'spooky'. Spooky adds the pad, bell, music-box and pizzicato
+ * `style` is 'classic' (default, the original sound) or 'spooky'. Spooky adds the organ, bass and crash
  * layer built from the grid; `workingBpm` is read back from the grid kicks when not given.
  * `layer` replaces the generated layer (the timing test passes [] to measure one drum alone).
  */
@@ -168,7 +169,7 @@ export function renderBeatSchedule(
     const bpm = workingBpm ?? bpmFromGrid(schedule);
     if (bpm === null || !Number.isFinite(bpm) || bpm <= 0) throw new Error('The Spooky beat needs a Working_BPM.');
     const rig = createSpookyRig(ctx, destination, SPOOKY_BUS_LEVEL);
-    const voices: SpookyVoiceSet = { rig, beatSeconds: 60 / bpm };
+    const voices: SpookyVoiceSet = { rig };
     const noise = rig.noise;
     const total = schedule.length > 0 ? schedule[schedule.length - 1].timeSeconds + 1e-6 : 0;
     const events: StyledEvent[] = layer
@@ -199,7 +200,7 @@ export interface GeneratedBeatOptions {
   onError?: (message: string) => void;
   /** Where the beat goes. Default: `ctx.destination`. */
   destination?: AudioNode;
-  /** Beat style. Default 'classic', the original sound. 'spooky' adds the music box, pizzicato, pad, bell and reverb voices. */
+  /** Beat style. Default 'classic', the original sound. 'spooky' adds the pipe organ, pumping bass, rock drums and cathedral reverb. */
   style?: BeatStyle;
   /** Working_BPM of the schedule. Read back from the grid kicks when not given. Spooky only. */
   workingBpm?: number;
@@ -288,8 +289,8 @@ export function startGeneratedBeat(
     return g;
   };
 
-  // Silences the old bus in 10 ms. For Spooky this also silences the drone, the reverb tail and the
-  // clap repeat, because they all sit before the final gain. The rig is then disposed.
+  // Silences the old bus in 10 ms. For Spooky this also silences the organ, the reverb tail and the
+  // crash, because they all sit before the final gain. The rig is then disposed.
   const dropBus = (old: GainNode) => {
     const oldRig = rig;
     const cleanup = () => {
@@ -316,7 +317,7 @@ export function startGeneratedBeat(
       if (!isLayerEvent(e) || e.kind !== 'chord') continue;
       const remaining = e.timeSeconds + e.durationSeconds - outputSeconds;
       if (e.timeSeconds < outputSeconds - 1e-9 && remaining > 0.05) {
-        scheduleLayer(ctx, e, ctx.currentTime, { rig, beatSeconds: 60 / bpm }, remaining);
+        scheduleLayer(ctx, e, ctx.currentTime, { rig }, remaining);
       }
       return;
     }
@@ -343,7 +344,7 @@ export function startGeneratedBeat(
         cursor = e.timeSeconds;
         if (when < now - MAX_LATE_SECONDS) continue; // too late to be in time
         if (rig && bpm !== null) {
-          const voices: SpookyVoiceSet = { rig, beatSeconds: 60 / bpm };
+          const voices: SpookyVoiceSet = { rig };
           if (isLayerEvent(e)) scheduleLayer(ctx, e, Math.max(when, now), voices);
           else scheduleDrum(ctx, e.kind, Math.max(when, now), bus, noise, voices);
         } else if (!isLayerEvent(e)) {
@@ -377,7 +378,7 @@ export function startGeneratedBeat(
         next = firstIndexAfter(events, cursor);
         return;
       }
-      // Spooky: a new Working_BPM moves the bars, so the drone restarts in phase at the current position.
+      // Spooky: a new Working_BPM moves the bars, so the organ restarts in phase at the current position.
       bpm = newBpm ?? bpmFromGrid(newSchedule);
       if (bpm === null) return;
       events = styled(newSchedule, bpm);

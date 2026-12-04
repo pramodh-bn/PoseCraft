@@ -37,22 +37,27 @@ export function detectOnsets(data: Float32Array, sampleRate: number): { onsets: 
 }
 
 /**
- * Onset near each scheduled time: the first sample above 5 percent of the local peak in the window
- * from 5 ms before to 80 ms after it. NaN when the window is silent. For the Spooky render, where
- * the clap repeat and the reverb tail make the global onset search ambiguous.
+ * Onset near each scheduled time. The long Spooky reverb leaves a tail of the earlier hits under every
+ * attack, so the threshold is the larger of 5 percent of the local peak and 1.5 times the quiet level
+ * just before the attack (the highest sample from 20 ms to 3 ms before the scheduled time). The first
+ * sample above it, from 3 ms before to 80 ms after the scheduled time, is the onset. NaN when the
+ * window is silent.
  */
 export function detectOnsetsAt(data: Float32Array, sampleRate: number, times: number[]): number[] {
   return times.map((s) => {
-    const from = Math.max(0, Math.floor((s - 0.005) * sampleRate));
+    const quietFrom = Math.max(0, Math.floor((s - 0.02) * sampleRate));
+    const from = Math.max(0, Math.floor((s - 0.003) * sampleRate));
     const to = Math.min(data.length, Math.ceil((s + 0.08) * sampleRate));
+    let quiet = 0;
+    for (let i = quietFrom; i < from; i++) quiet = Math.max(quiet, Math.abs(data[i]));
     let peak = 0;
     for (let i = from; i < to; i++) peak = Math.max(peak, Math.abs(data[i]));
     if (peak === 0) return NaN;
-    for (let i = from; i < to; i++) if (Math.abs(data[i]) > peak * ONSET_LEVEL) return i / sampleRate;
+    const level = Math.max(peak * ONSET_LEVEL, quiet * 1.5);
+    for (let i = from; i < to; i++) if (Math.abs(data[i]) > level) return i / sampleRate;
     return NaN;
   });
 }
-
 export interface FullRender {
   /** Peak of |sample| over both channels, from the float data. */
   peak: number;
@@ -164,7 +169,7 @@ async function render(
 
 
 /**
- * Renders each given music-box or pizzicato event alone (moved to 0.3 s) through the real Spooky
+ * Renders each given Spooky layer event alone (moved to 0.3 s) through the real Spooky
  * voices and returns the onset error in seconds (found minus scheduled), NaN when silent. Alone,
  * so that the ring of the previous note and the reverb tail cannot hide the attack.
  */

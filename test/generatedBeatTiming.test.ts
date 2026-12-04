@@ -22,7 +22,7 @@ import scheduleSource from '../src/audio/beatSchedule.ts?raw';
 import spookyScheduleSource from '../src/audio/spookySchedule.ts?raw';
 import spookyVoicesSource from '../src/audio/spookyVoices.ts?raw';
 import seededRandomSource from '../src/audio/seededRandom.ts?raw';
-import { buildSpookyLayer } from '../src/audio/spookySchedule';
+import { buildSpookyLayer, type LayerEvent } from '../src/audio/spookySchedule';
 import sampleA from '../public/samples/a.json?raw';
 import sampleB from '../public/samples/b.json?raw';
 
@@ -267,7 +267,7 @@ describe.skipIf(!browserPath)('generated beat rendered in an OfflineAudioContext
         sampleWorkingBpm, sampleBeatsA, sampleBeatsB, { startSeconds: 4, endSeconds: 5 }, 4 * bar,
       );
       const first = schedule.find((e) => e.kind === 'kick')!.timeSeconds;
-      const stopAt = first + 1.5 * bar; // the middle of bar 2, while drone, bell, reverb and repeat are sounding
+      const stopAt = first + 1.5 * bar; // the middle of bar 2, while organ, bass, reverb and snare tail are sounding
       const result = await renderFullInPage(schedule, 4 * bar + 3, style, sampleWorkingBpm, {
         stopAt,
         silentFrom: stopAt + SILENCE_AFTER_STOP_SECONDS,
@@ -288,14 +288,17 @@ describe.skipIf(!browserPath)('generated beat rendered in an OfflineAudioContext
     expect(result.peak).toBeLessThanOrEqual(BEAT_PEAK_LIMIT);
   }, 150000);
 
-  it.each([['sample pair', 0], ['120 BPM', 120]])('Spooky music-box and pizzicato attacks land within 1 ms of their scheduled time (%s)', async (_label, fixed) => {
+  it.each([['sample pair', 0], ['120 BPM', 120]])('Spooky organ, bass, stab, chord and crash attacks land within 1 ms of their scheduled time (%s)', async (_label, fixed) => {
     const b = fixed || sampleWorkingBpm;
     const schedule = buildBeatSchedule(b, [0.2], [], { startSeconds: 4, endSeconds: 5 }, LENGTH_SECONDS);
-    const layer = buildSpookyLayer(b, schedule, LENGTH_SECONDS).filter((e) => e.kind === 'melody' || e.kind === 'pizz');
-    expect(layer.some((e) => e.kind === 'melody')).toBe(true);
-    expect(layer.some((e) => e.kind === 'pizz')).toBe(true);
-    const step = Math.max(1, Math.floor(layer.length / 24));
-    const probe = layer.filter((_, i) => i % step === 0);
+    const layer = buildSpookyLayer(b, schedule, LENGTH_SECONDS);
+    const probe: LayerEvent[] = [];
+    for (const kind of ['riff', 'bass', 'stab', 'chord', 'crash'] as const) {
+      const ofKind = layer.filter((e) => e.kind === kind);
+      expect(ofKind.length, `${kind} events`).toBeGreaterThan(0);
+      const step = Math.max(1, Math.floor(ofKind.length / 5));
+      probe.push(...ofKind.filter((_, i) => i % step === 0));
+    }
     const { errors, peaks } = await page.evaluate(
       (events, bpm) => (window as unknown as { __beatPage: BeatPageApi }).__beatPage.probeLayerOnsets(events, bpm),
       probe,
@@ -309,6 +312,7 @@ describe.skipIf(!browserPath)('generated beat rendered in an OfflineAudioContext
       expect(peaks[i]).toBeLessThanOrEqual(BEAT_PEAK_LIMIT);
     });
   }, 40000);
+
   it('Classic voices are unchanged: the render matches the fingerprint taken before task 9.2', async () => {
     const got = await page.evaluate(
       () => (window as unknown as { __beatPage: BeatPageApi }).__beatPage.classicFingerprint(),
