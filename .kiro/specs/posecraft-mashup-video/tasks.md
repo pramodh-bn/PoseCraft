@@ -610,7 +610,7 @@ Rules that apply to every stage:
     - The orchestrator commits the report and the image to the release branch. The spike code stays on `spike/rtmw`
     - _Requirements: 4.1, 42.1_
 
-- [ ] 9. Final release changes (Requirements 44 to 50, Dec 3)
+- [x] 9. Final release changes (Requirements 44 to 50, Dec 3)
   - Group ownership follows the design section "Final release changes": tasks 9.1 to 9.5 each own their files and run in parallel. Task 9.6 is the only task that edits `src/ui/blendPage.ts`, `src/ui/audioPanel.ts`, the UI of `src/ui/sharePanel.ts`, `src/main.ts`, `index.html` and `src/styles.css`.
   - Cut order for tonight: drop the trimming in 9.4 first, then 9.5. Keep 9.1 and 9.2.
   - No task changes a Pose_Frame, Blender output, Tempo_Estimate, Working_BPM, Speed_Scale or Cut_Point_Search result. No task adds a network call that carries video, audio or landmark data, and no task adds a hard-coded BPM or a copyrighted sound.
@@ -635,6 +635,7 @@ Rules that apply to every stage:
     - Edit `src/share/recorder.ts`: add the `window` option (length and verification length from the window, `restartPlayback(startSeconds)` called after the `MediaRecorder` starts, old behaviour kept without a window) and the `captureFps` option
     - Edit the logic of `src/ui/sharePanel.ts` only as far as these new host members and the shared `startRecording(window, container)` need. The markup and wiring changes belong to task 9.6
     - Write tests in `test/recordWindow.test.ts`, `test/captureRate.test.ts` and the recorder tests: output of at most 20 s, cut near the start, cut near the end, exactly 20 s, from-here window and `tooShort`, gradient string on fixed inputs, first working capture rate wins and `null` when none works, fake `MediaRecorder` and clock check that `restartPlayback` gets the window start and the stop timer equals the window length. Existing recorder tests stay unchanged
+    - Fix (unplayable recording): a recording the browser cannot open (load error, timeout, no or non-finite duration, `videoWidth` 0, or a header-only file under 2 KB such as the ~1 KB WebM Edge made when `MediaRecorder` started slowly) counts as failed, shows a plain message and gets no download link. "Could not run" is kept only when the browser has no way to open a video at all
     - _Requirements: 45.1, 45.2, 45.5, 45.6, 45.7, 45.8, 46.2, 46.4, 49.11, 49.12, 33.2, 36.2_
 
   - [x] 9.4 Implement the GPU delegate with CPU fallback, trim window and extractor seek range (G3)
@@ -678,7 +679,7 @@ Rules that apply to every stage:
     - Commit no copyrighted music, no private footage and no owner clip
     - _Requirements: 11.1, 11.2, 11.4, 44.18, 49.19, 39.5_
 
-  - [-] 9.8 Run all checks and open the pull request into dev
+  - [x] 9.8 Run all checks and open the pull request into dev
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
