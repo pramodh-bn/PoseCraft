@@ -532,7 +532,7 @@ Rules that apply to every stage:
     - After the go-ahead only, open a pull request from `dev` into `main`. Do not merge it. The owner merges it, and the deploy workflow then publishes the Judged_App
     - _Requirements: 39.1, 6.1_
 
-  - [ ] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
+  - [~] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
     - After the owner confirms the deploy finished, open the public URL in a clean browser profile (fresh user-data directory, no extensions)
     - Check that the page loads, that the Sample_Button loads the sample pair, plays the blend and starts the Generated_Beat, and that the model file, the WebAssembly files and the sample clip files load from the same origin. Ask the owner to confirm that the beat is audible
     - Record the result in `show-me/M5.md` on `dev`
@@ -540,17 +540,17 @@ Rules that apply to every stage:
     - Put no commit on `main` here
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 40.1, 40.2, 40.3_
 
-  - [ ] 6.11 Owner go-ahead gate 2: tag the release
+  - [~] 6.11 Owner go-ahead gate 2: tag the release
     - Ask the owner for an explicit go-ahead to create `v1.0.0`. If the owner wants the results of task 6.10 on `main`, open a second `dev` into `main` pull request that holds those documentation changes only, and let the owner merge it before tagging
     - Proceed only on a clear yes
     - _Requirements: 39.2, 39.3_
 
-  - [ ] 6.12 Create the `v1.0.0` tag
+  - [~] 6.12 Create the `v1.0.0` tag
     - After the go-ahead only, create the tag `v1.0.0` on the final merge commit on `main` and push it, no later than Friday 4 December 2026, 2:00 PM PT
     - Make no further change to `main` after the tag or after the official close. Keep any later work on another branch or repository at a different URL
     - _Requirements: 39.2, 39.3, 39.4, 6.2, 6.4_
 
-  - [ ] 6.13 Final checkpoint - confirm the submission
+  - [~] 6.13 Final checkpoint - confirm the submission
     - Ask the owner to confirm the public app URL, the repository URL, the tag, the write-up location and the demo video location listed in `show-me/M5.md`. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 41.1, 41.2, 41.3_
 
@@ -660,14 +660,25 @@ Rules that apply to every stage:
     - Extend `test/noNetwork.test.ts` with a scenario that starts a Spooky beat and one that records from a window, asserting no request carries video, audio or landmark data, and add tests for the style select default, the Record from here state, the trim notes and the page title
     - _Requirements: 44.1, 44.2, 44.14, 44.15, 44.17, 45.3, 45.4, 45.5, 46.1, 46.3, 46.5, 46.6, 47.3, 48.5, 48.6, 48.7, 48.9, 49.9, 49.10, 49.13, 49.15, 49.16, 50.4, 2.1, 2.3, 2.4_
 
-  - [ ] 9.7 Regenerate the show-me screenshots and write show-me/M6-final.md
+  - [x] 9.9 UX review and cleanup of the page (owner request Dec 3)
+    - Owner's words, verbatim: "Can we clean up the UI a bit, spin up an UX expert agent to do a thorough analysis of the UI and then critique its weakness and then fix it"
+    - Step 1, review: open the running page in headless Edge (puppeteer-core, as `scripts/showMeScreenshot.mjs` does) at 1366x768, 1920x1080 and a narrow 390 px width. Take screenshots in every state: empty, extracting, sample pair loaded, playing, Compare cuts, each figure style, recording, and an error
+    - Step 2, critique: write `.kiro/specs/posecraft-mashup-video/show-me/M6-ux-review.md` with a ranked critique covering visual hierarchy, layout and scrolling, control grouping and labels, wording and jargon (for example Transition_Window or Working_BPM shown to users), feedback and error messages, keyboard and focus, contrast and accessibility, and mobile
+    - Step 3, fix the top-ranked issues by layout, styling, grouping, wording and progressive disclosure (for example collapsing the advanced tempo and transition settings). Remove no feature, change no behaviour and change no element id that a test or script relies on
+    - Keep controls native and keyboard-operable with visible focus, and show every failure in a visible message until dismissed or a new action starts
+    - Set the Spooky description text to exactly: "Spooky: a generated gothic organ piece with pumping bass and heavy drums."
+    - Edit only `index.html`, `src/styles.css`, the markup and text of `src/ui/*.ts`, and the markup of `src/main.ts`. Do not edit `src/audio/*`, `src/blend/*`, `src/extract/*` or `src/share/*`
+    - Step 4, verify: run `npm test`, `npm run build` and `npm run typecheck` and keep them passing. Regenerate the show-me screenshots and add before and after screenshots to `M6-ux-review.md`
+    - _Requirements: 10, 5.1, 5.6, 44.1, 44.2, 11.1, 11.2_
+
+  - [~] 9.7 Regenerate the show-me screenshots and write show-me/M6-final.md
     - Re-run `scripts/showMeScreenshot.mjs` so the show-me images show the new page, Spooky beat style, record window readout and fuller hands and feet
     - Write `.kiro/specs/posecraft-mashup-video/show-me/M6-final.md`: a plain-English note on what changed, the numbers (limiter peak, kick timing error, capture rate chosen, trimmed clip frame counts, GPU against CPU extraction time and difference when measured), and which items were cut
     - List the owner checks still needed: listening to the Spooky beat, a smoothness look at the blend and cut, and a recording made on the live site
     - Commit no copyrighted music, no private footage and no owner clip
     - _Requirements: 11.1, 11.2, 11.4, 44.18, 49.19, 39.5_
 
-  - [ ] 9.8 Run all checks and open the pull request into dev
+  - [~] 9.8 Run all checks and open the pull request into dev
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
@@ -751,8 +762,9 @@ Rules that apply to every stage:
     { "id": 59, "tasks": ["8.1"] },
     { "id": 60, "tasks": ["9.1", "9.2", "9.3", "9.4", "9.5"] },
     { "id": 61, "tasks": ["9.6"] },
-    { "id": 62, "tasks": ["9.7"] },
-    { "id": 63, "tasks": ["9.8"] }
+    { "id": 62, "tasks": ["9.9"] },
+    { "id": 63, "tasks": ["9.7"] },
+    { "id": 64, "tasks": ["9.8"] }
   ]
 }
 ```
