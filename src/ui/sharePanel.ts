@@ -82,6 +82,7 @@ export interface SharePanel {
 /** The default flow: one primary action under the views, with its progress, result and Download link. */
 export const SHARE_PRIMARY_MARKUP = `
 <section class="record-box" id="share-panel" aria-labelledby="share-heading">
+  <div class="eyebrow">03 <span>/</span> Export</div>
   <h2 id="share-heading">Record and download</h2>
   <p class="hint">One click records the blend with its sound (up to 20 seconds, centred on the cut). Then download the video.</p>
   <div id="share-support-message" class="clamp" role="status"></div>

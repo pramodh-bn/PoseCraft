@@ -101,11 +101,11 @@ const VIEW_GAP = 20;
 
 export const BLEND_PAGE_MARKUP = `
 <section class="group" aria-labelledby="watch-heading">
-  <h2 id="watch-heading" class="group-title">Watch</h2>
+  <div class="section-top"><div class="eyebrow">02 <span>/</span> Preview</div><h2 id="watch-heading" class="group-title">Watch</h2></div>
   <div id="views" class="views">
-    <div class="view"><div class="view-label" id="lbl-a">Clip A</div><canvas id="cv-a" role="img" aria-label="Clip A dancer"></canvas></div>
-    <div class="view"><div class="view-label" id="lbl-b">Clip B</div><canvas id="cv-b" role="img" aria-label="Clip B dancer"></canvas></div>
-    <div class="view"><div class="view-label" id="lbl-blend">Blend</div><canvas id="cv-blend" role="img" aria-label="The blended dancer"></canvas></div>
+    <div class="view"><div class="view-label" id="lbl-a">Clip A</div><div class="stage"><canvas id="cv-a" role="img" aria-label="Clip A dancer"></canvas><span class="floor-line" aria-hidden="true"></span></div></div>
+    <div class="view"><div class="view-label" id="lbl-b">Clip B</div><div class="stage"><canvas id="cv-b" role="img" aria-label="Clip B dancer"></canvas><span class="floor-line" aria-hidden="true"></span></div></div>
+    <div class="view"><div class="view-label" id="lbl-blend">Blend</div><div class="stage"><canvas id="cv-blend" role="img" aria-label="The blended dancer"></canvas><span class="floor-line" aria-hidden="true"></span></div></div>
   </div>
   <div id="compare-note" class="clamp" role="status"></div>
   <div id="draw-budget-note" class="clamp" role="status"></div>
@@ -113,8 +113,8 @@ export const BLEND_PAGE_MARKUP = `
   ${SHARE_PRIMARY_MARKUP}
   <div class="transport" role="group" aria-label="Playback">
     <div class="playback-row">
-      <button id="btn-play" type="button" class="primary" title="Play (Space)">Play</button>
-      <button id="btn-pause" type="button" title="Pause (Space)">Pause</button>
+      <button id="btn-play" type="button" class="primary play-round" title="Play (Space)">Play</button>
+      <button id="btn-pause" type="button" class="pause-round" title="Pause (Space)">Pause</button>
       <span id="frame-readout"></span>
     </div>
     <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub through the video" />
@@ -122,7 +122,7 @@ export const BLEND_PAGE_MARKUP = `
   </div>
 </section>
 <details id="more-options" class="more-options">
-  <summary>More options</summary>
+  <summary><span class="eyebrow">04 <span>/</span> Optional</span> More options</summary>
   <p class="hint">Tempo, sound, how the cut is made, the figure style and the recording format. The defaults already work, so you can skip all of this.</p>
   <section class="panel" id="view-panel" aria-labelledby="view-heading">
     <h2 id="view-heading">Compare cuts and figure style</h2>
@@ -498,7 +498,7 @@ export function createBlendPage(
     const len = playback.length;
     const layers: string[] = [];
     if (recordWin && len > 0) layers.push(recordWindowGradient(recordWin, len / PLAYBACK_FPS));
-    layers.push(transitionWindowGradient(settings, len));
+    layers.push(transitionWindowGradient(settings, len, '#3a414a', '#65a6ff'));
     scrubEl.style.background = layers.join(', ');
   }
 

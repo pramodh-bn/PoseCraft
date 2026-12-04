@@ -88,3 +88,29 @@ Not fixed:
 - A low-confidence tempo still opens the hand controls inside the tempo panel, but it does not open More options. A first headless run recorded a 13.4 s clip that failed the duration check. The run after the layout fix passed ("Recording check passed: the file has video and audio").
 
 Test changes: no existing assertion changed. New `test/swapAndRecord.test.ts` covers the swap helper, the swap on the sample pair through `main.ts`, and the position and default behaviour of Record and download.
+
+## Pass 3: visual restyle from owner mockup
+Owner decision: use the v0.app Next.js mockup (`app/studio.tsx`, `app/globals.css`) as a visual reference. I read it from a temp folder and copied nothing from it. All CSS and markup is hand-written for our page. No new dependency, no web font, no network request. Changed files: `index.html`, `src/styles.css`, `src/ui/blendPage.ts` (markup, plus the scrub-bar track and band colours), `src/ui/sharePanel.ts` (one eyebrow line). No element id was removed or renamed.
+### Ported
+- **Theme:** background `#111315`, accent `#65a6ff` with dark text `#10151c`, card `#191c20`, border `#2b3037`, muted `#a0a6af`. System fonts only (monospace stack for eyebrows, readouts and the letter badges).
+- **Top bar** with a "posecraft." wordmark and a small CSS mark (three bars). No avatar, Help button, "Untitled session" or "Auto-saved" pill.
+- **Intro:** eyebrow "Motion lab / Transition maker", headline "Make the move between moves.", and our existing honest description.
+- **Numbered section headers:** 01 / Source material, 02 / Preview, 03 / Export, 04 / Optional (More options).
+- **Clip slots** as cards with an A/B badge and "Starting routine" / "Landing routine" labels. The file inputs, the sample button and `#swap-button` are unchanged. Swap sits between the cards (stacked full width under 700 px).
+- **Privacy note** "Private by design: video never leaves your device" (true: nothing is uploaded).
+- **Stage cards** around the three real canvases: header label, grid and floor line as CSS decoration in the card padding. The canvases are still ours.
+- **Sticky play bar** as a timeline toolbar: round Play and Pause buttons (CSS triangle and bars, the text stays for screen readers), the real `frame N / M` readout, and the scrub slider with the blue Transition band recoloured to the accent. **Record and download** is the accent primary button in an accent-bordered card.
+- **More options** is still collapsed by default and has the same card style. Buttons are neutral by default and accent only for primary actions.
+- **Download link fix:** the Download link and the record readouts have `scroll-margin-bottom: 140px`, the page has 120 px bottom padding, and the bar floats 8 px off the edge. With the link scrolled into view, its bottom is at 628 px and the bar top is at 651 px (1366x768), so the bar no longer covers it (`after3-recorded-download-1366.png`).
+- **390 px:** Clip A and Clip B sit side by side and the blend view is half width in a second row, centred. The page is 2838 px tall with the sample loaded (2374 px in pass 2), because the cards, header and padding add length. The Record box starts at 856 px in a 844 px screen after the auto-scroll, so the Record button still needs a small scroll. Not solved: it would need a smaller canvas budget in `viewLimits()` or a three-across layout, and I did not want to shrink the figures further.
+### Deliberately not ported
+- Next.js, React, Tailwind, shadcn, lucide, @vercel/analytics, Geist fonts: out of scope or network use.
+- Avatar, Help button, "Untitled session" pill, "Auto-saved locally": fake features.
+- "Reset samples", Sound and Smooth toggles, the crossfade "Long blend" slider with its percent readout, and the "Cut on beat" toggle: no matching control in our app, and the numbers would be invented.
+- The SVG dancers and the hard-coded frame counts, FPS and duration: our real canvases and readout are used.
+- The fake toast, the footer and the timeline ruler with fixed times.
+### Notes
+- The canvases still paint their own light `#fafafa` background (figure code). I left it, so the figures sit as light panels inside dark stage cards.
+- The legend swatch under the scrub bar matches the new band colour.
+### Verification
+`npx tsc --noEmit` is clean. Passing: `test/swapAndRecord`, `finalWiring`, `repositoryContent`, `deployWorkflow`, `sharePanel`, `blendInvariants` and the audio and tempo panel files I ran. The full suite was not run. A headless recording on the sample pair finished (`Recorded as WebM ... 13.4 s`, download link shown). Swapping twice restored the original cut. Screenshots come from `ux/capture3.mjs`.
