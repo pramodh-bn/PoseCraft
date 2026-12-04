@@ -13,8 +13,8 @@ const MIN_GAIN = 0.001;
 export const SPOOKY_PEAK_CEILING = 0.891;
 export const NOISE_SEED = 0x5eed00ff;
 export const REVERB_SEEDS: readonly [number, number] = [0x5eed0001, 0x5eed0002];
-/** Cathedral reverb: the generated-noise impulse falls to zero at 3.5 s (a 3 to 4 s tail). */
-export const REVERB_SECONDS = 3.5;
+/** Cathedral reverb: the generated-noise impulse falls to zero at 4 s (a long 3 to 4 s tail). */
+export const REVERB_SECONDS = 4;
 const NOISE_SECONDS = 0.5;
 /** The DynamicsCompressorNode delays its output by this much (Chromium look-ahead). Voices start earlier by it. */
 export const COMPRESSOR_LATENCY_SECONDS = 0.006;
@@ -33,7 +33,7 @@ export function createSpookyNoise(ctx: BaseAudioContext): AudioBuffer {
 
 /**
  * Stereo cathedral impulse: seeded noise with an exponential decay (about -60 dB at the end) that
- * fades to zero at 3.5 s, darkened over time by a one-pole low-pass whose cutoff falls along the tail.
+ * fades to zero at 4 s, darkened over time by a one-pole low-pass whose cutoff falls along the tail.
  */
 export function createReverbImpulse(ctx: BaseAudioContext): AudioBuffer {
   const n = Math.max(2, Math.floor(REVERB_SECONDS * ctx.sampleRate));
@@ -44,7 +44,7 @@ export function createReverbImpulse(ctx: BaseAudioContext): AudioBuffer {
     let y = 0;
     for (let i = 0; i < n; i++) {
       const x = i / n;
-      const k = 0.85 - 0.75 * x; // low-pass coefficient: bright at the start, dark at the end
+      const k = 0.6 - 0.52 * x; // low-pass coefficient: dull at the start, very dark at the end
       y += ((rand() * 2 - 1) - y) * k;
       data[i] = y * Math.exp(-6.9 * x) * (1 - x);
     }
@@ -87,12 +87,14 @@ const noiseCache = new WeakMap<BaseAudioContext, AudioBuffer>();
  * squashed flat against the limiter. With the trim the loud hits reach the compressor and the rest passes.
  */
 const PRE_COMPRESSOR_TRIM = 0.6;
-/** Tremulant: a slow 3.4 Hz swell of plus or minus 10 percent of the organ level. */
-const TREMULANT_HZ = 3.4;
-const ORGAN_BUS_LEVEL = 0.9;
-const TREMULANT_DEPTH = 0.1;
+/** Tremulant: a slow 2.1 Hz swell of plus or minus 16 percent of the organ level (an unsettled wobble). */
+const TREMULANT_HZ = 2.1;
+const ORGAN_BUS_LEVEL = 0.8;
+const TREMULANT_DEPTH = 0.16;
+/** Low-pass of the organ bus: the organ and reed lose their top end, so the sound is dull and gloomy. */
+const ORGAN_LOWPASS_HZ = 1500;
 /** Share of the organ that goes to the reverb. The cathedral is mostly wet. */
-const ORGAN_REVERB_SEND = 0.7;
+const ORGAN_REVERB_SEND = 0.85;
 
 /**
  * Builds: dry input, the organ bus (with tremulant) and the reverb send (through a ConvolverNode) into
@@ -138,8 +140,13 @@ export function createSpookyRig(ctx: BaseAudioContext, destination: AudioNode, l
   tremulant.frequency.value = TREMULANT_HZ;
   tremulantDepth.gain.value = TREMULANT_DEPTH;
   tremulant.connect(tremulantDepth).connect(organ.gain);
-  organ.connect(input);
-  organ.connect(organSend).connect(reverbSend);
+  const organLowpass = ctx.createBiquadFilter();
+  organLowpass.type = 'lowpass';
+  organLowpass.frequency.value = ORGAN_LOWPASS_HZ;
+  organLowpass.Q.value = 0.5;
+  organ.connect(organLowpass);
+  organLowpass.connect(input);
+  organLowpass.connect(organSend).connect(reverbSend);
 
   input.connect(compressor);
   reverbSend.connect(convolver);
@@ -169,7 +176,7 @@ export function createSpookyRig(ctx: BaseAudioContext, destination: AudioNode, l
         try { s.stop(); } catch { /* already stopped */ }
       }
       live.clear();
-      for (const n of [input, reverbSend, organ, organSend, tremulantDepth, convolver, compressor, shaper, output]) {
+      for (const n of [input, reverbSend, organ, organLowpass, organSend, tremulantDepth, convolver, compressor, shaper, output]) {
         try { n.disconnect(); } catch { /* already disconnected */ }
       }
     },
@@ -218,7 +225,7 @@ export function spookyKick(ctx: BaseAudioContext, when: number, rig: SpookyRig, 
   const bp = ctx.createBiquadFilter();
   const env = ctx.createGain();
   bp.type = 'bandpass';
-  bp.frequency.value = 3200;
+  bp.frequency.value = 2600;
   bp.Q.value = 0.8;
   env.gain.setValueAtTime(0.35, t);
   env.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.012);
@@ -241,7 +248,7 @@ export function spookySnare(ctx: BaseAudioContext, when: number, rig: SpookyRig)
   const parts: [number, number, number, number][] = [
     // band-pass Hz, Q, level, decay seconds
     [1800, 0.7, 0.9, 0.22],
-    [6000, 0.8, 0.85, 0.1],
+    [5000, 0.8, 0.6, 0.1],
     [900, 0.9, 0.6, 0.12],
   ];
   for (const [hz, q, level, decay] of parts) {
@@ -273,8 +280,8 @@ export function spookyHihat(ctx: BaseAudioContext, when: number, rig: SpookyRig)
   const hp = ctx.createBiquadFilter();
   const gain = ctx.createGain();
   hp.type = 'highpass';
-  hp.frequency.value = 7500;
-  gain.gain.setValueAtTime(0.4, t);
+  hp.frequency.value = 6500;
+  gain.gain.setValueAtTime(0.3, t);
   gain.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.035);
   src.connect(hp).connect(gain).connect(rig.input);
 }
@@ -288,7 +295,7 @@ export function spookyCrash(ctx: BaseAudioContext, when: number, rig: SpookyRig)
   const env = ctx.createGain();
   const send = ctx.createGain();
   hp.type = 'highpass';
-  hp.frequency.value = 4500;
+  hp.frequency.value = 3200;
   env.gain.setValueAtTime(0.75, t);
   env.gain.exponentialRampToValueAtTime(0.14, t + 0.25);
   env.gain.exponentialRampToValueAtTime(MIN_GAIN, t + decay);
@@ -304,13 +311,13 @@ export function spookyCrash(ctx: BaseAudioContext, when: number, rig: SpookyRig)
  * each stop in the sound.
  */
 export const ORGAN_STOPS: readonly { name: string; ratio: number; level: number }[] = [
-  { name: "16'", ratio: 0.5, level: 0.6 },
+  { name: "16'", ratio: 0.5, level: 0.8 },
   { name: "8'", ratio: 1, level: 1 },
-  { name: "4'", ratio: 2, level: 0.8 },
-  { name: "2'", ratio: 4, level: 0.55 },
-  { name: 'mixture 3', ratio: 3, level: 0.35 },
-  { name: 'mixture 6', ratio: 6, level: 0.3 },
-  { name: 'mixture 8', ratio: 8, level: 0.22 },
+  { name: "4'", ratio: 2, level: 0.6 },
+  { name: "2'", ratio: 4, level: 0.3 },
+  { name: 'mixture 3', ratio: 3, level: 0.18 },
+  { name: 'mixture 6', ratio: 6, level: 0.12 },
+  { name: 'mixture 8', ratio: 8, level: 0.07 },
 ];
 /** Chorus: two copies of each note, detuned by plus and minus this many cents. */
 const ORGAN_DETUNE_CENTS = 5;
@@ -327,7 +334,7 @@ const reedWaveCache = new WeakMap<BaseAudioContext, PeriodicWave>();
  * of this wave) are strong and fall slowly, so the tone is brassy and edgy. Pure additive sines, no sample.
  */
 const REED_PARTIALS: readonly (readonly [number, number])[] = [
-  [1, 0.45], [2, 1], [4, 0.12], [6, 0.85], [10, 0.7], [14, 0.55], [18, 0.42], [22, 0.32], [26, 0.24],
+  [1, 0.7], [2, 1], [4, 0.2], [6, 0.5], [10, 0.28], [14, 0.14], [18, 0.07], [22, 0.04], [26, 0.02],
 ];
 function reedWave(ctx: BaseAudioContext): PeriodicWave {
   let wave = reedWaveCache.get(ctx);
@@ -343,7 +350,7 @@ function reedWave(ctx: BaseAudioContext): PeriodicWave {
 /** The 32' pedal stop: a sine at this multiple of the played fundamental (two octaves below the 8'). */
 export const PEDAL_RATIO = 0.25;
 /** The pedal is low-passed at this frequency so it stays a clean, soft rumble. */
-const PEDAL_LOWPASS_HZ = 160;
+const PEDAL_LOWPASS_HZ = 140;
 
 /**
  * Additive organ wave: one oscillator at half the note frequency (the 16' pitch) whose harmonics
@@ -373,15 +380,17 @@ export function organNote(
   durationSeconds: number,
   level: number,
   reed = false,
+  attack = ORGAN_ATTACK_SECONDS,
+  release = ORGAN_RELEASE_SECONDS,
 ): void {
   if (!(durationSeconds > 0)) return;
   const t = spookyStart(ctx, when);
   const end = t + durationSeconds;
   const env = ctx.createGain();
   env.gain.setValueAtTime(0, t);
-  env.gain.linearRampToValueAtTime(level, t + ORGAN_ATTACK_SECONDS);
-  env.gain.setValueAtTime(level, Math.max(end, t + ORGAN_ATTACK_SECONDS));
-  env.gain.linearRampToValueAtTime(0, Math.max(end, t + ORGAN_ATTACK_SECONDS) + ORGAN_RELEASE_SECONDS);
+  env.gain.linearRampToValueAtTime(level, t + attack);
+  env.gain.setValueAtTime(level, Math.max(end, t + attack));
+  env.gain.linearRampToValueAtTime(0, Math.max(end, t + attack) + release);
   env.connect(rig.organ);
   const hz = midiToHz(midi) / 2;
   const wave = reed ? reedWave(ctx) : organWave(ctx);
@@ -393,7 +402,7 @@ export function organNote(
     o.detune.value = cents;
     g.gain.value = 0.5;
     o.connect(g).connect(env);
-    start(rig, o, t, end + ORGAN_RELEASE_SECONDS + 0.05);
+    start(rig, o, t, end + release + 0.05);
   }
 }
 
@@ -403,9 +412,16 @@ function voicing(chord: ChordIndex): number[] {
   return [...tones, tones[0] + 12];
 }
 
-const CHORD_NOTE_LEVEL = 0.075;
-const STAB_NOTE_LEVEL = 0.11;
-const RIFF_LEVEL = 0.22;
+const CHORD_NOTE_LEVEL = 0.085;
+const STAB_NOTE_LEVEL = 0.075;
+const RIFF_LEVEL = 0.26;
+/** The riff sounds this many semitones lower than written: a darker, more mournful register. */
+const RIFF_TRANSPOSE = -12;
+/** Attack as the organ (the onset must land on the grid within 1 ms) and a long release, so notes fade into the reverb. */
+const RIFF_ATTACK_SECONDS = ORGAN_ATTACK_SECONDS;
+const RIFF_RELEASE_SECONDS = 0.28;
+const PAD_LEVEL = 0.03;
+const BELL_LEVEL = 0.2;
 const BASS_LEVEL = 0.15;
 const PEDAL_LEVEL = 0.28;
 
@@ -443,11 +459,82 @@ export function spookyChord(
 ): void {
   for (const midi of voicing(chord)) organNote(ctx, when, rig, midi, durationSeconds, CHORD_NOTE_LEVEL);
   pedalNote(ctx, when, rig, chord, durationSeconds);
+  thinPad(ctx, when, rig, chord, durationSeconds);
+}
+
+/**
+ * Thin, high, dissonant pad over a chord: two soft sines a minor second apart (root + 3 octaves and
+ * the note one semitone above), so they beat against each other. Slow swell in, slow fade out, low-passed,
+ * and sent mostly to the reverb. Pure sines, no sample.
+ */
+function thinPad(ctx: BaseAudioContext, when: number, rig: SpookyRig, chord: ChordIndex, durationSeconds: number): void {
+  if (!(durationSeconds > 0)) return;
+  const t = spookyStart(ctx, when);
+  const swell = Math.min(0.6, durationSeconds / 3);
+  const end = t + durationSeconds;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(PAD_LEVEL, t + swell);
+  env.gain.setValueAtTime(PAD_LEVEL, Math.max(end - swell, t + swell));
+  env.gain.linearRampToValueAtTime(0, Math.max(end, t + 2 * swell));
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 1800;
+  lp.Q.value = 0.5;
+  const send = ctx.createGain();
+  send.gain.value = 0.8;
+  env.connect(lp);
+  lp.connect(rig.input);
+  lp.connect(send).connect(rig.reverbSend);
+  const base = CHORD_ROOTS[chord] + 36;
+  for (const midi of [base, base + 1]) {
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = midiToHz(midi);
+    o.connect(env);
+    start(rig, o, t, Math.max(end, t + 2 * swell) + 0.05);
+  }
+}
+
+/** Bell partials as multiples of the strike note: a hum, the strike, a minor third (the gloomy bell tone), a fifth, then higher inharmonic partials. [ratio, level, decay seconds] */
+export const BELL_PARTIALS: readonly (readonly [number, number, number])[] = [
+  [0.5, 0.7, 3.2],
+  [1, 1, 2.8],
+  [1.19, 0.6, 2.2],
+  [1.5, 0.35, 1.6],
+  [2, 0.3, 1.2],
+  [2.74, 0.15, 0.7],
+];
+
+/**
+ * Low tolling bell (a death knell) on a bar downbeat: additive sines with a minor-third partial, struck
+ * on the chord root one octave above the bass register, decaying over about 3 s into the reverb.
+ */
+export function spookyBell(ctx: BaseAudioContext, when: number, rig: SpookyRig, chord: ChordIndex, strong: boolean): void {
+  const t = spookyStart(ctx, when);
+  const base = midiToHz(CHORD_ROOTS[chord] + 12);
+  const out = ctx.createGain();
+  const send = ctx.createGain();
+  out.gain.value = strong ? BELL_LEVEL : BELL_LEVEL * 0.65;
+  send.gain.value = 0.9;
+  out.connect(rig.input);
+  out.connect(send).connect(rig.reverbSend);
+  for (const [ratio, level, decay] of BELL_PARTIALS) {
+    const o = ctx.createOscillator();
+    const env = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.value = base * ratio;
+    env.gain.setValueAtTime(level, t);
+    env.gain.exponentialRampToValueAtTime(MIN_GAIN, t + decay);
+    o.connect(env).connect(out);
+    start(rig, o, t, t + decay + 0.05);
+  }
 }
 
 /** Chord stab on a bar start: the chord plus a minor second and/or a tritone (a dissonant cluster), louder and short. */
 export function spookyStab(ctx: BaseAudioContext, when: number, rig: SpookyRig, chord: ChordIndex, durationSeconds: number): void {
   for (const midi of [...stabMidi(chord), chordMidi(chord)[0] + 12]) organNote(ctx, when, rig, midi, durationSeconds, STAB_NOTE_LEVEL);
+  spookyBell(ctx, when, rig, chord, true);
 }
 
 /** Riff note on the reed stop: the brassy wave with strong odd harmonics. */
@@ -459,12 +546,15 @@ export function spookyRiff(
   velocity: number,
   durationSeconds: number,
 ): void {
-  organNote(ctx, when, rig, midi, durationSeconds, RIFF_LEVEL * Math.max(0, Math.min(1, velocity)), true);
+  organNote(
+    ctx, when, rig, midi + RIFF_TRANSPOSE, durationSeconds, RIFF_LEVEL * Math.max(0, Math.min(1, velocity)), true,
+    RIFF_ATTACK_SECONDS, RIFF_RELEASE_SECONDS,
+  );
 }
 
 /**
- * Pumping bass note: a square wave through a low-pass filter whose cutoff falls from 1400 Hz to 260 Hz
- * in 0.1 s, plus a sine on the fundamental (the organ pedal). Immediate attack, held for `durationSeconds`.
+ * Pumping bass note: a square wave through a low-pass filter whose cutoff falls from 800 Hz to 200 Hz
+ * in 0.12 s, plus a sine on the fundamental (the organ pedal). Immediate attack, held for `durationSeconds`.
  */
 export function spookyBass(
   ctx: BaseAudioContext,
@@ -487,21 +577,21 @@ export function spookyBass(
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
   filter.Q.value = 3;
-  filter.frequency.setValueAtTime(1400, t);
-  filter.frequency.exponentialRampToValueAtTime(260, t + 0.1);
+  filter.frequency.setValueAtTime(800, t);
+  filter.frequency.exponentialRampToValueAtTime(200, t + 0.12);
   filter.connect(out);
   const square = ctx.createOscillator();
   const squareGain = ctx.createGain();
   square.type = 'square';
   square.frequency.value = hz;
-  squareGain.gain.value = 0.55;
+  squareGain.gain.value = 0.4;
   square.connect(squareGain).connect(filter);
   start(rig, square, t, end + 0.08);
   const pedal = ctx.createOscillator();
   const pedalGain = ctx.createGain();
   pedal.type = 'sine';
   pedal.frequency.value = hz;
-  pedalGain.gain.value = 0.6;
+  pedalGain.gain.value = 0.8;
   pedal.connect(pedalGain).connect(out);
   start(rig, pedal, t, end + 0.08);
 }

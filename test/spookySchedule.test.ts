@@ -115,7 +115,7 @@ describe('buildSpookyLayer', () => {
     expect(b).toEqual(a);
   });
 
-  it('holds a 2-bar chord and a crash on every even bar (Dm, Eb, G#dim, A7b9) and puts a one-beat stab on every bar start', () => {
+  it('holds a 2-bar chord and a crash on every even bar (Dm, Eb, G#dim, Adim) and puts a one-beat stab on every bar start', () => {
     const layer = buildSpookyLayer(bpm, grid, TOTAL_SECONDS);
     const first = times(grid, 'kick')[0];
     const beat = 60 / bpm;
@@ -139,10 +139,11 @@ describe('buildSpookyLayer', () => {
     expect(layer.every((e) => e.timeSeconds < TOTAL_SECONDS)).toBe(true);
   });
 
-  it('chords: Dm, Eb, G#dim, A7b9, all tones in the dark D Phrygian dominant / Hungarian set, roots in the bass register', () => {
+  it('chords: Dm, Eb, G#dim, Adim, all tones in the dark D Phrygian dominant / Hungarian set, roots in the bass register', () => {
     expect(CHORD_ROOTS.map((r) => r % 12)).toEqual([2, 3, 8, 9]); // D Eb G# A
-    expect(CHORD_INTERVALS.map((iv) => iv[1])).toEqual([3, 4, 3, 4]); // minor, major, diminished, major third
+    expect(CHORD_INTERVALS.map((iv) => iv[1])).toEqual([3, 4, 3, 3]); // minor, major (Neapolitan), diminished, diminished
     expect(CHORD_INTERVALS[2]).toEqual([0, 3, 6]); // diminished: tritone from the root
+    expect(CHORD_INTERVALS[3]).toEqual([0, 3, 6]);
     for (const chord of [0, 1, 2, 3] as const) {
       for (const m of chordMidi(chord)) expect(SCALE_PITCH_CLASSES).toContain(m % 12);
       for (const pc of RIFF_CHORD_PITCH_CLASSES[chord]) expect(chordMidi(chord).map((m) => m % 12)).toContain(pc);

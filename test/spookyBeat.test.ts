@@ -2,6 +2,7 @@
 // The voices, reverb and limiter are rendered in test/generatedBeatTiming.test.ts (headless browser).
 import { describe, expect, it } from 'vitest';
 import {
+  BELL_PARTIALS,
   COMPRESSOR_LATENCY_SECONDS,
   ORGAN_STOPS,
   PEDAL_RATIO,
@@ -64,6 +65,12 @@ describe('Spooky sources', () => {
     expect(ORGAN_STOPS.filter((s) => s.name.startsWith('mixture')).length).toBeGreaterThanOrEqual(2);
     // The additive wave runs at half the note frequency, so every stop must be a whole harmonic of it.
     for (const s of ORGAN_STOPS) expect(Number.isInteger(s.ratio * 2)).toBe(true);
+  });
+
+  it('has a death-knell bell with a minor-third partial and a reverb tail of 4 s', () => {
+    expect(BELL_PARTIALS.some(([ratio]) => Math.abs(ratio - 1.19) < 0.01)).toBe(true);
+    expect(Math.max(...BELL_PARTIALS.map(([, , decay]) => decay))).toBeGreaterThanOrEqual(2.5);
+    expect(REVERB_SECONDS).toBe(4);
   });
 
   it('has a clean 32 foot pedal at 0.25 times the fundamental', () => {

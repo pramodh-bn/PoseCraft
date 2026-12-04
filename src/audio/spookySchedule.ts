@@ -4,7 +4,7 @@
 // so both beat styles share one grid. This module only adds the organ, bass and crash events on top.
 //
 // Everything here is original. The chord pattern and the riff below are not taken from any existing
-// piece: the chords are a dark four-chord cycle (Dm, Eb, G#dim, A7b9) and the riff is generated from a
+// piece: the chords are a dark four-chord cycle (Dm, Eb, G#dim, Adim) and the riff is generated from a
 // fixed seed on a fixed template of chromatic creeps, leaps onto Eb and G#, and a held note.
 import type { BeatEvent } from './beatSchedule';
 import { mulberry32 } from './seededRandom';
@@ -33,7 +33,8 @@ export type StyledEvent = BeatEvent | LayerEvent;
  * Chord_Pattern (original, 2 bars per chord, 8 bars per cycle), dark colour around D Phrygian dominant
  * and D Hungarian minor (flat second Eb, raised fourth G#):
  *   Dm (D F A) | Eb (Eb G Bb, the Neapolitan, a half step above) | G#dim (G# B D, the tritone chord)
- *   | A7b9 (shell A C# G Bb: the flat ninth Bb rubs against the root A).
+ *   | Adim (A C Eb: a second diminished chord, no bright major third). Three of the four chords are
+ *   minor or diminished, and the only major chord (Eb) is the dark Neapolitan.
  * Each value is the chord root as a MIDI note in the bass register (38 is D2, 73.4 Hz).
  */
 export const CHORD_ROOTS: readonly [number, number, number, number] = [38, 39, 44, 45];
@@ -42,7 +43,7 @@ export const CHORD_INTERVALS: readonly (readonly number[])[] = [
   [0, 3, 7],
   [0, 4, 7],
   [0, 3, 6],
-  [0, 4, -2, 1],
+  [0, 3, 6],
 ];
 /**
  * Extra semitones above the chord root that the bar-start stab adds to the chord: a minor second
@@ -52,7 +53,7 @@ export const STAB_EXTRAS: readonly (readonly number[])[] = [
   [1, 6], // Dm + Eb + G#
   [1, 6], // Eb + E + A
   [1, 11], // G#dim + A + G
-  [6], // A7b9 + Eb
+  [1, 11], // Adim + Bb + G#
 ];
 /** Beats per bar. The grid is 4 beats to the bar (clap on beats 2 and 4). */
 export const BEATS_PER_BAR = 4;
@@ -106,10 +107,10 @@ export function bpmFromGrid(grid: BeatEvent[]): number | null {
 /** Fixed seed of the organ riff. The same seed gives the same notes on every run (44.16). */
 export const RIFF_SEED = 0x0b5e55ed;
 /**
- * The dark pitch set as pitch classes (0 is C): D Eb F G G# A Bb B C#. It is D Phrygian dominant and
- * D Hungarian minor together: the flat second Eb and the raised fourth G#, with G, B and C# as chord tones.
+ * The dark pitch set as pitch classes (0 is C): D Eb F G G# A Bb B C C#. It is D Phrygian dominant and
+ * D Hungarian minor together (the flat second Eb and the raised fourth G#), plus C for the A diminished chord.
  */
-export const SCALE_PITCH_CLASSES: readonly number[] = [2, 3, 5, 7, 8, 9, 10, 11, 1];
+export const SCALE_PITCH_CLASSES: readonly number[] = [2, 3, 5, 7, 8, 9, 10, 11, 1, 0];
 /** The two dissonant targets of the riff: Eb (the flat second) and G# (the raised fourth). */
 export const DARK_PITCH_CLASSES: readonly number[] = [3, 8];
 /** The riff plays between D4 (62) and E6 (88): middle and upper register. */
@@ -123,12 +124,12 @@ const SCALE_NOTES: readonly number[] = (() => {
   return notes;
 })();
 const DARK_NOTES: readonly number[] = SCALE_NOTES.filter((m) => DARK_PITCH_CLASSES.includes(m % 12));
-/** Pitch classes of the chord tones per chord (Dm, Eb, G#dim, A7b9). The riff anchors land on these. */
+/** Pitch classes of the chord tones per chord (Dm, Eb, G#dim, Adim). The riff anchors land on these. */
 export const RIFF_CHORD_PITCH_CLASSES: readonly (readonly number[])[] = [
   [2, 5, 9],
   [3, 7, 10],
   [8, 11, 2],
-  [9, 1, 7, 10],
+  [9, 0, 3],
 ];
 /** Pitch class of the held note at the end of each phrase: a dissonance against the chord (Eb or G#). */
 export const HOLD_PITCH_CLASS: readonly number[] = [3, 8, 3, 8];
@@ -237,7 +238,7 @@ function buildBass(first: number, bar: number, totalLengthSeconds: number): Laye
       if (t >= totalLengthSeconds) break;
       const low = k % 2 === 0;
       out.push({
-        timeSeconds: t, kind: 'bass', chord, midi: low ? root : root + 12, velocity: low ? 1 : 0.7, durationSeconds: eighth * 0.85,
+        timeSeconds: t, kind: 'bass', chord, midi: low ? root : root + 12, velocity: low ? 1 : 0.55, durationSeconds: eighth * 0.85,
       });
     }
   }
