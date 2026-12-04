@@ -57,6 +57,6 @@ Branch rules: do all work on `fix/ios-safari-upload` created from `origin/dev`. 
     - Load `clips/a.mp4` and `clips/b.mp4` locally (never commit `clips/`) and confirm the same progress text and frame counts as before
     - _Requirements: 3.1, 3.7_
 
-- [-] 4. Checkpoint - Ensure all tests pass
+- [x] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
   - Hand the owner the preview steps for the iPhone 13 check: `npm run build`, `npx vite preview --host`, open the LAN URL from the phone, or use a separate preview deployment that is not the judged Pages site. Real-device verification needs the owner. Report the answers to the open questions (sample dancers on iPhone, any flashed status text, clip source) back into the spec.
