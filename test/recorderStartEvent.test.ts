@@ -53,7 +53,7 @@ function setup(fileSeconds = 4) {
 
 describe('recorder and a late MediaRecorder start event', () => {
   it('a stop before start waits for start, then reports the real length', async () => {
-    const h = setup(0);
+    const h = setup(0.2);
     h.handle.start();
     h.advance(3000);
     h.handle.stop();

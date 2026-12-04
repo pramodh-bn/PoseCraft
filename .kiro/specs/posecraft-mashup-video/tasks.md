@@ -635,6 +635,7 @@ Rules that apply to every stage:
     - Edit `src/share/recorder.ts`: add the `window` option (length and verification length from the window, `restartPlayback(startSeconds)` called after the `MediaRecorder` starts, old behaviour kept without a window) and the `captureFps` option
     - Edit the logic of `src/ui/sharePanel.ts` only as far as these new host members and the shared `startRecording(window, container)` need. The markup and wiring changes belong to task 9.6
     - Write tests in `test/recordWindow.test.ts`, `test/captureRate.test.ts` and the recorder tests: output of at most 20 s, cut near the start, cut near the end, exactly 20 s, from-here window and `tooShort`, gradient string on fixed inputs, first working capture rate wins and `null` when none works, fake `MediaRecorder` and clock check that `restartPlayback` gets the window start and the stop timer equals the window length. Existing recorder tests stay unchanged
+    - Fix (unplayable recording): a recording the browser cannot open (load error, timeout, no or non-finite duration, `videoWidth` 0, or a header-only file under 2 KB such as the ~1 KB WebM Edge made when `MediaRecorder` started slowly) counts as failed, shows a plain message and gets no download link. "Could not run" is kept only when the browser has no way to open a video at all
     - _Requirements: 45.1, 45.2, 45.5, 45.6, 45.7, 45.8, 46.2, 46.4, 49.11, 49.12, 33.2, 36.2_
 
   - [x] 9.4 Implement the GPU delegate with CPU fallback, trim window and extractor seek range (G3)

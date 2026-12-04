@@ -373,6 +373,21 @@ export interface VerifyDeps {
   decodeAudio: ((bytes: ArrayBuffer) => Promise<DecodedAudioProbe>) | null;
   createObjectURL: (blob: Blob) => string;
   revokeObjectURL: (url: string) => void;
+  /** Smallest size in bytes a playable recording can have. A smaller blob is a header-only file and fails. */
+  minBytes?: number;
+}
+
+/** Smallest plausible playable recording. Edge's header-only WebM is about 1 KB. */
+export const MIN_PLAYABLE_BYTES = 2048;
+/** How long the browser gets to open the recording before it counts as unplayable. */
+export const VERIFY_LOAD_TIMEOUT_MS = 10_000;
+
+/** Thrown by loadVideo when the browser has no way to open a video at all, so nothing was checked. */
+export class VerifyUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'VerifyUnavailableError';
+  }
 }
 
 function errText(e: unknown): string {
@@ -399,22 +414,38 @@ export async function verifyRecording(
   let probe: VideoProbe | null = null;
   let url: string | null = null;
 
+  const tooSmall = deps.minBytes !== undefined && blob.size < deps.minBytes;
   try {
+    if (tooSmall) throw new Error(`the file is only ${blob.size} bytes, which is a header with no video in it`);
     url = deps.createObjectURL(blob);
     probe = await deps.loadVideo(url);
     videoLoaded = true;
   } catch (e) {
     probe = null;
-    checks.push({
-      name: 'video loads',
-      status: 'not-run',
-      detail: `This browser could not open the recorded file to check it (${errText(e)}).`,
-    });
-    checks.push({
-      name: 'duration',
-      status: 'not-run',
-      detail: 'The duration could not be read because the file did not open.',
-    });
+    if (e instanceof VerifyUnavailableError) {
+      checks.push({
+        name: 'video loads',
+        status: 'not-run',
+        detail: `This browser could not open the recorded file to check it (${errText(e)}).`,
+      });
+      checks.push({
+        name: 'duration',
+        status: 'not-run',
+        detail: 'The duration could not be read because the file did not open.',
+      });
+    } else {
+      // The browser tried and the file would not open: the recording is unplayable.
+      checks.push({
+        name: 'video loads',
+        status: 'failed',
+        detail: `The recording will not open (${errText(e)}).`,
+      });
+      checks.push({
+        name: 'duration',
+        status: 'failed',
+        detail: 'The duration could not be read because the file did not open.',
+      });
+    }
   } finally {
     if (url !== null) {
       try {
@@ -431,11 +462,11 @@ export async function verifyRecording(
         ? { name: 'video loads', status: 'passed', detail: `Video is ${probe.videoWidth} pixels wide.` }
         : { name: 'video loads', status: 'failed', detail: 'The file loaded but has no video picture (videoWidth is 0).' },
     );
-    if (!Number.isFinite(probe.duration)) {
+    if (!Number.isFinite(probe.duration) || probe.duration <= 0) {
       checks.push({
         name: 'duration',
-        status: 'not-run',
-        detail: 'The browser did not report a duration for the file.',
+        status: 'failed',
+        detail: 'The file has no usable duration, so it will not play.',
       });
     } else {
       const diff = Math.abs(probe.duration - expectedSeconds);
@@ -483,6 +514,14 @@ export async function verifyRecording(
 
   const failed = checks.filter((c) => c.status === 'failed');
   const notRun = checks.filter((c) => c.status === 'not-run');
+  const unopened = failed.find((c) => c.name === 'video loads');
+  if (unopened) {
+    return {
+      checks,
+      overall: 'failed',
+      message: `Recording failed: the file could not be played back (video loads: ${unopened.detail})`,
+    };
+  }
   if (failed.length > 0) {
     return {
       checks,
@@ -515,6 +554,7 @@ export function browserVerifyDeps(): VerifyDeps {
   return {
     createObjectURL: (b) => URL.createObjectURL(b),
     revokeObjectURL: (u) => URL.revokeObjectURL(u),
+    minBytes: MIN_PLAYABLE_BYTES,
     decodeAudio: Offline
       ? async (bytes) => {
           const buf = await new Offline(1, 1, 44100).decodeAudioData(bytes);
@@ -524,36 +564,50 @@ export function browserVerifyDeps(): VerifyDeps {
     loadVideo: (url) =>
       new Promise<VideoProbe>((resolve, reject) => {
         if (!g.document) {
-          reject(new Error('no document'));
+          reject(new VerifyUnavailableError('no document'));
           return;
         }
-        const video = g.document.createElement('video');
+        const video = g.document.createElement('video'); // never added to the page
         video.muted = true;
         video.preload = 'metadata';
+        let settled = false;
         const done = (fn: () => void) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          video.onerror = null;
+          video.onloadedmetadata = null;
+          video.ondurationchange = null;
+          video.ontimeupdate = null;
+          video.onseeked = null;
           video.removeAttribute('src');
           video.load();
           fn();
         };
-        const timer = setTimeout(() => done(() => reject(new Error('timed out'))), 10_000);
+        const timer = setTimeout(
+          () => done(() => reject(new Error('the browser did not finish opening it in time'))),
+          VERIFY_LOAD_TIMEOUT_MS,
+        );
+        const finish = () => {
+          const probe = { videoWidth: video.videoWidth, duration: video.duration };
+          done(() => resolve(probe));
+        };
         video.onerror = () => {
-          clearTimeout(timer);
           done(() => reject(new Error(video.error?.message || 'the video element reported an error')));
         };
         video.onloadedmetadata = () => {
-          const finish = () => {
-            clearTimeout(timer);
-            const probe = { videoWidth: video.videoWidth, duration: video.duration };
-            done(() => resolve(probe));
+          if (video.duration !== Infinity) {
+            finish();
+            return;
+          }
+          // MediaRecorder files often lack a duration. Seeking far past the end makes the browser
+          // find the real one. Decide only once it is finite, or the seek finished without one.
+          video.ondurationchange = () => {
+            if (Number.isFinite(video.duration)) finish();
           };
-          if (video.duration === Infinity) {
-            // MediaRecorder files often lack a duration; seeking far forces the browser to find it.
-            video.ontimeupdate = () => {
-              video.ontimeupdate = null;
-              finish();
-            };
-            video.currentTime = 1e101;
-          } else finish();
+          video.ontimeupdate = () => finish();
+          video.onseeked = () => finish();
+          video.currentTime = 1e101;
         };
         video.src = url;
       }),
@@ -774,7 +828,9 @@ export function createRecorder(
       }
     }
     let objectUrl: string | null = null;
-    if (verification.overall !== 'failed') {
+    // Only a recording that was verified to open is offered for download.
+    const opens = verification.checks.some((c) => c.name === 'video loads' && c.status === 'passed');
+    if (verification.overall !== 'failed' && opens) {
       try {
         objectUrl = (deps ?? browserVerifyDeps()).createObjectURL(blob);
       } catch (e) {
