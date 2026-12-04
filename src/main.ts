@@ -9,6 +9,7 @@ import { loadVideo } from './extract/loadVideo';
 import { fillGaps, smoothClip } from './extract/smoothing';
 import { clipTooShortErrors } from './ui/transitionSettings';
 import { createBlendPage, type ClipFiles, type VideoSizes } from './ui/blendPage';
+import { swapSlots, type SlotData, type SlotPair } from './ui/swapClips';
 
 export type ClipSlot = 'A' | 'B';
 
@@ -92,7 +93,17 @@ function setClip(slot: ClipSlot, clip: Clip | null): void {
   if (slot === 'A') state.clipA = clip; else state.clipB = clip;
 }
 
+/** The swap button works only while both clips are loaded and blending is allowed. */
+function syncSwapButton(): void {
+  (el('swap-button') as HTMLButtonElement).disabled = !state.blendingEnabled;
+}
+
 function refreshBlendingState(): void {
+  refreshBlendingStateInner();
+  syncSwapButton();
+}
+
+function refreshBlendingStateInner(): void {
   const { clipA, clipB } = state;
   const wasEnabled = state.blendingEnabled;
   state.blendingEnabled = false;
@@ -130,6 +141,7 @@ function beginSlot(slot: ClipSlot): () => boolean {
     onClipsCleared();
   }
   el('global-status').textContent = '';
+  syncSwapButton();
   return stale;
 }
 
@@ -283,12 +295,74 @@ function bindInput(slot: ClipSlot): void {
   });
 }
 
+function readSlot(slot: ClipSlot): SlotData {
+  const s = slot.toLowerCase();
+  return {
+    clip: slot === 'A' ? state.clipA : state.clipB,
+    file: clipFiles[slot],
+    offset: clipOffsets[slot],
+    size: slot === 'A' ? videoSizes.a : videoSizes.b,
+    delegateText: delegateText[slot],
+    status: el(`status-${s}`).textContent ?? '',
+    trimNote: el(`trim-note-${s}`).textContent ?? '',
+    error: el(`error-${s}`).textContent ?? '',
+    sampleLabel: el(`sample-label-${s}`).textContent ?? '',
+    sampleLoaded: el(`file-${s}`).classList.contains('sample-loaded'),
+  };
+}
+
+function writeSlot(slot: ClipSlot, d: SlotData): void {
+  const s = slot.toLowerCase();
+  setClip(slot, d.clip);
+  clipFiles[slot] = d.file;
+  clipOffsets[slot] = d.offset;
+  if (slot === 'A') videoSizes.a = d.size; else videoSizes.b = d.size;
+  delegateText[slot] = d.delegateText;
+  setStatus(slot, d.status);
+  setTrimNote(slot, d.trimNote);
+  setError(slot, d.error);
+  el(`sample-label-${s}`).textContent = d.sampleLabel;
+  el(`file-${s}`).classList.toggle('sample-loaded', d.sampleLoaded);
+}
+
+/** Makes each file input show the file of its new clip. Browsers that refuse to set `files` keep the old names. */
+function swapFileInputs(): void {
+  try {
+    const a = el('file-a') as HTMLInputElement;
+    const b = el('file-b') as HTMLInputElement;
+    const fa = a.files;
+    const fb = b.files;
+    const list = (src: FileList | null): FileList => {
+      const dt = new DataTransfer();
+      if (src && src[0]) dt.items.add(src[0]);
+      return dt.files;
+    };
+    a.files = list(fb);
+    b.files = list(fa);
+  } catch {
+    // No DataTransfer here (or a read-only input): the pair itself is swapped all the same.
+  }
+}
+
+/** Swaps Clip A and Clip B in the page state, then re-runs the load pipeline without extracting again. */
+export function swapClips(): void {
+  if (!state.blendingEnabled || !state.clipA || !state.clipB) return;
+  const before: SlotPair = { A: readSlot('A'), B: readSlot('B') };
+  const after = swapSlots(before);
+  writeSlot('A', after.A);
+  writeSlot('B', after.B);
+  swapFileInputs();
+  blendPage.swap({ A: clipFiles.A, B: clipFiles.B, offsets: { A: clipOffsets.A, B: clipOffsets.B } });
+  syncSwapButton();
+}
+
 const blendPage = createBlendPage(el('app'), () => videoSizes);
-setBothReadyHook((a, b, files) => blendPage.show(a, b, files));
+setBothReadyHook((a, b, files) => { blendPage.show(a, b, files); blendPage.revealViews(); });
 setClipsClearedHook(() => blendPage.clear());
 
 bindInput('A');
 bindInput('B');
+el('swap-button').addEventListener('click', swapClips);
 el('sample-button').addEventListener('click', () => {
   void loadSample('A');
   void loadSample('B');

@@ -20,7 +20,7 @@ import type { ClipTempo } from '../tempo/tempoTypes';
 import { buildBeatInputs, type BeatInputs } from '../tempo/beatInputs';
 import { selectTempoSource } from '../tempo/tempoSource';
 import { AUDIO_PANEL_MARKUP, mountAudioPanel, type AudioPlan, type AudioPanel } from './audioPanel';
-import { mountSharePanel, SHARE_PANEL_MARKUP, type SharePanel } from './sharePanel';
+import { mountSharePanel, SHARE_OPTIONS_MARKUP, SHARE_PRIMARY_MARKUP, type SharePanel } from './sharePanel';
 import { createWorkerDetector, decodeClipAudio, detectSeparateAudioFile, type AudioOutcome } from '../audio/audioBeat';
 import { buildTempoPanelModel, mountTempoPanel, NO_BEAT_MESSAGE, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
 import {
@@ -95,35 +95,22 @@ function nextFigureStyle(s: FigureStyle): FigureStyle { return FIGURE_STYLE_NEXT
 const MAX_VIEW_W = 450;
 const MAX_VIEW_H = 640;
 const MIN_VIEW_H = 240;
-const VIEW_CHROME_H = 190;
+const VIEW_CHROME_H = 410; // leaves room for the Record and download button and the playback bar under the views
 const VIEW_CHROME_W = 26;
 const VIEW_GAP = 20;
 
-const MARKUP = `
-<nav class="jump-nav" aria-label="Jump to a section">
-  <a href="#watch-heading">Watch</a>
-  <a href="#tempo-heading">Tempo</a>
-  <a href="#audio-heading">Sound</a>
-  <a href="#share-heading">Share</a>
-</nav>
+export const BLEND_PAGE_MARKUP = `
 <section class="group" aria-labelledby="watch-heading">
   <h2 id="watch-heading" class="group-title">Watch</h2>
-  <div class="view-options" role="group" aria-label="What to show">
-    <span class="view-switch" role="group" aria-label="View">
-      <button id="btn-view-clips" type="button" aria-pressed="true" title="Show Clip A, Clip B and the blend">Clips and blend</button>
-      <button id="btn-view-compare" type="button" aria-pressed="false" title="Show the pair as a hard cut, a plain interpolation and a beat-aware blend">Compare cuts</button>
-    </span>
-    <button id="btn-figure" type="button" class="figure-style" data-figure-style="skeleton" title="Change the figure style: Skeleton, Frankenstein, Stick figure">Figure: Skeleton</button>
-    <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
-    <span id="figure-note" class="figure-note">Fingers and toes are drawn, not tracked. They do not move on their own.</span>
-  </div>
-  <div class="views">
+  <div id="views" class="views">
     <div class="view"><div class="view-label" id="lbl-a">Clip A</div><canvas id="cv-a" role="img" aria-label="Clip A dancer"></canvas></div>
     <div class="view"><div class="view-label" id="lbl-b">Clip B</div><canvas id="cv-b" role="img" aria-label="Clip B dancer"></canvas></div>
     <div class="view"><div class="view-label" id="lbl-blend">Blend</div><canvas id="cv-blend" role="img" aria-label="The blended dancer"></canvas></div>
   </div>
   <div id="compare-note" class="clamp" role="status"></div>
   <div id="draw-budget-note" class="clamp" role="status"></div>
+  <div id="blend-error" class="error" role="alert"></div>
+  ${SHARE_PRIMARY_MARKUP}
   <div class="transport" role="group" aria-label="Playback">
     <div class="playback-row">
       <button id="btn-play" type="button" class="primary" title="Play (Space)">Play</button>
@@ -134,40 +121,56 @@ const MARKUP = `
     <span id="scrub-legend" class="scrub-legend" title="Transition_Window">The blue band on the slider is where Clip A blends into Clip B</span>
   </div>
 </section>
-<div id="tempo-root"></div>
-<div id="tempo-note" class="clamp" role="status"></div>
-${AUDIO_PANEL_MARKUP}
-${SHARE_PANEL_MARKUP}
-<section class="panel" aria-labelledby="cut-heading">
-  <h2 id="cut-heading">Fine-tune the cut</h2>
-  <p class="hint">PoseCraft picks where to switch for you. Change it only if you want a different moment.</p>
-  <div id="proposed" class="status"></div>
-  <label>Cut style
-    <select id="sel-cut-style">
-      <option value="beat">Beat-aware (lands on a beat)</option>
-      <option value="current">Plain (best pose match only)</option>
-    </select>
-  </label>
-  <div id="cut-status" class="status" role="status"></div>
-  <div id="cut-message" class="clamp" role="status"></div>
-  <div id="bar-cut-message" class="clamp" role="status"></div>
-  <details class="adv">
-    <summary>Cut numbers (frames)</summary>
-    <div id="cut-info" class="readout"></div>
-    <div id="transition-controls" class="settings-grid">
-      <label title="Transition_Start: where Clip A starts to blend out">Blend starts at frame <input id="in-start" type="number" step="1" /></label>
-      <label title="Transition_Length: how long the blend lasts">Blend lasts (frames) <input id="in-length" type="number" step="1" /></label>
-      <label title="B_Start: the frame of Clip B where the blend lands">Clip B picks up at frame <input id="in-bstart" type="number" step="1" /></label>
-      <button id="btn-restore" type="button" title="Restore the proposed cut">Restore suggested cut</button>
+<details id="more-options" class="more-options">
+  <summary>More options</summary>
+  <p class="hint">Tempo, sound, how the cut is made, the figure style and the recording format. The defaults already work, so you can skip all of this.</p>
+  <section class="panel" id="view-panel" aria-labelledby="view-heading">
+    <h2 id="view-heading">Compare cuts and figure style</h2>
+    <p class="hint">Switch to a side-by-side of a hard cut, a plain blend and the beat-aware blend, or change how the dancer is drawn.</p>
+    <div class="view-options" role="group" aria-label="What to show">
+      <span class="view-switch" role="group" aria-label="View">
+        <button id="btn-view-clips" type="button" aria-pressed="true" title="Show Clip A, Clip B and the blend">Clips and blend</button>
+        <button id="btn-view-compare" type="button" aria-pressed="false" title="Show the pair as a hard cut, a plain interpolation and a beat-aware blend">Compare cuts</button>
+      </span>
+      <button id="btn-figure" type="button" class="figure-style" data-figure-style="skeleton" title="Change the figure style: Skeleton, Frankenstein, Stick figure">Figure: Skeleton</button>
+      <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
+      <span id="figure-note" class="figure-note">Fingers and toes are drawn, not tracked. They do not move on their own.</span>
     </div>
-    <div id="settings-readout" class="readout"></div>
-  </details>
-  <div id="clamp-message" class="clamp"></div>
-  <div id="blend-error" class="error" role="alert"></div>
-  <div id="boundary-warnings"></div>
-</section>
+  </section>
+  <p class="hint opt-hint">Tempo: PoseCraft finds each clip's tempo and speeds a clip up or down by at most 15 percent so the beats line up. Fix it by hand here if the estimate is wrong.</p>
+  <div id="tempo-root"></div>
+  <div id="tempo-note" class="clamp" role="status"></div>
+  ${AUDIO_PANEL_MARKUP}
+  <section class="panel" aria-labelledby="cut-heading">
+    <h2 id="cut-heading">Fine-tune the cut</h2>
+    <p class="hint">PoseCraft picks where to switch for you. Change it only if you want a different moment.</p>
+    <div id="proposed" class="status"></div>
+    <label>Cut style
+      <select id="sel-cut-style">
+        <option value="beat">Beat-aware (lands on a beat)</option>
+        <option value="current">Plain (best pose match only)</option>
+      </select>
+    </label>
+    <div id="cut-status" class="status" role="status"></div>
+    <div id="cut-message" class="clamp" role="status"></div>
+    <div id="bar-cut-message" class="clamp" role="status"></div>
+    <details class="adv">
+      <summary>Cut numbers (frames)</summary>
+      <div id="cut-info" class="readout"></div>
+      <div id="transition-controls" class="settings-grid">
+        <label title="Transition_Start: where Clip A starts to blend out">Blend starts at frame <input id="in-start" type="number" step="1" /></label>
+        <label title="Transition_Length: how long the blend lasts">Blend lasts (frames) <input id="in-length" type="number" step="1" /></label>
+        <label title="B_Start: the frame of Clip B where the blend lands">Clip B picks up at frame <input id="in-bstart" type="number" step="1" /></label>
+        <button id="btn-restore" type="button" title="Restore the proposed cut">Restore suggested cut</button>
+      </div>
+      <div id="settings-readout" class="readout"></div>
+    </details>
+    <div id="clamp-message" class="clamp"></div>
+    <div id="boundary-warnings"></div>
+  </section>
+  ${SHARE_OPTIONS_MARKUP}
+</details>
 `;
-
 function dpr(): number {
   return Math.max(1, window.devicePixelRatio || 1);
 }
@@ -191,6 +194,14 @@ function errorText(e: unknown): string {
 
 export interface BlendPage {
   show(clipA: Clip, clipB: Clip, files?: ClipFiles): void;
+  /**
+   * Swaps the shown pair (Clip A becomes Clip B and the reverse) and re-runs the load pipeline on the same Clip
+   * objects: tempo, Working_BPM, scaling, cut search, Blender. Nothing is extracted again. Playback and any
+   * recording stop first. `files` holds the already swapped files and offsets. Does nothing while no pair is shown.
+   */
+  swap(files?: ClipFiles): void;
+  /** Scrolls the views into view (smooth, or instant under prefers-reduced-motion). */
+  revealViews(): void;
   clear(): void;
 }
 
@@ -220,7 +231,7 @@ export function createBlendPage(
     audioSupported: browserAudioSupported,
     ...audioDeps,
   };
-  root.innerHTML = MARKUP;
+  root.innerHTML = BLEND_PAGE_MARKUP;
   root.style.display = 'none';
   const q = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
   const cvA = q<HTMLCanvasElement>('cv-a');
@@ -782,7 +793,8 @@ export function createBlendPage(
     if (!origA || !origB) return;
     const input = tempoInput();
     tempoPanel.update(input);
-    const w = buildTempoPanelModel(input).pair.working;
+    const model = buildTempoPanelModel(input);
+    const w = model.pair.working;
     scheduleCut();
     if (w.scaleA === curScaleA && w.scaleB === curScaleB) { audioPanel.refresh(); return; }
 
@@ -986,7 +998,7 @@ export function createBlendPage(
       recordWin = w;
       if (!same) paintScrub();
     },
-  });
+  }, { optionsRoot: q('share-options') });
 
   // Play runs inside the click (or Space key) handler, so the AudioContext is created or resumed in a user gesture.
   function doPlay(): void {
@@ -1066,12 +1078,20 @@ export function createBlendPage(
     rebuild();
   });
 
-  return {
-    show(a: Clip, b: Clip, files?: ClipFiles): void {
+  /**
+   * The load pipeline. `carry` (a swap) keeps what is already known about each Clip: its audio flag and failure
+   * message. The tempo estimates live in `tempoStates`, keyed by the Clip object, so they travel with the Clip.
+   */
+  function showPair(a: Clip, b: Clip, files?: ClipFiles, carry?: { hasAudio: Record<ClipId, boolean>; messages: Record<ClipId, string | null> }): void {
       showToken++;
       sharePanel.reset();
-      hasAudio.A = hasAudio.B = false;
-      audioMessages.A = audioMessages.B = null;
+      hasAudio.A = carry?.hasAudio.A ?? false;
+      hasAudio.B = carry?.hasAudio.B ?? false;
+      audioMessages.A = carry?.messages.A ?? null;
+      audioMessages.B = carry?.messages.B ?? null;
+      cancelAnimationFrame(rafId);
+      playback = pause(playback);
+      audioPanel.pause();
       compareMode = false;
       compareViews = null;
       q('btn-view-clips').setAttribute('aria-pressed', 'true');
@@ -1090,7 +1110,7 @@ export function createBlendPage(
       clipB = b;
       curScaleA = 1;
       curScaleB = 1;
-      override = null;
+      if (!carry) override = null; // a swap keeps a Working_BPM the user set
       cancelCutTimer();
       cutStyle = BEAT_AWARE_DEFAULT ? 'beat' : 'current';
       q<HTMLSelectElement>('sel-cut-style').value = cutStyle;
@@ -1114,11 +1134,29 @@ export function createBlendPage(
       // Uploaded videos only: sample Clips have no File and no audio, so they stay on the motion estimate.
       audioPanel.setClipFile('A', files?.A ?? null, audioOffsets.A);
       audioPanel.setClipFile('B', files?.B ?? null, audioOffsets.B);
-      if (files?.A) void analyseAudio('A', files.A, false);
-      if (files?.B) void analyseAudio('B', files.B, false);
+      if (files?.A && !hasAudio.A) void analyseAudio('A', files.A, false);
+      if (files?.B && !hasAudio.B) void analyseAudio('B', files.B, false);
       lastT = 0;
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(tick);
+  }
+
+  return {
+    show(a: Clip, b: Clip, files?: ClipFiles): void {
+      showPair(a, b, files);
+    },
+    swap(files?: ClipFiles): void {
+      if (!origA || !origB) return;
+      showPair(origB, origA, files, {
+        hasAudio: { A: hasAudio.B, B: hasAudio.A },
+        messages: { A: audioMessages.B, B: audioMessages.A },
+      });
+    },
+    revealViews(): void {
+      const views = q('views');
+      if (typeof views.scrollIntoView !== 'function') return;
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      views.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     },
     clear(): void {
       showToken++;

@@ -67,6 +67,8 @@ export interface SharePanelDeps {
     options: RecorderOptions,
   ) => RecorderHandle;
   revokeObjectURL?: (url: string) => void;
+  /** Where SHARE_OPTIONS_MARKUP is mounted when it is not inside the root element (the collapsed More options section). */
+  optionsRoot?: HTMLElement;
 }
 
 export interface SharePanel {
@@ -77,28 +79,19 @@ export interface SharePanel {
   isRecording(): boolean;
 }
 
-export const SHARE_PANEL_MARKUP = `
-<section class="panel" id="share-panel" aria-labelledby="share-heading">
-  <h2 id="share-heading">Share</h2>
-  <p class="hint">Record the blend with its sound (up to 20 seconds), then download the video.</p>
+/** The default flow: one primary action under the views, with its progress, result and Download link. */
+export const SHARE_PRIMARY_MARKUP = `
+<section class="record-box" id="share-panel" aria-labelledby="share-heading">
+  <h2 id="share-heading">Record and download</h2>
+  <p class="hint">One click records the blend with its sound (up to 20 seconds, centred on the cut). Then download the video.</p>
   <div id="share-support-message" class="clamp" role="status"></div>
   <div id="share-controls">
-    <fieldset id="share-format" class="share-format" hidden>
-      <legend>Recording format</legend>
-      <label class="checkbox-row"><input type="radio" name="share-format" id="rad-format-webm" value="WebM" checked /> WebM</label>
-      <label class="checkbox-row"><input type="radio" name="share-format" id="rad-format-mp4" value="MP4" /> MP4</label>
-      <div id="share-format-note" class="status"></div>
-    </fieldset>
-    <div id="share-format-single" class="status"></div>
     <div class="share-buttons">
-      <button id="btn-record" type="button" class="primary" title="Record up to 20 seconds of the blend around the cut, with sound">Record</button>
-      <button id="btn-record-here" type="button" title="Record up to 20 seconds from the current position, with sound">Record from here</button>
+      <button id="btn-record" type="button" class="primary record-primary" title="Record up to 20 seconds of the blend around the cut, with sound, then download it">Record and download</button>
       <button id="btn-record-stop" type="button" title="Stop now and keep what was recorded" disabled>Stop</button>
       <button id="btn-record-cancel" type="button" title="Stop and throw the recording away" disabled>Cancel</button>
     </div>
     <div id="share-record-note" class="status"></div>
-    <div id="share-window-readout" class="readout" role="status"></div>
-    <div id="share-fps" class="status" role="status"></div>
     <div id="share-progress" class="readout"></div>
     <div id="share-report" class="readout" role="status"></div>
     <div id="share-check" class="readout" role="status"></div>
@@ -108,6 +101,25 @@ export const SHARE_PANEL_MARKUP = `
 </section>
 `;
 
+/** The extras, shown inside the collapsed "More options" section: format, Record from here and the details. */
+export const SHARE_OPTIONS_MARKUP = `
+<section class="panel" id="share-options" aria-labelledby="share-options-heading">
+  <h2 id="share-options-heading">Recording options</h2>
+  <p class="hint">Record from the current position instead of around the cut, choose the file format, and see what will be recorded.</p>
+  <fieldset id="share-format" class="share-format" hidden>
+    <legend>Recording format</legend>
+    <label class="checkbox-row"><input type="radio" name="share-format" id="rad-format-webm" value="WebM" checked /> WebM</label>
+    <label class="checkbox-row"><input type="radio" name="share-format" id="rad-format-mp4" value="MP4" /> MP4</label>
+    <div id="share-format-note" class="status"></div>
+  </fieldset>
+  <div id="share-format-single" class="status"></div>
+  <div class="share-buttons">
+    <button id="btn-record-here" type="button" title="Record up to 20 seconds from the current position, with sound">Record from here</button>
+  </div>
+  <div id="share-window-readout" class="readout" role="status"></div>
+  <div id="share-fps" class="status" role="status"></div>
+</section>
+`;
 function messageOf(e: unknown): string {
   return e instanceof Error && e.message ? e.message : String(e) || 'unknown error';
 }
@@ -122,7 +134,7 @@ function megabytes(bytes: number): string {
 }
 
 export function mountSharePanel(root: HTMLElement, host: SharePanelHost, deps: SharePanelDeps = {}): SharePanel {
-  const q = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
+  const q = <T extends HTMLElement>(id: string) => (root.querySelector<T>(`#${id}`) ?? deps.optionsRoot?.querySelector<T>(`#${id}`))!;
   const controls = q('share-controls');
   const supportMessage = q('share-support-message');
   const formatSet = q('share-format');
@@ -158,6 +170,7 @@ export function mountSharePanel(root: HTMLElement, host: SharePanelHost, deps: S
   // ---- unsupported browser (35.1, 35.2): no Record control, a visible message ----
   if (!support.supported) {
     controls.hidden = true;
+    q('share-options').hidden = true;
     supportMessage.textContent = support.message;
     return { refresh(): void {}, reset(): void {}, isRecording: () => false };
   }

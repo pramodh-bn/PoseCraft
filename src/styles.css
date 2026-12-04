@@ -362,3 +362,44 @@ details.adv[open] > summary { border-bottom: 1px solid var(--panel-border); marg
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
 }
+
+
+/* ---- Second pass (owner request): simple default flow ---- */
+
+/* Swap button sits between the two clip inputs. */
+.load-grid { align-items: flex-start; }
+.swap-slot { flex: 0 0 auto; align-self: center; }
+.swap-button { background: var(--panel); border: 1px solid var(--panel-border); color: var(--text); }
+.swap-button:disabled { opacity: 0.5; }
+
+/* The views are what the page scrolls to after loading. */
+.views { scroll-margin-top: 12px; }
+
+/* Record and download: the one prominent action, directly under the views. */
+.record-box {
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin: 0 0 16px;
+}
+.record-box h2 { margin: 0 0 6px; border-bottom: 0; padding-bottom: 0; }
+.record-box .share-buttons { margin: 10px 0 4px; align-items: center; }
+.record-primary { min-height: 52px; font-size: 1.2rem; padding: 10px 30px; }
+#share-panel .share-download { min-height: 44px; font-size: 1.05rem; padding: 8px 22px; margin-top: 10px; }
+#share-progress:empty, #share-report:empty, #share-check:empty, #share-record-note:empty { display: none; }
+
+/* More options: one collapsed section with everything else. */
+.more-options { border: 1px solid var(--panel-border); border-radius: 10px; padding: 0 16px 6px; margin: 0 0 20px; background: var(--bg); }
+.more-options > summary { cursor: pointer; padding: 12px 0; min-height: 44px; font-weight: 700; font-size: 1.05rem; }
+.more-options[open] > summary { border-bottom: 1px solid var(--panel-border); margin-bottom: 12px; }
+.more-options > .hint { margin: 0 0 14px; }
+.opt-hint { margin: 0 0 8px; }
+
+@media (max-width: 700px) {
+  .swap-slot { flex-basis: 100%; }
+  .swap-button { width: 100%; }
+  .record-primary { width: 100%; }
+  .record-box { padding: 12px; }
+  .more-options { padding: 0 10px 6px; }
+}

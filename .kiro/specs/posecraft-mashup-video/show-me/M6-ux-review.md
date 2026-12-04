@@ -68,3 +68,23 @@ The pages are longer because spacing, headings and the jump bar were added and t
 ## Test changes
 
 - `test/finalWiring.test.ts`, one line: the Spooky description assertion now expects the new owner-specified text. No other test text changed.
+
+## Second pass (owner request)
+
+Request: move the download up, make the defaults the main path, and add a way to swap the clip order.
+
+- **Default flow:** first Load (the sample button and both file inputs, with **Swap A and B** between them), then Watch. Watch holds the views, then a **Record and download** box, then the sticky Play/Pause/scrub bar. One click records the centred window (20 s around the cut) in the default format. The progress, report, check result, Stop, Cancel and the Download link all appear in that box.
+- **More options** (`#more-options`, a `<details>` element, closed by default): Compare cuts and figure style, Tempo, Sound (choice and uploads), Fine-tune the cut, and Recording options (format picker, Record from here, window and frame-rate readouts). Each part has a one-line plain summary. The jump bar is gone because those sections are now collapsed.
+- **After both clips load,** the page scrolls the views to the top of the screen. It scrolls smoothly, or instantly under `prefers-reduced-motion`. The view height budget went from 190 to 410 px of chrome, so at 1366x768 the views and the Record button both sit above the sticky bar.
+- **Swap A and B** (`#swap-button`) is enabled only while blending is enabled. The swap exchanges each slot's Clip, file, offset, video size, delegate text, status, trim note, error and sample label. The slot letter in those texts is rewritten (`src/ui/swapClips.ts`, a pure helper). Then `blendPage.swap()` re-runs the load pipeline on the same Clip objects (tempo, Working_BPM, scaling, cut search, Blender). The swap first pauses playback and cancels any recording. Tempo estimates and audio results are kept per Clip, so nothing is extracted or estimated again. A user-set Working_BPM is kept. On the sample pair the cut changes from A 172 / B 42 to A 236 / B 8, and a second swap restores the original.
+- No element id was removed or renamed. The new ids are `views`, `more-options`, `view-panel`, `share-options` and `swap-button`. `#share-panel` is now the record box in Watch.
+
+Screenshots (`ux/capture2.mjs`): `after2-empty-{1366,390}`, `after2-sample-fold-*` (the first screen after loading), `after2-sample-full-*`, `after2-swapped-fold-*`, `after2-more-open-*`, `after2-recorded-fold-1366`. Page height with the sample loaded: 1356 px at 1366 and 2374 px at 390, down from 3213 and 5277 px.
+
+Not fixed:
+- At 390 px the views fill the first screen (about 1000 px), so the Record button is one scroll below them.
+- After a recording, the Download link sits under the sticky playback bar until the user scrolls. The link takes focus, which scrolls it into view in most browsers, but the bar can still cover it.
+- When playback is at the end, the record box shows "Record from here needs at least 1 second left…" even though that button is in More options. `test/finalWiring.test.ts` pins that note to `#share-record-note`, so I left it.
+- A low-confidence tempo still opens the hand controls inside the tempo panel, but it does not open More options. A first headless run recorded a 13.4 s clip that failed the duration check. The run after the layout fix passed ("Recording check passed: the file has video and audio").
+
+Test changes: no existing assertion changed. New `test/swapAndRecord.test.ts` covers the swap helper, the swap on the sample pair through `main.ts`, and the position and default behaviour of Record and download.
