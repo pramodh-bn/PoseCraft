@@ -532,7 +532,7 @@ Rules that apply to every stage:
     - After the go-ahead only, open a pull request from `dev` into `main`. Do not merge it. The owner merges it, and the deploy workflow then publishes the Judged_App
     - _Requirements: 39.1, 6.1_
 
-  - [~] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
+  - [ ] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
     - After the owner confirms the deploy finished, open the public URL in a clean browser profile (fresh user-data directory, no extensions)
     - Check that the page loads, that the Sample_Button loads the sample pair, plays the blend and starts the Generated_Beat, and that the model file, the WebAssembly files and the sample clip files load from the same origin. Ask the owner to confirm that the beat is audible
     - Record the result in `show-me/M5.md` on `dev`
@@ -540,17 +540,17 @@ Rules that apply to every stage:
     - Put no commit on `main` here
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 40.1, 40.2, 40.3_
 
-  - [~] 6.11 Owner go-ahead gate 2: tag the release
+  - [ ] 6.11 Owner go-ahead gate 2: tag the release
     - Ask the owner for an explicit go-ahead to create `v1.0.0`. If the owner wants the results of task 6.10 on `main`, open a second `dev` into `main` pull request that holds those documentation changes only, and let the owner merge it before tagging
     - Proceed only on a clear yes
     - _Requirements: 39.2, 39.3_
 
-  - [~] 6.12 Create the `v1.0.0` tag
+  - [ ] 6.12 Create the `v1.0.0` tag
     - After the go-ahead only, create the tag `v1.0.0` on the final merge commit on `main` and push it, no later than Friday 4 December 2026, 2:00 PM PT
     - Make no further change to `main` after the tag or after the official close. Keep any later work on another branch or repository at a different URL
     - _Requirements: 39.2, 39.3, 39.4, 6.2, 6.4_
 
-  - [~] 6.13 Final checkpoint - confirm the submission
+  - [ ] 6.13 Final checkpoint - confirm the submission
     - Ask the owner to confirm the public app URL, the repository URL, the tag, the write-up location and the demo video location listed in `show-me/M5.md`. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 41.1, 41.2, 41.3_
 
@@ -650,7 +650,7 @@ Rules that apply to every stage:
     - Write tests in `test/skeletonHandsFeet.test.ts` with a stub canvas context: the new digits and bones are drawn, every drawn point stays inside the Drawing_Area under the Keep_Inside_Margin with Follow_Camera on and off, output is identical on repeat calls, pose data is unchanged. Existing skeleton tests stay passing. This is cut order 2 of tonight's list
     - _Requirements: 50.1, 50.2, 50.3, 50.5, 50.6, 50.7, 50.9, 50.10_
 
-  - [-] 9.6 Wire all final release changes into the page (G5, the only task that edits these files)
+  - [x] 9.6 Wire all final release changes into the page (G5, the only task that edits these files)
     - `src/ui/audioPanel.ts`: add the labelled Beat_Style select (Spooky default), the style line and note, restart in phase on change, and `setClipFile(id, file, offsetSeconds)` plus the seek used by recording from a window
     - `src/ui/blendPage.ts`: draw every view from `poseAt` at `playbackPosition`, use `followClock` and `computeDepthCueAt`, the Hard_Cut view with `breakIndex`, the draw budget and `#draw-budget-note`, the record window gradient next to the transition gradient on the scrub bar, `restartForRecording(startSeconds)`, and `#figure-note`. Apply the facing cue as the lerp of two evaluations after reading `computeFacing`
     - `src/ui/sharePanel.ts` UI: the Record from here button, `#share-window-readout`, `#share-fps`, the shared `startRecording(window, container)` and the disabled state while recording
@@ -660,14 +660,14 @@ Rules that apply to every stage:
     - Extend `test/noNetwork.test.ts` with a scenario that starts a Spooky beat and one that records from a window, asserting no request carries video, audio or landmark data, and add tests for the style select default, the Record from here state, the trim notes and the page title
     - _Requirements: 44.1, 44.2, 44.14, 44.15, 44.17, 45.3, 45.4, 45.5, 46.1, 46.3, 46.5, 46.6, 47.3, 48.5, 48.6, 48.7, 48.9, 49.9, 49.10, 49.13, 49.15, 49.16, 50.4, 2.1, 2.3, 2.4_
 
-  - [~] 9.7 Regenerate the show-me screenshots and write show-me/M6-final.md
+  - [ ] 9.7 Regenerate the show-me screenshots and write show-me/M6-final.md
     - Re-run `scripts/showMeScreenshot.mjs` so the show-me images show the new page, Spooky beat style, record window readout and fuller hands and feet
     - Write `.kiro/specs/posecraft-mashup-video/show-me/M6-final.md`: a plain-English note on what changed, the numbers (limiter peak, kick timing error, capture rate chosen, trimmed clip frame counts, GPU against CPU extraction time and difference when measured), and which items were cut
     - List the owner checks still needed: listening to the Spooky beat, a smoothness look at the blend and cut, and a recording made on the live site
     - Commit no copyrighted music, no private footage and no owner clip
     - _Requirements: 11.1, 11.2, 11.4, 44.18, 49.19, 39.5_
 
-  - [~] 9.8 Run all checks and open the pull request into dev
+  - [ ] 9.8 Run all checks and open the pull request into dev
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
     - Open a pull request into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
