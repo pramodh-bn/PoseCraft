@@ -1531,6 +1531,11 @@
         "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796348190129
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355970563
       }
     ],
     "6.11 Owner go-ahead gate 2: tag the release": [
@@ -1558,6 +1563,11 @@
         "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796348190311
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355970642
       }
     ],
     "6.12 Create the `v1.0.0` tag": [
@@ -1585,6 +1595,11 @@
         "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796348190638
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355970728
       }
     ],
     "6.13 Final checkpoint - confirm the submission": [
@@ -1612,6 +1627,11 @@
         "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796348190908
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355970941
       }
     ],
     "1. Shared setup: branch, tracking check, steering, hooks, network-test harness": [
@@ -1794,11 +1814,6 @@
     ],
     "9.2 Implement the Spooky beat layer, voices and limiter, with timing tests for both styles (G1)": [
       {
-        "executionId": "bca8c020-a7d3-4974-9375-a3afb2ea07f9",
-        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
-        "timestamp": 1796334313451
-      },
-      {
         "executionId": "88f2a44f-81a1-456e-b5e0-5a4774bbd653",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796345099332
@@ -1842,6 +1857,11 @@
         "executionId": "a4c07900-8e58-457a-bc67-2b9a6e6beef2",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796355359925
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355961360
       }
     ],
     "9.3 Implement the record windows, the recorder window option and 60 fps capture with fallback (G2)": [
@@ -1927,6 +1947,21 @@
         "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796348191141
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355971075
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355985156
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796356258610
       }
     ],
     "9.8 Run all checks and open the pull request into dev": [
@@ -1939,6 +1974,16 @@
         "executionId": "8cfdba80-d674-4928-99c8-966964e16db2",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796348191526
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355971215
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796356261512
       }
     ],
     "9.9 UX review and cleanup of the page (owner request Dec 3)": [
@@ -1971,6 +2016,11 @@
         "executionId": "a4c07900-8e58-457a-bc67-2b9a6e6beef2",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796355360075
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796355961964
       }
     ]
   }
