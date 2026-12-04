@@ -1879,6 +1879,16 @@
         "executionId": "2cc5fc49-f24d-4d20-bfe6-f611c418855f",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796331502470
+      },
+      {
+        "executionId": "3d015e97-960b-4092-b5d8-d78edfa1960b",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796358616408
+      },
+      {
+        "executionId": "3d015e97-960b-4092-b5d8-d78edfa1960b",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796359044032
       }
     ],
     "9.4 Implement the GPU delegate with CPU fallback, trim window and extractor seek range (G3)": [
@@ -1984,6 +1994,11 @@
         "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796356261512
+      },
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796356989060
       }
     ],
     "9.9 UX review and cleanup of the page (owner request Dec 3)": [
@@ -2021,6 +2036,13 @@
         "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796355961964
+      }
+    ],
+    "9. Final release changes (Requirements 44 to 50, Dec 3)": [
+      {
+        "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796356989248
       }
     ]
   }
