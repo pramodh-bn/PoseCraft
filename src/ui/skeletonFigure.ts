@@ -323,60 +323,110 @@ export function drawSkeletonFigure(
     const { u, length } = unit(sub(wrist, p[bone.parent]), { x: 0, y: 1 });
     if (!(length > 0.5)) return;
     const n = { x: -u.y, y: u.x };
-    const palmEnd = add(wrist, u, px(0.045, 3, st));
-    paintShapes(
-      ctx,
-      [
-        () => {
-          const hw0 = px(0.014, 1.6, st);
-          const hw1 = px(0.026, 2.6, st);
-          const a1 = add(wrist, n, hw0);
-          const a2 = add(wrist, n, -hw0);
-          const b1 = add(palmEnd, n, hw1);
-          const b2 = add(palmEnd, n, -hw1);
-          ctx.moveTo(a1.x, a1.y);
-          ctx.lineTo(b1.x, b1.y);
-          ctx.lineTo(b2.x, b2.y);
-          ctx.lineTo(a2.x, a2.y);
-          ctx.closePath();
-        },
-      ],
-      st,
-    );
-    const spread = [-0.42, -0.14, 0.14, 0.42];
-    const reach = [0.7, 0.9, 0.85, 0.65];
-    const fingers: Builder[] = spread.map((angle, i) => () => {
-      const dir = { x: u.x * Math.cos(angle) - u.y * Math.sin(angle), y: u.x * Math.sin(angle) + u.y * Math.cos(angle) };
-      const start = add(palmEnd, n, (i - 1.5) * px(0.014, 1.6, st));
-      const knuckle = add(start, dir, px(0.034 * reach[i], 2.4, st));
-      const tip = add(knuckle, dir, px(0.034 * reach[i], 2.4, st));
-      ctx.moveTo(start.x, start.y);
-      ctx.lineTo(knuckle.x, knuckle.y);
-      ctx.lineTo(tip.x, tip.y);
-    });
-    paintLines(ctx, fingers, px(0.0105, 1.5, st), st);
+    // Hand_Figure (50.1): a carpal block, five metacarpals and the finger bones, each a shaft with a knuckle knob
+    // at every joint, in a fixed relaxed curl. All lengths are fixed fractions of the scale, so the output is
+    // deterministic, and every part stays within 0.125 * scale of the wrist.
+    const side = (bone.child.startsWith('left') ? 1 : -1) * (away ? -1 : 1);
+    const hst: Style = { ...st, ow: Math.max(st.ow * 0.55, 0.7) };
+    const len = (m: number): number => m * S * st.wm;
+    const dirAt = (a: number): Vec2 => ({ x: u.x * Math.cos(a) - u.y * Math.sin(a), y: u.x * Math.sin(a) + u.y * Math.cos(a) });
+    const CURL = 0.1;
+    // [fan angle, offset across the palm base (m), start along the palm (m), metacarpal (m), phalanges (m), half-width (m)]
+    const digits: [number, number, number, number, number[], number][] = [
+      [-0.95, -0.017, 0.006, 0.03, [0.024, 0.018], 0.0072],
+      [-0.42, -0.0125, 0.014, 0.046, [0.02, 0.013, 0.011], 0.0062],
+      [-0.14, -0.0042, 0.013, 0.05, [0.023, 0.015, 0.012], 0.0066],
+      [0.14, 0.0045, 0.013, 0.046, [0.021, 0.014, 0.011], 0.006],
+      [0.42, 0.012, 0.014, 0.04, [0.016, 0.011, 0.01], 0.0052],
+    ];
+    // One path for all the bones: the shafts and the counter-clockwise knobs wind the same way, so overlaps merge.
+    const knob = (c: Vec2, r: number): void => {
+      ctx.moveTo(c.x + r, c.y);
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2, true);
+    };
+    const shapes: Builder[] = [];
+    for (const [angle, across, along, meta, phalanges, hw] of digits) {
+      const a = angle * 1.35 * side;
+      const w = px(hw, 0.9, st);
+      const bone2 = (from: Vec2, to: Vec2): void => {
+        shapes.push(() => shaft(ctx, from, to, w, w * 0.78));
+        shapes.push(() => knob(to, w * 1.3));
+      };
+      let at = add(add(wrist, u, len(along)), n, len(across) * side);
+      const base = at;
+      shapes.push(() => knob(base, w * 1.3));
+      let next = add(at, dirAt(a * 0.45), len(meta));
+      bone2(at, next);
+      at = next;
+      phalanges.forEach((l, j) => {
+        next = add(at, dirAt(a - side * CURL * (j + 1)), len(l));
+        bone2(at, next);
+        at = next;
+      });
+    }
+    paintShapes(ctx, [() => block(ctx, add(wrist, u, len(0.012)), u, n, px(0.019, 2.2, st), len(0.011)), () => { for (const s of shapes) s(); }], hst);
   };
 
   const drawFoot = (bone: Bone, st: Style): void => {
     const ankle = p[bone.parent];
     const end = p[bone.child];
     const isToe = bone.child.endsWith('Toe');
+    // Depth_Cue (50.6): the foot takes the style of the shin Bone, the Bone that ends at the ankle.
+    const shin = SKELETON_BONES.find((b) => b.child === bone.parent);
+    const fst = shin ? styleOf(shin) : st;
     const { u, length } = unit(sub(end, ankle), { x: 0, y: 1 });
     if (!(length > 0.5)) return;
-    const n = { x: -u.y, y: u.x };
-    const shapes: Builder[] = [() => shaft(ctx, ankle, end, px(isToe ? 0.015 : 0.016, 1.8, st), px(isToe ? 0.0095 : 0.011, 1.2, st))];
-    shapes.push(() => circle(ctx, end, px(isToe ? 0.0165 : 0.022, 2.2, st)));
-    if (!isToe) shapes.push(() => circle(ctx, ankle, px(0.021, 2.4, st)));
-    paintShapes(ctx, shapes, st);
-    if (isToe) {
-      const toes: Builder[] = [-1, 0, 1].map((k) => () => {
-        const start = add(end, n, k * px(0.011, 1.4, st));
-        const tip = add(add(start, u, px(0.04, 3, st)), n, k * px(0.004, 0.6, st));
-        ctx.moveTo(start.x, start.y);
-        ctx.lineTo(tip.x, tip.y);
-      });
-      paintLines(ctx, toes, px(0.0095, 1.4, st), st);
+    const shapes: Builder[] = [() => shaft(ctx, ankle, end, px(isToe ? 0.015 : 0.016, 1.8, fst), px(isToe ? 0.0095 : 0.011, 1.2, fst))];
+    shapes.push(() => circle(ctx, end, px(isToe ? 0.0165 : 0.022, 2.2, fst)));
+    if (!isToe) shapes.push(() => circle(ctx, ankle, px(0.021, 2.4, fst)));
+    paintShapes(ctx, shapes, fst);
+    if (!isToe) return;
+    // Foot_Figure (50.2): three arch bones (metatarsals) from the heel toward the toe point and five two-bone toes
+    // fanned from the toe point, from the heel-to-toe direction. Fixed lengths, so the output is deterministic,
+    // and every part stays within 0.065 * scale of the toe point.
+    const heel = p[bone.child.replace('Toe', 'Heel') as JointName];
+    const { u: hu } = unit(sub(end, heel), u);
+    const hn = { x: -hu.y, y: hu.x };
+    const side = (bone.child.startsWith('left') ? 1 : -1) * (away ? -1 : 1);
+    const fine: Style = { ...fst, ow: Math.max(fst.ow * 0.55, 0.7) };
+    const len = (m: number): number => m * S * fst.wm;
+    const dirAt = (a: number): Vec2 => ({ x: hu.x * Math.cos(a) - hu.y * Math.sin(a), y: hu.x * Math.sin(a) + hu.y * Math.cos(a) });
+    const knob = (c: Vec2, r: number): void => {
+      ctx.moveTo(c.x + r, c.y);
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2, true);
+    };
+    const parts: Builder[] = [];
+    const tarsus = lerp(heel, end, 0.34);
+    for (const k of [-1, 0, 1]) {
+      const w = px(0.0058, 0.9, fst);
+      const from = add(tarsus, hn, k * len(0.005));
+      const to = add(add(end, hn, k * len(0.011)), hu, -len(0.006));
+      parts.push(() => shaft(ctx, from, to, w, w * 0.75));
+      parts.push(() => knob(from, w * 1.3));
+      parts.push(() => knob(to, w * 1.35));
     }
+    // [offset across the ball (m), fan angle, phalanges (m), half-width (m)], the big toe first and thickest.
+    const toes: [number, number, number[], number][] = [
+      [-0.019, -0.2, [0.026, 0.018], 0.0072],
+      [-0.0085, -0.07, [0.02, 0.014], 0.005],
+      [0.0018, 0.11, [0.019, 0.013], 0.0046],
+      [0.0108, 0.3, [0.017, 0.012], 0.0043],
+      [0.0188, 0.5, [0.014, 0.01], 0.004],
+    ];
+    for (const [across, angle, phalanges, hw] of toes) {
+      const w = px(hw, 0.9, fst);
+      let at = add(end, hn, len(across) * side);
+      const base = at;
+      parts.push(() => knob(base, w * 1.3));
+      phalanges.forEach((l, j) => {
+        const next = add(at, dirAt(angle * side * (1 + 0.25 * j)), len(l));
+        const a0 = at;
+        parts.push(() => shaft(ctx, a0, next, w, w * 0.78));
+        parts.push(() => knob(next, w * 1.3));
+        at = next;
+      });
+    }
+    paintShapes(ctx, [() => { for (const s of parts) s(); }], fine);
   };
 
   const drawClavicle = (bone: Bone, st: Style): void => {

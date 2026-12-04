@@ -32,9 +32,38 @@ export function play(state: PlaybackState): PlaybackState {
   return { ...state, playing: true, frame: atEnd ? 0 : state.frame, carryMs: 0 };
 }
 
-/** Holds all views at the current frame (Requirement 7.4). */
+/**
+ * Fractional playback position in frames, clamped to [0, length - 1] (Requirement 49.1). A paused or
+ * scrubbed state has no carry, so its position is the exact integer frame (49.6).
+ */
+export function playbackPosition(s: PlaybackState): number {
+  if (s.length <= 0) return 0;
+  const p = s.frame + (s.playing ? s.carryMs / MS_PER_FRAME : 0);
+  return Math.min(Math.max(p, 0), s.length - 1);
+}
+
+/** The Pose_Frame number nearest to the playback position, for the Frame_Readout and scrub bar (49.10). */
+export function nearestFrame(s: PlaybackState): number {
+  return clampFrame(Math.round(playbackPosition(s)), s.length);
+}
+
+/** Holds all views at the nearest Pose_Frame (Requirements 7.4, 49.6). */
 export function pause(state: PlaybackState): PlaybackState {
-  return { ...state, playing: false, carryMs: 0 };
+  return { ...state, frame: nearestFrame(state), playing: false, carryMs: 0 };
+}
+
+/**
+ * Sets the position from a clock reading in seconds (the audio clock, Requirement 49.13): position =
+ * seconds * PLAYBACK_FPS, split into the integer frame and the carry. Stops at the last frame like `advance`.
+ * Does nothing while paused.
+ */
+export function followClock(state: PlaybackState, seconds: number): PlaybackState {
+  if (!state.playing || !Number.isFinite(seconds)) return state;
+  const position = Math.max(0, seconds * PLAYBACK_FPS);
+  const last = state.length - 1;
+  const frame = Math.floor(position + 1e-6);
+  if (frame >= last) return { ...state, frame: Math.max(last, 0), playing: false, carryMs: 0 };
+  return { ...state, frame, carryMs: Math.max(0, (position - frame) * MS_PER_FRAME) };
 }
 
 /** Moves to a frame (clamped and rounded); playing state is kept unless the frame is the last one (Requirement 7.5). */
@@ -79,5 +108,16 @@ export function viewFrameIndexA(i: number, clipA: Clip): number {
  */
 export function viewFrameIndexB(i: number, clipB: Clip, s: TransitionSettings): number {
   const raw = s.bStart + i - s.transitionStart;
+  return Math.min(Math.max(raw, 0), clipB.frames.length - 1);
+}
+
+/** Fractional version of `viewFrameIndexA`: same clamp, position kept fractional (Requirement 49.1). */
+export function viewPositionA(position: number, clipA: Clip): number {
+  return Math.min(position, clipA.frames.length - 1);
+}
+
+/** Fractional version of `viewFrameIndexB`: same offset and clamps, position kept fractional. */
+export function viewPositionB(position: number, clipB: Clip, s: TransitionSettings): number {
+  const raw = s.bStart + position - s.transitionStart;
   return Math.min(Math.max(raw, 0), clipB.frames.length - 1);
 }

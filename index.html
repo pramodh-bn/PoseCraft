@@ -3,35 +3,55 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PoseCraft Blend Test Page</title>
+    <title>PoseCraft</title>
   </head>
   <body>
+    <a class="skip-link" href="#load-heading">Skip to the clip loader</a>
     <main class="page">
-      <h1>PoseCraft Blend Test Page</h1>
-      <section class="panel" id="load-panel">
-        <h2>Load clips</h2>
+      <div class="topbar">
+        <span class="brand"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>posecraft<span class="brand-dot">.</span></span>
+      </div>
+      <header class="site-header">
+        <div class="eyebrow">Motion lab <span>/</span> Transition maker</div>
+        <h1>Make the move<br class="mobile-break" /> between moves.</h1>
+        <p class="tagline">Try a transition between two dance routines in seconds. Load two clips and watch a dancing skeleton move from one into the other, cut on the beat.</p>
+      </header>
+      <section class="panel" id="load-panel" aria-labelledby="load-heading">
+        <div class="section-top">
+          <div class="eyebrow">01 <span>/</span> Source material</div>
+          <h2 id="load-heading">Load your clips</h2>
+        </div>
+        <div class="start-row">
+          <button id="sample-button" type="button" class="sample-button primary">Try with sample dancers</button>
+          <span class="hint">New here? Start with the sample pair. Or choose two of your own dance videos below.</span>
+        </div>
         <div class="load-grid">
-          <section id="clip-a" class="clip-slot">
-            <h3>Clip A</h3>
+          <section id="clip-a" class="clip-slot" aria-label="Clip A">
+            <div class="slot-title"><span class="slot-letter" aria-hidden="true">A</span><div><h3>Clip A</h3><span class="slot-hint">Starting routine: the one you start with</span></div></div>
             <div class="file-row">
               <input id="file-a" type="file" accept="video/*" aria-label="Clip A video file" aria-describedby="sample-label-a" />
               <span id="sample-label-a" class="sample-label"></span>
             </div>
             <div id="status-a" class="status"></div>
+            <div id="trim-note-a" class="status"></div>
             <div id="error-a" class="error" role="alert"></div>
           </section>
-          <section id="clip-b" class="clip-slot">
-            <h3>Clip B</h3>
+          <div class="swap-slot">
+            <button id="swap-button" type="button" class="swap-button" disabled title="Swap the two clips: B plays first, then A">Swap A and B</button>
+          </div>
+          <section id="clip-b" class="clip-slot" aria-label="Clip B">
+            <div class="slot-title"><span class="slot-letter" aria-hidden="true">B</span><div><h3>Clip B</h3><span class="slot-hint">Landing routine: the one you move into</span></div></div>
             <div class="file-row">
               <input id="file-b" type="file" accept="video/*" aria-label="Clip B video file" aria-describedby="sample-label-b" />
               <span id="sample-label-b" class="sample-label"></span>
             </div>
             <div id="status-b" class="status"></div>
+            <div id="trim-note-b" class="status"></div>
             <div id="error-b" class="error" role="alert"></div>
           </section>
         </div>
-        <button id="sample-button" type="button" class="sample-button">Try with sample dancers</button>
-        <div id="global-status" class="error"></div>
+        <div id="global-status" class="error" role="alert"></div>
+        <p class="privacy"><span class="privacy-lock" aria-hidden="true">&#10003;</span> Private by design <span aria-hidden="true">&mdash;</span> video never leaves your device. Nothing is uploaded.</p>
       </section>
       <div id="app"></div>
     </main>

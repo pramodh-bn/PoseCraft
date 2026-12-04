@@ -1,0 +1,188 @@
+{
+  "390": {
+    "scrollHeight": 5277,
+    "scrollWidth": 390,
+    "playTop": 790,
+    "smallTargets": 9,
+    "smallSample": [
+      {
+        "id": "chk-follow",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "scrub",
+        "w": 366,
+        "h": 28
+      },
+      {
+        "id": "tempo-a-offset",
+        "w": 129,
+        "h": 28
+      },
+      {
+        "id": "tempo-b-offset",
+        "w": 129,
+        "h": 28
+      },
+      {
+        "id": "rng-audio-volume",
+        "w": 336,
+        "h": 28
+      },
+      {
+        "id": "chk-audio-mute",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "chk-accents",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "rad-format-webm",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "h2": [
+      "PoseCraft",
+      "Load your clips",
+      "Clip A the routine you start with",
+      "Clip B the routine you move into",
+      "Watch",
+      "Tempo",
+      "Clip A",
+      "Clip B",
+      "Beat for the whole mashup",
+      "Sound",
+      "Share",
+      "Fine-tune the cut"
+    ]
+  },
+  "1366": {
+    "scrollHeight": 3213,
+    "scrollWidth": 1366,
+    "playTop": 661,
+    "smallTargets": 9,
+    "smallSample": [
+      {
+        "id": "chk-follow",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "scrub",
+        "w": 1326,
+        "h": 28
+      },
+      {
+        "id": "tempo-a-offset",
+        "w": 129,
+        "h": 28
+      },
+      {
+        "id": "tempo-b-offset",
+        "w": 129,
+        "h": 28
+      },
+      {
+        "id": "rng-audio-volume",
+        "w": 129,
+        "h": 28
+      },
+      {
+        "id": "chk-audio-mute",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "chk-accents",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "rad-format-webm",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "h2": [
+      "PoseCraft",
+      "Load your clips",
+      "Clip A the routine you start with",
+      "Clip B the routine you move into",
+      "Watch",
+      "Tempo",
+      "Clip A",
+      "Clip B",
+      "Beat for the whole mashup",
+      "Sound",
+      "Share",
+      "Fine-tune the cut"
+    ]
+  },
+  "1920": {
+    "scrollHeight": 3275,
+    "scrollWidth": 1920,
+    "playTop": 973,
+    "smallTargets": 9,
+    "smallSample": [
+      {
+        "id": "chk-follow",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "scrub",
+        "w": 1460,
+        "h": 28
+      },
+      {
+        "id": "tempo-a-offset",
+        "w": 129,
+        "h": 28
+      },
+      {
+        "id": "tempo-b-offset",
+        "w": 129,
+        "h": 28
+      },
+      {
+        "id": "rng-audio-volume",
+        "w": 129,
+        "h": 28
+      },
+      {
+        "id": "chk-audio-mute",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "chk-accents",
+        "w": 18,
+        "h": 18
+      },
+      {
+        "id": "rad-format-webm",
+        "w": 18,
+        "h": 18
+      }
+    ],
+    "h2": [
+      "PoseCraft",
+      "Load your clips",
+      "Clip A the routine you start with",
+      "Clip B the routine you move into",
+      "Watch",
+      "Tempo",
+      "Clip A",
+      "Clip B",
+      "Beat for the whole mashup",
+      "Sound",
+      "Share",
+      "Fine-tune the cut"
+    ]
+  }
+}

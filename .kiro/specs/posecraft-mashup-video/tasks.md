@@ -520,19 +520,19 @@ Rules that apply to every stage:
     - Open a pull request from `feature/mashup-m5-packaging` into `dev`. Do not merge it and do not touch `main`
     - _Requirements: 11.3, 42.6_
 
-  - [ ] 6.7 Checkpoint - the owner reviews the M5 show-me check
+  - [x] 6.7 Checkpoint - the owner reviews the M5 show-me check
     - Ask the owner to read `show-me/M5.md` and merge the M5 pull request into `dev`. Ensure all tests pass, ask the user if questions arise.
 
-  - [ ] 6.8 Owner go-ahead gate 1: ship `dev` to `main`
+  - [x] 6.8 Owner go-ahead gate 1: ship `dev` to `main`
     - Stop and ask the owner for an explicit go-ahead to ship. Merging into `main` redeploys the Judged_App. Proceed only on a clear yes, and do nothing on silence or a "maybe"
     - Remind the owner of the deadline: the official close is Friday 4 December 2026, 2:00 PM PT
     - _Requirements: 6.1, 6.2, 39.1, 39.3_
 
-  - [ ] 6.9 Open the `dev` to `main` pull request
+  - [x] 6.9 Open the `dev` to `main` pull request
     - After the go-ahead only, open a pull request from `dev` into `main`. Do not merge it. The owner merges it, and the deploy workflow then publishes the Judged_App
     - _Requirements: 39.1, 6.1_
 
-  - [ ] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
+  - [~] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
     - After the owner confirms the deploy finished, open the public URL in a clean browser profile (fresh user-data directory, no extensions)
     - Check that the page loads, that the Sample_Button loads the sample pair, plays the blend and starts the Generated_Beat, and that the model file, the WebAssembly files and the sample clip files load from the same origin. Ask the owner to confirm that the beat is audible
     - Record the result in `show-me/M5.md` on `dev`
@@ -540,17 +540,17 @@ Rules that apply to every stage:
     - Put no commit on `main` here
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 40.1, 40.2, 40.3_
 
-  - [ ] 6.11 Owner go-ahead gate 2: tag the release
+  - [~] 6.11 Owner go-ahead gate 2: tag the release
     - Ask the owner for an explicit go-ahead to create `v1.0.0`. If the owner wants the results of task 6.10 on `main`, open a second `dev` into `main` pull request that holds those documentation changes only, and let the owner merge it before tagging
     - Proceed only on a clear yes
     - _Requirements: 39.2, 39.3_
 
-  - [ ] 6.12 Create the `v1.0.0` tag
+  - [~] 6.12 Create the `v1.0.0` tag
     - After the go-ahead only, create the tag `v1.0.0` on the final merge commit on `main` and push it, no later than Friday 4 December 2026, 2:00 PM PT
     - Make no further change to `main` after the tag or after the official close. Keep any later work on another branch or repository at a different URL
     - _Requirements: 39.2, 39.3, 39.4, 6.2, 6.4_
 
-  - [ ] 6.13 Final checkpoint - confirm the submission
+  - [~] 6.13 Final checkpoint - confirm the submission
     - Ask the owner to confirm the public app URL, the repository URL, the tag, the write-up location and the demo video location listed in `show-me/M5.md`. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 41.1, 41.2, 41.3_
 
@@ -592,8 +592,102 @@ Rules that apply to every stage:
     - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`, then commit to `feature/mashup-m4-share-video` and push it. Do not merge and do not touch `main`
     - _Requirements: 43.3, 43.18, 11.1, 11.2, 11.4_
 
+- [x] 8. RTMW pose-tracker spike (owner request Dec 3, throwaway, never ships)
+  - This is a research spike. Its code lives only on `spike/rtmw` and is never merged. Only the report and one image go onto the release branch.
+  - [x] 8.1 Run the RTMW spike and write the report
+    - Owner's words, verbatim: "is mediapipe the only game in town, can we experiment with others?" and "Yes, lets do RTMW spike and see where we land"
+    - Time box: 90 minutes. Stop at the limit and report what was reached
+    - Create a separate git worktree on a new branch `spike/rtmw` from `dev`. Never merge it and do not touch `main`. Make no change to `src/` on the release branch
+    - Check the RTMW model licence (whole-body, 133 keypoints including fingers and toes) and confirm it is Apache 2.0 before using it. Record the licence source and the exact model file used
+    - Run RTMW in the browser with onnxruntime-web in headless Edge (puppeteer-core, as `scripts/exportSamples.mjs` does) on the owner's local `clips/a.mp4` and `clips/b.mp4`. Never commit the clips or any frame of them. Fetch the model and runtime once, outside the app, and upload nothing
+    - Compare with the existing MediaPipe sample poses (`public/samples/a.json`, `public/samples/b.json`) and report numbers for:
+      - per-frame speed of the shared joints
+      - finger and toe keypoints and their confidence
+      - Clip B's turn (frames 81 to 117) and running man (frames 132 to 216)
+      - left/right swaps
+      - what is lost without 3D, meaning the depth and facing cues
+    - Write `.kiro/specs/posecraft-mashup-video/spikes/rtmw.md` with the numbers, the licence finding, a recommendation, and exactly one skeleton-only comparison image (no video frames, no faces)
+    - The orchestrator commits the report and the image to the release branch. The spike code stays on `spike/rtmw`
+    - _Requirements: 4.1, 42.1_
+
+- [x] 9. Final release changes (Requirements 44 to 50, Dec 3)
+  - Group ownership follows the design section "Final release changes": tasks 9.1 to 9.5 each own their files and run in parallel. Task 9.6 is the only task that edits `src/ui/blendPage.ts`, `src/ui/audioPanel.ts`, the UI of `src/ui/sharePanel.ts`, `src/main.ts`, `index.html` and `src/styles.css`.
+  - Cut order for tonight: drop the trimming in 9.4 first, then 9.5. Keep 9.1 and 9.2.
+  - No task changes a Pose_Frame, Blender output, Tempo_Estimate, Working_BPM, Speed_Scale or Cut_Point_Search result. No task adds a network call that carries video, audio or landmark data, and no task adds a hard-coded BPM or a copyrighted sound.
+  - [x] 9.1 Implement pose interpolation and the fractional-time playback API (G4, pure parts)
+    - Create `src/blend/interpolatePose.ts` with `interpolatePose` and `poseAt` as in the design (root lerp, bone-direction rotation, no averaging of opposite directions, linear bone length, `unfilled` neighbour handling, `breakIndex` for the Hard_Cut view)
+    - Extend `src/ui/playback.ts` with `playbackPosition`, `nearestFrame`, `followClock`, `viewPositionA` and `viewPositionB`, and make `pause()` snap to `nearestFrame`. Keep the integer functions and the existing results unchanged
+    - Create `src/ui/drawBudget.ts` (`record`, `reset`, `DRAW_BUDGET_MS`, `DRAW_BUDGET_STREAK`) and add `computeDepthCueAt` to `src/ui/projection.ts`
+    - Write tests in `test/interpolatePose.test.ts`, `test/playbackFractional.test.ts` and `test/drawBudget.test.ts`: `t = 0` and `t = 1` return the endpoint frames, opposite directions are not averaged, bone lengths are continuous, `unfilled` neighbours give the nearer frame, `breakIndex` never blends, paused state shows an exact Pose_Frame, `followClock` stops at the last frame, the budget degrades after the streak and resets on a good callback
+    - Confirm the A-with-A identity and constant-bone-length tests of task 2.19 still pass
+    - _Requirements: 49.1, 49.2, 49.3, 49.4, 49.5, 49.6, 49.7, 49.8, 49.9, 49.10, 49.13, 49.14, 49.15, 49.16, 49.17, 49.18_
+
+  - [x] 9.2 Implement the Spooky beat layer, voices and limiter, with timing tests for both styles (G1)
+    - Create `src/audio/spookySchedule.ts` with `buildSpookyLayer` and `buildStyledSchedule` (pure, no random input, chord tones only, Drone_Chord_Pattern from the design). Leave `buildBeatSchedule` unchanged so both styles share one grid
+    - Create `src/audio/spookyVoices.ts` with the seeded noise (`mulberry32`), the reverb impulse, the Spooky kick, clap with repeat, hi-hat, drone and bell voices, and `createSpookyRig` (compressor, `0.891 * tanh` shaper, `dispose`) using only oscillators and generated noise
+    - Edit `src/audio/generatedBeat.ts`: add the `style` option (default `'classic'`, Classic sound unchanged), route `chord` and `bell` events through the lookahead loop, start the current chord on `place()` and `seekTo`, silence drone, reverb tail and repeat within 100 ms of `stop()`, and add the `style` argument to `renderBeatSchedule`
+    - Write tests in `test/spookySchedule.test.ts` and `test/spookyBeat.test.ts`: kick, clap and hi-hat times equal the Classic grid for the sample pair and the beat-jump check of 32.1 passes for both styles, the layer is identical on repeat calls, Classic output is unchanged
+    - Extend the `OfflineAudioContext` timing test of 4.8 to both styles (kick attack within 1 ms of schedule, 16-bar Spooky peak at or below 0.891 with the BPM read from `estimateMotionTempo` on the sample file and no BPM literal, silence 100 ms after a mid-bar `stop()`). Skip with a visible message when no browser is found
+    - _Requirements: 44.3, 44.4, 44.5, 44.6, 44.7, 44.8, 44.9, 44.10, 44.11, 44.12, 44.13, 44.14, 44.16, 32.3, 28.6, 4.2_
+
+  - [x] 9.3 Implement the record windows, the recorder window option and 60 fps capture with fallback (G2)
+    - Create `src/share/recordWindow.ts` with `centredRecordWindow`, `fromHereRecordWindow` and `recordWindowGradient`, and `src/share/captureRate.ts` with `chooseCaptureRate` and `CAPTURE_RATES` (60, 30, 25, 20, 15)
+    - Edit `src/share/recorder.ts`: add the `window` option (length and verification length from the window, `restartPlayback(startSeconds)` called after the `MediaRecorder` starts, old behaviour kept without a window) and the `captureFps` option
+    - Edit the logic of `src/ui/sharePanel.ts` only as far as these new host members and the shared `startRecording(window, container)` need. The markup and wiring changes belong to task 9.6
+    - Write tests in `test/recordWindow.test.ts`, `test/captureRate.test.ts` and the recorder tests: output of at most 20 s, cut near the start, cut near the end, exactly 20 s, from-here window and `tooShort`, gradient string on fixed inputs, first working capture rate wins and `null` when none works, fake `MediaRecorder` and clock check that `restartPlayback` gets the window start and the stop timer equals the window length. Existing recorder tests stay unchanged
+    - Fix (unplayable recording): a recording the browser cannot open (load error, timeout, no or non-finite duration, `videoWidth` 0, or a header-only file under 2 KB such as the ~1 KB WebM Edge made when `MediaRecorder` started slowly) counts as failed, shows a plain message and gets no download link. "Could not run" is kept only when the browser has no way to open a video at all
+    - _Requirements: 45.1, 45.2, 45.5, 45.6, 45.7, 45.8, 46.2, 46.4, 49.11, 49.12, 33.2, 36.2_
+
+  - [x] 9.4 Implement the GPU delegate with CPU fallback, trim window and extractor seek range (G3)
+    - Edit `src/extract/poseExtractor.ts`: `createPoseLandmarker(onDelegate?, options?)` tries the GPU delegate first and falls back to CPU with the cause, keeps the return type, supports `forceCpu`, and `extract(video, onProgress, range?)` seeks only inside the range with timestamps from `i / SAMPLE_RATE`. A CPU failure still rejects as before
+    - Create `src/extract/delegateCompare.ts` (`compareLandmarkSets`, `withinGpuTolerance`) and `scripts/compareDelegates.mjs` that runs both delegates on one local clip in headless Edge and prints the differences, times and BPM comparison. Never commit the clip
+    - Create `src/extract/trimWindow.ts` with `trimWindow` (reject under 3 s, Clip A keeps the last 15 s, Clip B keeps the first 15 s) and `ANALYSIS_LENGTH_SECONDS`, `MIN_CLIP_SECONDS`. This is the trimming part. Drop it first if time runs short, and drop only this part
+    - Write tests in `test/delegate.test.ts`, `test/delegateCompare.test.ts` and `test/trimWindow.test.ts`: GPU first, CPU after a GPU rejection with the cause passed on, a CPU rejection propagates, `compareLandmarkSets` on synthetic offsets, the trim window for short, exact and long sources for both roles, `extract` with a range on a fake video seeks from `range.start` and yields at most 450 frames
+    - _Requirements: 47.1, 47.2, 47.3, 47.4, 47.5, 47.7, 48.1, 48.2, 48.3, 48.4, 48.7, 48.10, 2.1_
+
+  - [x] 9.5 Draw fuller hands and feet on the Skeleton figure (G4)
+    - Edit only `drawHand` and `drawFoot` in `src/ui/skeletonFigure.ts`: palm block, five digits with metacarpal and phalanges, knuckle knobs and a fixed relaxed curl for the hand, and three arch bones plus five two-bone toes for the foot. Keep every part within `0.125 * scale` of the wrist and `0.065 * scale` of the toe point. Do not touch the Frankenstein or Stick renderers
+    - Use the depth-cue style of the forearm Bone for the hand and of the shin Bone for the foot
+    - Write tests in `test/skeletonHandsFeet.test.ts` with a stub canvas context: the new digits and bones are drawn, every drawn point stays inside the Drawing_Area under the Keep_Inside_Margin with Follow_Camera on and off, output is identical on repeat calls, pose data is unchanged. Existing skeleton tests stay passing. This is cut order 2 of tonight's list
+    - _Requirements: 50.1, 50.2, 50.3, 50.5, 50.6, 50.7, 50.9, 50.10_
+
+  - [x] 9.6 Wire all final release changes into the page (G5, the only task that edits these files)
+    - `src/ui/audioPanel.ts`: add the labelled Beat_Style select (Spooky default), the style line and note, restart in phase on change, and `setClipFile(id, file, offsetSeconds)` plus the seek used by recording from a window
+    - `src/ui/blendPage.ts`: draw every view from `poseAt` at `playbackPosition`, use `followClock` and `computeDepthCueAt`, the Hard_Cut view with `breakIndex`, the draw budget and `#draw-budget-note`, the record window gradient next to the transition gradient on the scrub bar, `restartForRecording(startSeconds)`, and `#figure-note`. Apply the facing cue as the lerp of two evaluations after reading `computeFacing`
+    - `src/ui/sharePanel.ts` UI: the Record from here button, `#share-window-readout`, `#share-fps`, the shared `startRecording(window, container)` and the disabled state while recording
+    - `src/main.ts`: show the delegate in the slot status (GPU or CPU with the cause), retry on CPU when the GPU fails before the first frame, check the 3-second minimum before `beginSlot` so the previous Clip is kept, call `trimWindow` and pass the range to `extract`, write the trim notes, and pass the trim offset to the audio panel and the beat detector. If task 9.4 trimming was cut, skip the trim steps only
+    - `index.html`: change the page title from "PoseCraft Blend Test Page" to "PoseCraft", add the beat style select, trim notes, record-here button, window readout, fps note, draw-budget note and figure note
+    - `src/styles.css`: styles with visible focus rings for the new controls
+    - Extend `test/noNetwork.test.ts` with a scenario that starts a Spooky beat and one that records from a window, asserting no request carries video, audio or landmark data, and add tests for the style select default, the Record from here state, the trim notes and the page title
+    - _Requirements: 44.1, 44.2, 44.14, 44.15, 44.17, 45.3, 45.4, 45.5, 46.1, 46.3, 46.5, 46.6, 47.3, 48.5, 48.6, 48.7, 48.9, 49.9, 49.10, 49.13, 49.15, 49.16, 50.4, 2.1, 2.3, 2.4_
+
+  - [x] 9.9 UX review and cleanup of the page (owner request Dec 3)
+    - Owner's words, verbatim: "Can we clean up the UI a bit, spin up an UX expert agent to do a thorough analysis of the UI and then critique its weakness and then fix it"
+    - Step 1, review: open the running page in headless Edge (puppeteer-core, as `scripts/showMeScreenshot.mjs` does) at 1366x768, 1920x1080 and a narrow 390 px width. Take screenshots in every state: empty, extracting, sample pair loaded, playing, Compare cuts, each figure style, recording, and an error
+    - Step 2, critique: write `.kiro/specs/posecraft-mashup-video/show-me/M6-ux-review.md` with a ranked critique covering visual hierarchy, layout and scrolling, control grouping and labels, wording and jargon (for example Transition_Window or Working_BPM shown to users), feedback and error messages, keyboard and focus, contrast and accessibility, and mobile
+    - Step 3, fix the top-ranked issues by layout, styling, grouping, wording and progressive disclosure (for example collapsing the advanced tempo and transition settings). Remove no feature, change no behaviour and change no element id that a test or script relies on
+    - Keep controls native and keyboard-operable with visible focus, and show every failure in a visible message until dismissed or a new action starts
+    - Set the Spooky description text to exactly: "Spooky: a generated gothic organ piece with pumping bass and heavy drums."
+    - Edit only `index.html`, `src/styles.css`, the markup and text of `src/ui/*.ts`, and the markup of `src/main.ts`. Do not edit `src/audio/*`, `src/blend/*`, `src/extract/*` or `src/share/*`
+    - Step 4, verify: run `npm test`, `npm run build` and `npm run typecheck` and keep them passing. Regenerate the show-me screenshots and add before and after screenshots to `M6-ux-review.md`
+    - _Requirements: 10, 5.1, 5.6, 44.1, 44.2, 11.1, 11.2_
+
+  - [x] 9.7 Regenerate the show-me screenshots and write show-me/M6-final.md
+    - Re-run `scripts/showMeScreenshot.mjs` so the show-me images show the new page, Spooky beat style, record window readout and fuller hands and feet
+    - Write `.kiro/specs/posecraft-mashup-video/show-me/M6-final.md`: a plain-English note on what changed, the numbers (limiter peak, kick timing error, capture rate chosen, trimmed clip frame counts, GPU against CPU extraction time and difference when measured), and which items were cut
+    - List the owner checks still needed: listening to the Spooky beat, a smoothness look at the blend and cut, and a recording made on the live site
+    - Commit no copyrighted music, no private footage and no owner clip
+    - _Requirements: 11.1, 11.2, 11.4, 44.18, 49.19, 39.5_
+
+  - [x] 9.8 Run all checks and open the pull request into dev
+    - Run `npm test`, `npm run build`, `npm run typecheck` and `npm run check-tracking`
+    - Open a pull request into `dev`. Do not merge it and do not touch `main`
+    - _Requirements: 11.3, 42.6_
+
 ## Notes
 
+- Task 9 holds the final release changes. Its cut order for tonight is: trimming in 9.4 first, then 9.5. Tasks 9.1 and 9.2 are kept.
+- Task 8 is a throwaway spike. It changes nothing in `src/` and adds no dependency to the release branch.
 - Task 7 (Requirement 43) runs on the M4 branch after task 5.8, and task 5.9 depends on task 7.5.
 - Tasks marked with `*` are optional property-based tests and can be skipped for a faster MVP. They use fast-check with at least 100 runs and carry a comment `Feature: posecraft-mashup-video, Property N: title`.
 - Example, integration and regression checks are not optional, because they come from the Testing Strategy of the design and the blend-test-page invariants of Requirement 8.
@@ -665,7 +759,13 @@ Rules that apply to every stage:
     { "id": 55, "tasks": ["6.10"] },
     { "id": 56, "tasks": ["6.11"] },
     { "id": 57, "tasks": ["6.12"] },
-    { "id": 58, "tasks": ["6.13"] }
+    { "id": 58, "tasks": ["6.13"] },
+    { "id": 59, "tasks": ["8.1"] },
+    { "id": 60, "tasks": ["9.1", "9.2", "9.3", "9.4", "9.5"] },
+    { "id": 61, "tasks": ["9.6"] },
+    { "id": 62, "tasks": ["9.9"] },
+    { "id": 63, "tasks": ["9.7"] },
+    { "id": 64, "tasks": ["9.8"] }
   ]
 }
 ```

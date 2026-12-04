@@ -4,6 +4,9 @@ import { MAX_TRANSITION_LENGTH } from '../blend/constants';
 import { SKELETON_BONES } from '../blend/skeleton';
 import type { Clip, FrameSource, PoseFrame, TransitionSettings } from '../blend/types';
 import { easeInOut } from '../blend/easing';
+import { poseAt } from '../blend/interpolatePose';
+import { recordWindowGradient, type RecordWindow } from '../share/recordWindow';
+import { DrawBudget } from './drawBudget';
 import { DEFAULT_TRANSITION_LENGTH } from '../extract/cutPointSearch';
 import { estimateMotionTempo } from '../extract/motionTempo';
 import {
@@ -17,7 +20,7 @@ import type { ClipTempo } from '../tempo/tempoTypes';
 import { buildBeatInputs, type BeatInputs } from '../tempo/beatInputs';
 import { selectTempoSource } from '../tempo/tempoSource';
 import { AUDIO_PANEL_MARKUP, mountAudioPanel, type AudioPlan, type AudioPanel } from './audioPanel';
-import { mountSharePanel, SHARE_PANEL_MARKUP, type SharePanel } from './sharePanel';
+import { mountSharePanel, SHARE_OPTIONS_MARKUP, SHARE_PRIMARY_MARKUP, type SharePanel } from './sharePanel';
 import { createWorkerDetector, decodeClipAudio, detectSeparateAudioFile, type AudioOutcome } from '../audio/audioBeat';
 import { buildTempoPanelModel, mountTempoPanel, NO_BEAT_MESSAGE, type ClipId, type TempoPanel, type TempoPanelInput } from './tempoPanel';
 import {
@@ -32,11 +35,9 @@ import {
   BEAT_AWARE_NO_BEAT_LABEL,
   buildComparisonFromTempo,
   buildComparisonViews,
-  comparisonFramesAt,
   comparisonLength,
   HARD_CUT_LABEL,
   PLAIN_INTERPOLATION_LABEL,
-  type ComparisonFrame,
   type ComparisonViews,
 } from './comparisonView';
 import { drawFrankensteinFigure } from './frankensteinFigure';
@@ -44,18 +45,22 @@ import { drawSkeletonFigure } from './skeletonFigure';
 import {
   advance,
   createPlaybackState,
+  followClock,
+  nearestFrame,
   pause,
   play,
   PLAYBACK_FPS,
+  playbackPosition,
   scrub,
   setLength,
-  viewFrameIndexA,
   viewFrameIndexB,
+  viewPositionA,
+  viewPositionB,
   type PlaybackState,
 } from './playback';
 import {
   boneKey,
-  computeDepthCue,
+  computeDepthCueAt,
   computeFacing,
   hipBounceOf,
   medianBoneLengths,
@@ -63,6 +68,7 @@ import {
   type BoneLengths,
   type DepthCue,
   type DrawingArea,
+  type Facing,
 } from './projection';
 import {
   applySetting,
@@ -75,7 +81,12 @@ import {
 export interface VideoSize { width: number; height: number }
 export interface VideoSizes { a: VideoSize | null; b: VideoSize | null }
 /** The uploaded video File of each slot, or null for a sample Clip (sample pose JSON has no audio). */
-export interface ClipFiles { A: File | null; B: File | null }
+export interface ClipFiles {
+  A: File | null;
+  B: File | null;
+  /** Seconds of each source video where its Clip starts (the trim start, 48.5). Missing means 0. */
+  offsets?: { A: number; B: number };
+}
 
 type FigureStyle = 'skeleton' | 'frankenstein' | 'stick';
 const FIGURE_STYLE_LABEL: Record<FigureStyle, string> = { skeleton: 'Figure: Skeleton', frankenstein: 'Figure: Frankenstein', stick: 'Figure: Stick figure' };
@@ -84,62 +95,82 @@ function nextFigureStyle(s: FigureStyle): FigureStyle { return FIGURE_STYLE_NEXT
 const MAX_VIEW_W = 450;
 const MAX_VIEW_H = 640;
 const MIN_VIEW_H = 240;
-const VIEW_CHROME_H = 190;
+const VIEW_CHROME_H = 410; // leaves room for the Record and download button and the playback bar under the views
 const VIEW_CHROME_W = 26;
 const VIEW_GAP = 20;
 
-const MARKUP = `
-<div class="views">
-  <div class="view"><div class="view-label" id="lbl-a">Clip A</div><canvas id="cv-a"></canvas></div>
-  <div class="view"><div class="view-label" id="lbl-b">Clip B</div><canvas id="cv-b"></canvas></div>
-  <div class="view"><div class="view-label" id="lbl-blend">Blend</div><canvas id="cv-blend"></canvas></div>
-</div>
-<div id="compare-note" class="clamp" role="status"></div>
-<div class="transport" role="group" aria-label="Playback">
-  <div class="playback-row">
-    <button id="btn-play" type="button" title="Play (Space)">Play</button>
-    <button id="btn-pause" type="button" title="Pause (Space)">Pause</button>
-    <span class="view-switch" role="group" aria-label="View">
-      <button id="btn-view-clips" type="button" aria-pressed="true" title="Show Clip A, Clip B and the blend">Clips and blend</button>
-      <button id="btn-view-compare" type="button" aria-pressed="false" title="Show the pair as a hard cut, a plain interpolation and a beat-aware blend">Compare cuts</button>
-    </span>
-    <span id="frame-readout"></span>
-    <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
-    <button id="btn-figure" type="button" class="figure-style" data-figure-style="skeleton" title="Change the figure style: Skeleton, Frankenstein, Stick figure">Figure: Skeleton</button>
-    <span id="scrub-legend" class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</span>
+export const BLEND_PAGE_MARKUP = `
+<section class="group" aria-labelledby="watch-heading">
+  <div class="section-top"><div class="eyebrow">02 <span>/</span> Preview</div><h2 id="watch-heading" class="group-title">Watch</h2></div>
+  <div id="views" class="views">
+    <div class="view"><div class="view-label" id="lbl-a">Clip A</div><div class="stage"><canvas id="cv-a" role="img" aria-label="Clip A dancer"></canvas><span class="floor-line" aria-hidden="true"></span></div></div>
+    <div class="view"><div class="view-label" id="lbl-b">Clip B</div><div class="stage"><canvas id="cv-b" role="img" aria-label="Clip B dancer"></canvas><span class="floor-line" aria-hidden="true"></span></div></div>
+    <div class="view"><div class="view-label" id="lbl-blend">Blend</div><div class="stage"><canvas id="cv-blend" role="img" aria-label="The blended dancer"></canvas><span class="floor-line" aria-hidden="true"></span></div></div>
   </div>
-  <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub" />
-</div>
-<div id="tempo-root"></div>
-<div id="tempo-note" class="clamp" role="status"></div>
-${AUDIO_PANEL_MARKUP}
-${SHARE_PANEL_MARKUP}
-<section class="panel">
-  <h2>Transition settings</h2>
-  <div id="proposed" class="status"></div>
-  <label>Cut style
-    <select id="sel-cut-style">
-      <option value="beat">Beat-aware</option>
-      <option value="current">Current</option>
-    </select>
-  </label>
-  <div id="cut-status" class="status" role="status"></div>
-  <div id="cut-info" class="readout"></div>
-  <div id="cut-message" class="clamp" role="status"></div>
-  <div id="bar-cut-message" class="clamp" role="status"></div>
-  <div id="transition-controls" class="settings-grid">
-    <label>Transition_Start (frames) <input id="in-start" type="number" step="1" /></label>
-    <label>Transition_Length (frames) <input id="in-length" type="number" step="1" /></label>
-    <label>B_Start (frames) <input id="in-bstart" type="number" step="1" /></label>
-    <button id="btn-restore" type="button">Restore proposed</button>
-  </div>
-  <div id="settings-readout" class="readout"></div>
-  <div id="clamp-message" class="clamp"></div>
+  <div id="compare-note" class="clamp" role="status"></div>
+  <div id="draw-budget-note" class="clamp" role="status"></div>
   <div id="blend-error" class="error" role="alert"></div>
-  <div id="boundary-warnings"></div>
+  ${SHARE_PRIMARY_MARKUP}
+  <div class="transport" role="group" aria-label="Playback">
+    <div class="playback-row">
+      <button id="btn-play" type="button" class="primary play-round" title="Play (Space)">Play</button>
+      <button id="btn-pause" type="button" class="pause-round" title="Pause (Space)">Pause</button>
+      <span id="frame-readout"></span>
+    </div>
+    <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub through the video" />
+    <span id="scrub-legend" class="scrub-legend" title="Transition_Window">The blue band on the slider is where Clip A blends into Clip B</span>
+  </div>
 </section>
+<details id="more-options" class="more-options">
+  <summary><span class="eyebrow">04 <span>/</span> Optional</span> More options</summary>
+  <p class="hint">Tempo, sound, how the cut is made, the figure style and the recording format. The defaults already work, so you can skip all of this.</p>
+  <section class="panel" id="view-panel" aria-labelledby="view-heading">
+    <h2 id="view-heading">Compare cuts and figure style</h2>
+    <p class="hint">Switch to a side-by-side of a hard cut, a plain blend and the beat-aware blend, or change how the dancer is drawn.</p>
+    <div class="view-options" role="group" aria-label="What to show">
+      <span class="view-switch" role="group" aria-label="View">
+        <button id="btn-view-clips" type="button" aria-pressed="true" title="Show Clip A, Clip B and the blend">Clips and blend</button>
+        <button id="btn-view-compare" type="button" aria-pressed="false" title="Show the pair as a hard cut, a plain interpolation and a beat-aware blend">Compare cuts</button>
+      </span>
+      <button id="btn-figure" type="button" class="figure-style" data-figure-style="skeleton" title="Change the figure style: Skeleton, Frankenstein, Stick figure">Figure: Skeleton</button>
+      <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
+      <span id="figure-note" class="figure-note">Fingers and toes are drawn, not tracked. They do not move on their own.</span>
+    </div>
+  </section>
+  <p class="hint opt-hint">Tempo: PoseCraft finds each clip's tempo and speeds a clip up or down by at most 15 percent so the beats line up. Fix it by hand here if the estimate is wrong.</p>
+  <div id="tempo-root"></div>
+  <div id="tempo-note" class="clamp" role="status"></div>
+  ${AUDIO_PANEL_MARKUP}
+  <section class="panel" aria-labelledby="cut-heading">
+    <h2 id="cut-heading">Fine-tune the cut</h2>
+    <p class="hint">PoseCraft picks where to switch for you. Change it only if you want a different moment.</p>
+    <div id="proposed" class="status"></div>
+    <label>Cut style
+      <select id="sel-cut-style">
+        <option value="beat">Beat-aware (lands on a beat)</option>
+        <option value="current">Plain (best pose match only)</option>
+      </select>
+    </label>
+    <div id="cut-status" class="status" role="status"></div>
+    <div id="cut-message" class="clamp" role="status"></div>
+    <div id="bar-cut-message" class="clamp" role="status"></div>
+    <details class="adv">
+      <summary>Cut numbers (frames)</summary>
+      <div id="cut-info" class="readout"></div>
+      <div id="transition-controls" class="settings-grid">
+        <label title="Transition_Start: where Clip A starts to blend out">Blend starts at frame <input id="in-start" type="number" step="1" /></label>
+        <label title="Transition_Length: how long the blend lasts">Blend lasts (frames) <input id="in-length" type="number" step="1" /></label>
+        <label title="B_Start: the frame of Clip B where the blend lands">Clip B picks up at frame <input id="in-bstart" type="number" step="1" /></label>
+        <button id="btn-restore" type="button" title="Restore the proposed cut">Restore suggested cut</button>
+      </div>
+      <div id="settings-readout" class="readout"></div>
+    </details>
+    <div id="clamp-message" class="clamp"></div>
+    <div id="boundary-warnings"></div>
+  </section>
+  ${SHARE_OPTIONS_MARKUP}
+</details>
 `;
-
 function dpr(): number {
   return Math.max(1, window.devicePixelRatio || 1);
 }
@@ -163,6 +194,14 @@ function errorText(e: unknown): string {
 
 export interface BlendPage {
   show(clipA: Clip, clipB: Clip, files?: ClipFiles): void;
+  /**
+   * Swaps the shown pair (Clip A becomes Clip B and the reverse) and re-runs the load pipeline on the same Clip
+   * objects: tempo, Working_BPM, scaling, cut search, Blender. Nothing is extracted again. Playback and any
+   * recording stop first. `files` holds the already swapped files and offsets. Does nothing while no pair is shown.
+   */
+  swap(files?: ClipFiles): void;
+  /** Scrolls the views into view (smooth, or instant under prefers-reduced-motion). */
+  revealViews(): void;
   clear(): void;
 }
 
@@ -192,7 +231,7 @@ export function createBlendPage(
     audioSupported: browserAudioSupported,
     ...audioDeps,
   };
-  root.innerHTML = MARKUP;
+  root.innerHTML = BLEND_PAGE_MARKUP;
   root.style.display = 'none';
   const q = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
   const cvA = q<HTMLCanvasElement>('cv-a');
@@ -227,6 +266,8 @@ export function createBlendPage(
   let showToken = 0;
   // Per-slot request generation: every analyseAudio call takes the next number, and only the latest one may apply.
   const audioGeneration: Record<ClipId, number> = { A: 0, B: 0 };
+  // Trim start of each Clip's source video in seconds (48.5): clip audio and the beat detector start there.
+  const audioOffsets: Record<ClipId, number> = { A: 0, B: 0 };
   let proposed: TransitionSettings | null = null;
   let defaults: TransitionSettings | null = null;
   let settings: TransitionSettings | null = null;
@@ -250,20 +291,66 @@ export function createBlendPage(
   // Last Depth_Cue per view, used as `previous` only while playback is continuous (43.16).
   const lastCue = new Map<ViewKey, DepthCue>();
 
-  /** Depth_Cue and Hip_Bounce for frame `index` of the view `key`, whose frames are `frames` (43.9, 43.10, 43.16). */
-  function figureExtras(
-    key: ViewKey,
-    pose: PoseFrame,
-    frames: readonly PoseFrame[] | null,
-    sources: readonly FrameSource[],
-    index: number,
-  ): FigureExtras {
-    const hipBounce = hipBounceOf(pose, medianHip[key]);
-    if (!frames) return { hipBounce };
-    const depth = computeDepthCue(frames, sources, index, playback.playing ? lastCue.get(key) : undefined);
-    lastCue.set(key, depth);
-    return { depth, hipBounce, facing: computeFacing(frames, sources, index) };
+  // Facing of a whole frame of a view, kept per frame because computeFacing replays up to 45 frames.
+  // Cleared with the depth inputs whenever the frames of a view can have changed.
+  const facingMemo = new Map<string, Facing>();
+  function facingOf(key: ViewKey, frames: readonly PoseFrame[], sources: readonly FrameSource[], index: number): Facing {
+    const k = `${key}:${index}`;
+    let f = facingMemo.get(k);
+    if (!f) {
+      if (facingMemo.size > 4000) facingMemo.clear();
+      f = computeFacing(frames, sources, index);
+      facingMemo.set(k, f);
+    }
+    return f;
   }
+
+  interface ViewDraw { pose: PoseFrame; unfilled: boolean; extras: FigureExtras; index: number }
+
+  /**
+   * One view at a fractional frame position (Requirement 49): the Interpolated_Pose from poseAt, the
+   * Depth_Cue from computeDepthCueAt, and the facing as the lerp of the two neighbouring frames' facing
+   * (49.9). Hip_Bounce comes from the interpolated hip. With `breakIndex` (the Hard_Cut view) nothing is
+   * blended across the switch: the depth, facing and pose all stay on the frame before it (49.18).
+   */
+  function viewAt(
+    key: ViewKey,
+    frames: readonly PoseFrame[],
+    sources: readonly FrameSource[],
+    position: number,
+    breakIndex?: number,
+  ): ViewDraw {
+    const last = frames.length - 1;
+    const p = Math.min(Math.max(position, 0), last);
+    const i0 = Math.min(Math.floor(p), last);
+    const i1 = Math.min(i0 + 1, last);
+    const t = p - i0;
+    const { pose, unfilled } = poseAt(frames, sources, p, breakIndex);
+    const single = t === 0 || i0 === i1 || (breakIndex !== undefined && i1 === breakIndex);
+    const hipBounce = hipBounceOf(pose, medianHip[key]);
+    const depth = computeDepthCueAt(frames, sources, single ? i0 : p, playback.playing ? lastCue.get(key) : undefined);
+    lastCue.set(key, depth);
+    const f0 = facingOf(key, frames, sources, i0);
+    let facing = f0;
+    if (!single) {
+      const f1 = facingOf(key, frames, sources, i1);
+      facing = { score: f0.score + (f1.score - f0.score) * t, away: t <= 0.5 ? f0.away : f1.away };
+    }
+    return { pose, unfilled, extras: { depth, hipBounce, facing }, index: Math.round(p) };
+  }
+
+  /** Blend_Weight at a fractional position: inside the window when the nearest frame is (24.7), else none. */
+  function windowWeight(position: number, start: number, length: number): number | undefined {
+    const near = Math.round(position);
+    if (near < start || near >= start + length) return undefined;
+    return easeInOut(Math.min(1, Math.max(0, (position - start) / length)));
+  }
+
+  // Draw budget (49.15, 49.16) and the integer frame the non-blend views last drew while degraded.
+  const budget = new DrawBudget();
+  let lastIntPos = -1;
+  // Record window of the share panel, painted on the scrub bar next to the transition band (45.3).
+  let recordWin: RecordWindow | null = null;
   // Figure_Style_Toggle (24.4, 43.4, 43.5): the Skeleton figure is the default; Skeleton, Frankenstein, Stick figure, then Skeleton.
   let figureStyle: FigureStyle = 'skeleton';
   // View switch: 'Clips and blend' (A, B, Blend) or 'Compare cuts' (Hard cut, Plain interpolation, Beat-aware blend).
@@ -351,8 +438,8 @@ export function createBlendPage(
     q('lbl-b').textContent = names[1];
     q('lbl-blend').textContent = names[2];
     q('scrub-legend').textContent = compareMode
-      ? 'Compare cuts: the three views have different transition windows, so the scrub bar shows no band'
-      : 'Blue band on the scrub bar marks the Transition_Window';
+      ? 'Compare cuts: each view blends at a different spot, so the slider shows no blue band'
+      : 'The blue band on the slider is where Clip A blends into Clip B';
     q('scrub-legend').classList.toggle('compare', compareMode);
   }
 
@@ -387,7 +474,7 @@ export function createBlendPage(
     scrubEl.max = String(Math.max(len - 1, 0));
     scrubEl.value = String(playback.frame);
     // Compare mode: the three views have different windows, so no single band is drawn.
-    scrubEl.style.background = compareMode ? '' : transitionWindowGradient(s, len);
+    paintScrub();
     scaleA = viewScale(referenceBoneLengths(), areaA);
     scaleB = viewScale(medianBoneLengths(clipB), areaB);
     updateDepthInputs(s);
@@ -405,9 +492,20 @@ export function createBlendPage(
     sharePanel.refresh();
   }
 
+  /** Scrub bar: the record window band (a layer along the bottom) over the transition band (45.3, 7.8). */
+  function paintScrub(): void {
+    if (compareMode || !settings) { scrubEl.style.background = ''; return; }
+    const len = playback.length;
+    const layers: string[] = [];
+    if (recordWin && len > 0) layers.push(recordWindowGradient(recordWin, len / PLAYBACK_FPS));
+    layers.push(transitionWindowGradient(settings, len, '#3a414a', '#65a6ff'));
+    scrubEl.style.background = layers.join(', ');
+  }
+
   /** Recomputes the Median_Hip_Y of every view and the blend frames the depth window reads (43.13). */
   function updateDepthInputs(s: TransitionSettings): void {
     lastCue.clear();
+    facingMemo.clear();
     blendFrames = null;
     blendSourcesCache = [];
     if (!clipA || !clipB) return;
@@ -435,93 +533,121 @@ export function createBlendPage(
     }
   }
 
-  function drawCompare(i: number): void {
+  function drawCompare(position: number, shown: number, force: boolean): void {
     const ctxs = [cvA, cvB, cvBlend].map((c) => c.getContext('2d')!);
     for (const c of ctxs) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
     const v = compareViews;
     if (!v) {
       for (const c of ctxs) c.clearRect(0, 0, areaA.widthPx, areaA.heightPx);
     } else {
-      const f = comparisonFramesAt(v, i);
-      const weight = (cut: TransitionSettings, index: number): number | undefined =>
-        index >= cut.transitionStart && index < cut.transitionStart + cut.transitionLength
-          ? easeInOut((index - cut.transitionStart) / cut.transitionLength)
-          : undefined;
+      const degraded = budget.degraded;
+      const intPos = Math.floor(position + 1e-6);
+      const redrawOthers = !degraded || force || intPos !== lastIntPos;
+      const pos = degraded ? intPos : position;
       const one = (
         ctx: CanvasRenderingContext2D,
         key: ViewKey,
         frames: readonly PoseFrame[],
         sources: readonly FrameSource[],
-        fr: ComparisonFrame,
+        at: number,
         name: string,
-        w?: number,
+        cut: TransitionSettings | null,
+        breakIndex?: number,
       ): void => {
-        const unfilled = fr.source === 'unfilled';
-        const label = `${name} frame ${fr.index}`;
-        const extras = figureExtras(key, fr.pose, frames, sources, fr.index);
-        drawInStyle(ctx, fr.pose, areaA, scaleA, unfilled, label, extras, w);
+        const vd = viewAt(key, frames, sources, at, breakIndex);
+        const w = cut ? windowWeight(at, cut.transitionStart, cut.transitionLength) : undefined;
+        drawInStyle(ctx, vd.pose, areaA, scaleA, vd.unfilled, `${name} frame ${vd.index}`, vd.extras, w);
       };
-      one(ctxs[0], 'hard', v.hardCut, v.hardCutSources, f.hardCut, HARD_CUT_LABEL);
-      one(ctxs[1], 'plain', v.plainInterpolation.frames, v.plainInterpolation.sources, f.plainInterpolation, 'Plain', weight(v.cuts.plainInterpolation, f.plainInterpolation.index));
-      one(ctxs[2], 'beat', v.beatAwareBlend.frames, v.beatAwareBlend.sources, f.beatAwareBlend, 'Beat-aware', weight(v.cuts.beatAwareBlend, f.beatAwareBlend.index));
+      if (redrawOthers) {
+        // The Hard_Cut view holds the last Clip A frame until the switch; it is never blended across it.
+        one(ctxs[0], 'hard', v.hardCut, v.hardCutSources, pos, HARD_CUT_LABEL, null, v.cuts.hardCut.transitionStart);
+        one(ctxs[1], 'plain', v.plainInterpolation.frames, v.plainInterpolation.sources, pos, 'Plain', v.cuts.plainInterpolation);
+        lastIntPos = intPos;
+      }
+      one(ctxs[2], 'beat', v.beatAwareBlend.frames, v.beatAwareBlend.sources, position, 'Beat-aware', v.cuts.beatAwareBlend);
     }
-    q('frame-readout').textContent = ` frame ${i} / ${Math.max(playback.length - 1, 0)} ${playback.playing ? '(playing)' : '(paused)'}`;
-    scrubEl.value = String(i);
+    q('frame-readout').textContent = ` frame ${shown} / ${Math.max(playback.length - 1, 0)} ${playback.playing ? '(playing)' : '(paused)'}`;
+    scrubEl.value = String(shown);
   }
 
-  function draw(): void {
+  /** Draws every view at the playback position. `force` redraws the views that degraded mode would skip. */
+  function draw(force = true): void {
     if (!clipA || !clipB || !settings) return;
-    const i = playback.frame;
-    if (compareMode) { drawCompare(i); return; }
-    const ia = viewFrameIndexA(i, clipA);
-    const ib = viewFrameIndexB(i, clipB, settings);
+    const position = playbackPosition(playback);
+    const shown = nearestFrame(playback);
+    if (compareMode) { drawCompare(position, shown, force); return; }
+    const degraded = budget.degraded;
+    const intPos = Math.floor(position + 1e-6);
+    const redrawOthers = !degraded || force || intPos !== lastIntPos;
+    const pos = degraded ? intPos : position;
     const ctxA = cvA.getContext('2d')!;
     const ctxB = cvB.getContext('2d')!;
     const ctxBl = cvBlend.getContext('2d')!;
     for (const c of [ctxA, ctxB, ctxBl]) c.setTransform(dpr(), 0, 0, dpr(), 0, 0);
-    const drawFigure = (ctx: CanvasRenderingContext2D, pose: PoseFrame, area: DrawingArea, scale: number, unfilled: boolean, label: string, extras: FigureExtras, blendWeight?: number): void => {
-      drawInStyle(ctx, pose, area, scale, unfilled, label, extras, blendWeight);
-    };
-    drawFigure(ctxA, clipA.frames[ia], areaA, scaleA, clipA.sources[ia] === 'unfilled', `A frame ${ia}`,
-      figureExtras('a', clipA.frames[ia], clipA.frames, clipA.sources, ia));
-    drawFigure(ctxB, clipB.frames[ib], areaB, scaleB, clipB.sources[ib] === 'unfilled', `B frame ${ib}`,
-      figureExtras('b', clipB.frames[ib], clipB.frames, clipB.sources, ib));
-    if (blender) {
-      const { transitionStart: st, transitionLength: tl } = settings;
-      let frame: PoseFrame | null = null;
+    if (redrawOthers) {
+      const va = viewAt('a', clipA.frames, clipA.sources, viewPositionA(pos, clipA));
+      drawInStyle(ctxA, va.pose, areaA, scaleA, va.unfilled, `A frame ${va.index}`, va.extras);
+      const vb = viewAt('b', clipB.frames, clipB.sources, viewPositionB(pos, clipB, settings));
+      drawInStyle(ctxB, vb.pose, areaB, scaleB, vb.unfilled, `B frame ${vb.index}`, vb.extras);
+      lastIntPos = intPos;
+    }
+    if (blender && blendFrames) {
+      const vd = viewAt('blend', blendFrames, blendSourcesCache, position);
+      const w = windowWeight(position, settings.transitionStart, settings.transitionLength);
+      drawInStyle(ctxBl, vd.pose, areaA, scaleA, vd.unfilled, `Blend frame ${vd.index}`, vd.extras, w);
+    } else if (blender) {
+      // The depth window could not read the blend frames: draw the nearest frame so the Blender error shows.
       try {
-        frame = blender.blendFrame(i);
+        const frame = blender.blendFrame(shown);
+        drawInStyle(ctxBl, frame, areaA, scaleA, false, `Blend frame ${shown}`, { hipBounce: hipBounceOf(frame, medianHip.blend) });
       } catch (e) {
         q('blend-error').textContent = errorText(e);
-      }
-      if (frame) {
-        const aUnf = i < st + tl && clipA.sources[Math.min(i, clipA.frames.length - 1)] === 'unfilled';
-        const bUnf = i >= st && clipB.sources[ib] === 'unfilled';
-        // 24.7: inside the Transition_Window the Frankenstein panels follow the Blend_Weight.
-        const inWindow = i >= st && i < st + tl;
-        drawFigure(ctxBl, frame, areaA, scaleA, aUnf || bUnf, `Blend frame ${i}`,
-          figureExtras('blend', frame, blendFrames, blendSourcesCache, i), inWindow ? blender.weightAt(i) : undefined);
       }
     } else {
       ctxBl.clearRect(0, 0, areaA.widthPx, areaA.heightPx);
     }
-    q('frame-readout').textContent = ` frame ${i} / ${Math.max(playback.length - 1, 0)} ${playback.playing ? '(playing)' : '(paused)'}`;
-    scrubEl.value = String(i);
+    q('frame-readout').textContent = ` frame ${shown} / ${Math.max(playback.length - 1, 0)} ${playback.playing ? '(playing)' : '(paused)'}`;
+    scrubEl.value = String(shown);
+  }
+
+  function updateBudgetNote(): void {
+    q('draw-budget-note').textContent = budget.degraded
+      ? 'Drawing is slow on this device, so the views other than the blend view update 30 times a second. The blend view stays smooth.'
+      : '';
+  }
+
+  let lastShareRefresh = 0;
+
+  /** One animation step: advance the playback, then draw. Called every refresh, and by a timer while recording. */
+  function step(t: number): void {
+    const dt = lastT ? t - lastT : 0;
+    lastT = t;
+    const before = playback;
+    // While sound plays, the audio clock drives the position (picture follows sound, 49.13). Otherwise wall clock.
+    const clock = playback.playing ? audioPanel.clockSeconds() : null;
+    playback = clock !== null ? followClock(playback, clock) : advance(playback, dt);
+    if (before.playing && !playback.playing) audioPanel.pause(); // reached the end
+    if (playback !== before || dirty) {
+      const force = dirty;
+      dirty = false;
+      const t0 = performance.now();
+      draw(force);
+      if (before.playing) {
+        const was = budget.degraded;
+        budget.record(performance.now() - t0);
+        if (budget.degraded !== was) updateBudgetNote();
+      }
+    }
+    // The from-here record window follows the playback position (46.3): refresh the share panel a few times a second.
+    if (playback.playing && !recording && t - lastShareRefresh > 200) {
+      lastShareRefresh = t;
+      sharePanel.refresh();
+    }
   }
 
   function tick(t: number): void {
     rafId = requestAnimationFrame(tick);
-    const dt = lastT ? t - lastT : 0;
-    lastT = t;
-    const before = playback;
-    // While sound plays, the audio clock drives the frame (picture follows sound). Otherwise wall clock.
-    const clock = playback.playing ? audioPanel.clockSeconds() : null;
-    playback = clock !== null ? followAudioClock(playback, clock) : advance(playback, dt);
-    if (before.playing && !playback.playing) audioPanel.pause(); // reached the end
-    if (playback !== before || dirty) {
-      dirty = false;
-      draw();
-    }
+    step(t);
   }
 
   function applyControl(control: SettingControl): void {
@@ -564,8 +690,8 @@ export function createBlendPage(
 
   function reportLine(label: string, r: CutReport): string {
     const ms = (v: number): string => (Number.isFinite(v) ? `${v.toFixed(0)} ms` : 'n/a');
-    return `${label}: Pose_Terms ${r.poseTerms.toFixed(3)}, Beat_Phase_Term ${r.beatPhaseTerm.toFixed(3)}, ` +
-      `nearest beat: A ${ms(r.nearestBeatMsA)}, B ${ms(r.nearestBeatMsB)}`;
+    return `${label}: pose match ${r.poseTerms.toFixed(3)}, beat match ${r.beatPhaseTerm.toFixed(3)} (lower is better), ` +
+      `nearest beat is ${ms(r.nearestBeatMsA)} away in Clip A and ${ms(r.nearestBeatMsB)} away in Clip B`;
   }
 
   function showCutInfo(): void {
@@ -573,7 +699,7 @@ export function createBlendPage(
     const info = q('cut-info');
     info.textContent = '';
     if (r && r.currentReport && r.beatAwareReport) {
-      info.textContent = `${reportLine('Current cut', r.currentReport)}\n${reportLine('Beat-aware cut', r.beatAwareReport)}`;
+      info.textContent = `${reportLine('Plain cut', r.currentReport)}\n${reportLine('Beat-aware cut', r.beatAwareReport)}`;
     }
     q('cut-message').textContent = !r || !r.beatTermActive ? (r ? NO_BEAT_MESSAGE : '') : (r.message ?? '');
   }
@@ -615,7 +741,7 @@ export function createBlendPage(
   function scheduleCut(): void {
     if (!clipA || !clipB) return;
     cancelCutTimer();
-    q('cut-status').textContent = 'updating cut';
+    q('cut-status').textContent = 'Updating the cut...';
     cutTimer = setTimeout(() => {
       cutTimer = null;
       q('cut-status').textContent = '';
@@ -645,7 +771,7 @@ export function createBlendPage(
 
   function showProposed(): void {
     q('proposed').textContent = proposed
-      ? `Proposed: Transition_Start ${fmt(proposed.transitionStart)}, Transition_Length ${fmt(proposed.transitionLength)}, B_Start ${fmt(proposed.bStart)}`
+      ? `Suggested cut: Clip A blends out at ${fmt(proposed.transitionStart)}, the blend lasts ${fmt(proposed.transitionLength)}, and Clip B picks up at ${fmt(proposed.bStart)}.`
       : 'No valid transition found. Manual controls remain available.';
   }
 
@@ -667,7 +793,8 @@ export function createBlendPage(
     if (!origA || !origB) return;
     const input = tempoInput();
     tempoPanel.update(input);
-    const w = buildTempoPanelModel(input).pair.working;
+    const model = buildTempoPanelModel(input);
+    const w = model.pair.working;
     scheduleCut();
     if (w.scaleA === curScaleA && w.scaleB === curScaleB) { audioPanel.refresh(); return; }
 
@@ -727,7 +854,7 @@ export function createBlendPage(
     const detector = audio.createDetector();
     let outcome: AudioOutcome;
     try {
-      outcome = await (separate ? audio.detectSeparateAudioFile : audio.decodeClipAudio)(file, label, { detector });
+      outcome = await (separate ? audio.detectSeparateAudioFile : audio.decodeClipAudio)(file, label, { detector, ...(separate ? {} : { offsetSeconds: audioOffsets[id] }) });
     } catch (e) {
       outcome = {
         status: 'failed',
@@ -824,14 +951,32 @@ export function createBlendPage(
     tempoPanel.setDisabled(locked);
     for (const id of ['btn-play', 'btn-pause', 'btn-view-clips', 'btn-view-compare']) q<HTMLButtonElement>(id).disabled = locked;
     scrubEl.disabled = locked;
+    setRecordTimer(locked);
   }
 
-  /** Rewinds to frame 0 and plays with sound. Runs inside the Record click. */
-  function restartForRecording(): void {
+  // While recording, requestAnimationFrame can be throttled (a hidden or busy tab). A timer then keeps the
+  // blend canvas drawing, so the captured stream never goes empty.
+  let recordTimer: ReturnType<typeof setInterval> | null = null;
+  const RECORD_TIMER_MS = 33;
+  function setRecordTimer(on: boolean): void {
+    if (on && recordTimer === null) {
+      recordTimer = setInterval(() => {
+        const now = performance.now();
+        if (now - lastT > RECORD_TIMER_MS * 1.5) step(now); // rAF is late: draw from the timer
+      }, RECORD_TIMER_MS);
+      (recordTimer as unknown as { unref?: () => void }).unref?.();
+    } else if (!on && recordTimer !== null) {
+      clearInterval(recordTimer);
+      recordTimer = null;
+    }
+  }
+
+  /** Seeks to the window start and plays with sound (45.5, 46.5). Runs inside the Record click. */
+  function restartForRecording(startSeconds: number): void {
     audioPanel.pause();
-    playback = play(scrub(playback, 0));
+    playback = play(scrub(playback, Math.round(startSeconds * PLAYBACK_FPS)));
     dirty = true;
-    audioPanel.play(0);
+    audioPanel.play(playback.frame / PLAYBACK_FPS);
   }
 
   const sharePanel: SharePanel = mountSharePanel(q('share-panel'), {
@@ -845,14 +990,15 @@ export function createBlendPage(
     audioClockMs: () => audioPanel.contextTimeMs(),
     restartPlayback: restartForRecording,
     lockControls,
-  });
-
-  /** Frame from the audio clock. Reaching the last frame stops playback, like `advance`. */
-  function followAudioClock(state: PlaybackState, seconds: number): PlaybackState {
-    const frame = Math.floor(seconds * PLAYBACK_FPS + 1e-6);
-    if (frame >= state.length - 1) return { ...state, frame: Math.max(state.length - 1, 0), playing: false, carryMs: 0 };
-    return frame === state.frame ? state : { ...state, frame, carryMs: 0 };
-  }
+    transitionStartSeconds: () => (settings ? settings.transitionStart / PLAYBACK_FPS : 0),
+    transitionEndSeconds: () => (settings ? (settings.transitionStart + settings.transitionLength) / PLAYBACK_FPS : 0),
+    positionSeconds: () => nearestFrame(playback) / PLAYBACK_FPS,
+    onWindowChange(w: RecordWindow | null): void {
+      const same = w === recordWin || (w !== null && recordWin !== null && w.startSeconds === recordWin.startSeconds && w.endSeconds === recordWin.endSeconds);
+      recordWin = w;
+      if (!same) paintScrub();
+    },
+  }, { optionsRoot: q('share-options') });
 
   // Play runs inside the click (or Space key) handler, so the AudioContext is created or resumed in a user gesture.
   function doPlay(): void {
@@ -880,6 +1026,7 @@ export function createBlendPage(
     figureStyle = nextFigureStyle(figureStyle);
     figureBtn.textContent = FIGURE_STYLE_LABEL[figureStyle];
     figureBtn.dataset.figureStyle = figureStyle;
+    q('figure-note').hidden = figureStyle !== 'skeleton';
     dirty = true;
     draw();
   });
@@ -909,6 +1056,7 @@ export function createBlendPage(
   scrubEl.addEventListener('input', () => {
     playback = scrub(playback, scrubEl.valueAsNumber);
     dirty = true;
+    sharePanel.refresh(); // the from-here window starts at the scrubbed position
     if (playback.playing) audioPanel.seek(playback.frame / PLAYBACK_FPS);
     else audioPanel.pause(); // paused, or scrubbed to the end
   });
@@ -930,12 +1078,20 @@ export function createBlendPage(
     rebuild();
   });
 
-  return {
-    show(a: Clip, b: Clip, files?: ClipFiles): void {
+  /**
+   * The load pipeline. `carry` (a swap) keeps what is already known about each Clip: its audio flag and failure
+   * message. The tempo estimates live in `tempoStates`, keyed by the Clip object, so they travel with the Clip.
+   */
+  function showPair(a: Clip, b: Clip, files?: ClipFiles, carry?: { hasAudio: Record<ClipId, boolean>; messages: Record<ClipId, string | null> }): void {
       showToken++;
       sharePanel.reset();
-      hasAudio.A = hasAudio.B = false;
-      audioMessages.A = audioMessages.B = null;
+      hasAudio.A = carry?.hasAudio.A ?? false;
+      hasAudio.B = carry?.hasAudio.B ?? false;
+      audioMessages.A = carry?.messages.A ?? null;
+      audioMessages.B = carry?.messages.B ?? null;
+      cancelAnimationFrame(rafId);
+      playback = pause(playback);
+      audioPanel.pause();
       compareMode = false;
       compareViews = null;
       q('btn-view-clips').setAttribute('aria-pressed', 'true');
@@ -943,13 +1099,18 @@ export function createBlendPage(
       updateViewLabels();
       q('compare-note').textContent = '';
       audioPanel.reset({ isSamplePair: !files?.A && !files?.B });
+      audioOffsets.A = files?.offsets?.A ?? 0;
+      audioOffsets.B = files?.offsets?.B ?? 0;
+      budget.reset();
+      updateBudgetNote();
+      lastIntPos = -1;
       origA = a;
       origB = b;
       clipA = a;
       clipB = b;
       curScaleA = 1;
       curScaleB = 1;
-      override = null;
+      if (!carry) override = null; // a swap keeps a Working_BPM the user set
       cancelCutTimer();
       cutStyle = BEAT_AWARE_DEFAULT ? 'beat' : 'current';
       q<HTMLSelectElement>('sel-cut-style').value = cutStyle;
@@ -971,13 +1132,31 @@ export function createBlendPage(
       applyTempo();
       tempoPanel.dismissMessage();
       // Uploaded videos only: sample Clips have no File and no audio, so they stay on the motion estimate.
-      audioPanel.setClipFile('A', files?.A ?? null);
-      audioPanel.setClipFile('B', files?.B ?? null);
-      if (files?.A) void analyseAudio('A', files.A, false);
-      if (files?.B) void analyseAudio('B', files.B, false);
+      audioPanel.setClipFile('A', files?.A ?? null, audioOffsets.A);
+      audioPanel.setClipFile('B', files?.B ?? null, audioOffsets.B);
+      if (files?.A && !hasAudio.A) void analyseAudio('A', files.A, false);
+      if (files?.B && !hasAudio.B) void analyseAudio('B', files.B, false);
       lastT = 0;
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(tick);
+  }
+
+  return {
+    show(a: Clip, b: Clip, files?: ClipFiles): void {
+      showPair(a, b, files);
+    },
+    swap(files?: ClipFiles): void {
+      if (!origA || !origB) return;
+      showPair(origB, origA, files, {
+        hasAudio: { A: hasAudio.B, B: hasAudio.A },
+        messages: { A: audioMessages.B, B: audioMessages.A },
+      });
+    },
+    revealViews(): void {
+      const views = q('views');
+      if (typeof views.scrollIntoView !== 'function') return;
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      views.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     },
     clear(): void {
       showToken++;
@@ -985,6 +1164,7 @@ export function createBlendPage(
       hasAudio.A = hasAudio.B = false;
       audioMessages.A = audioMessages.B = null;
       cancelAnimationFrame(rafId);
+      setRecordTimer(false);
       cancelCutTimer();
       lastBeat = null;
       clipA = clipB = origA = origB = null;
