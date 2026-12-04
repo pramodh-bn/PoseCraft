@@ -532,7 +532,7 @@ Rules that apply to every stage:
     - After the go-ahead only, open a pull request from `dev` into `main`. Do not merge it. The owner merges it, and the deploy workflow then publishes the Judged_App
     - _Requirements: 39.1, 6.1_
 
-  - [~] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
+  - [x] 6.10 Check the deployed app in a clean browser profile and close task 8 of blend-test-page
     - After the owner confirms the deploy finished, open the public URL in a clean browser profile (fresh user-data directory, no extensions)
     - Check that the page loads, that the Sample_Button loads the sample pair, plays the blend and starts the Generated_Beat, and that the model file, the WebAssembly files and the sample clip files load from the same origin. Ask the owner to confirm that the beat is audible
     - Record the result in `show-me/M5.md` on `dev`
@@ -540,17 +540,17 @@ Rules that apply to every stage:
     - Put no commit on `main` here
     - _Requirements: 38.1, 38.2, 38.3, 38.4, 40.1, 40.2, 40.3_
 
-  - [~] 6.11 Owner go-ahead gate 2: tag the release
+  - [x] 6.11 Owner go-ahead gate 2: tag the release
     - Ask the owner for an explicit go-ahead to create `v1.0.0`. If the owner wants the results of task 6.10 on `main`, open a second `dev` into `main` pull request that holds those documentation changes only, and let the owner merge it before tagging
     - Proceed only on a clear yes
     - _Requirements: 39.2, 39.3_
 
-  - [~] 6.12 Create the `v1.0.0` tag
+  - [x] 6.12 Create the `v1.0.0` tag
     - After the go-ahead only, create the tag `v1.0.0` on the final merge commit on `main` and push it, no later than Friday 4 December 2026, 2:00 PM PT
     - Make no further change to `main` after the tag or after the official close. Keep any later work on another branch or repository at a different URL
     - _Requirements: 39.2, 39.3, 39.4, 6.2, 6.4_
 
-  - [~] 6.13 Final checkpoint - confirm the submission
+  - [ ] 6.13 Final checkpoint - confirm the submission
     - Ask the owner to confirm the public app URL, the repository URL, the tag, the write-up location and the demo video location listed in `show-me/M5.md`. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 41.1, 41.2, 41.3_
 
