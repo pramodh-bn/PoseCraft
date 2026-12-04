@@ -87,7 +87,7 @@ describe('blend page: in-between frames, beat style and notes', () => {
   it('has the Beat style select with Spooky first and selected, and the Spooky description (44.1, 44.2, 44.15)', () => {
     const html = fs.readFileSync(new URL('../src/ui/audioPanel.ts', import.meta.url), 'utf8');
     expect(html).toMatch(/<label>Beat style\s*<select id="sel-beat-style">\s*<option value="spooky" selected>Spooky<\/option>\s*<option value="classic">Classic<\/option>/);
-    expect(audioEl('audio-beat-note').textContent).toContain('Spooky: a generated music-box tune with pizzicato bass, a soft beat and an eerie pad.');
+    expect(audioEl('audio-beat-note').textContent).toContain('Spooky: a generated gothic organ piece with pumping bass and heavy drums.');
     audioEl('sel-beat-style').value = 'classic';
     audioEl('sel-beat-style').dispatch('change');
     expect(audioEl('audio-beat-note').textContent).toContain('simple generated drum loop');

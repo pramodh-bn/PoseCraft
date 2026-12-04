@@ -4,8 +4,8 @@
   --panel: #1d222a;
   --panel-border: #2d3440;
   --text: #e6e9ee;
-  --muted: #9aa4b2;
-  --accent: #4a90e2;
+  --muted: #b4bdc9;
+  --accent: #2f6fc4;
   --error: #ff6b6b;
   --error-bg: #3a1f22;
   --warn: #f0b429;
@@ -24,7 +24,7 @@ body {
 }
 
 .page { max-width: 1500px; margin: 0 auto; padding: 24px 20px 48px; }
-h1 { font-size: 1.6rem; margin: 0 0 20px; }
+h1 { font-size: 1.8rem; margin: 0 0 6px; }
 h2 { font-size: 1.15rem; margin: 0 0 12px; }
 h3 { font-size: 1rem; margin: 0 0 8px; }
 
@@ -224,3 +224,141 @@ input[type='file'].sample-loaded { color: transparent; width: 9.5rem; }
 .transport .figure-note[hidden] { display: none; }
 .clip-slot [id^='trim-note-']:empty { display: none; }
 #share-window-readout:empty, #share-fps:empty { display: none; }
+
+
+/* ---- UX cleanup (task 9.9) ---- */
+
+/* Visible focus everywhere, then the specific rules above refine it. */
+:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.figure-style:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+summary:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-radius: 4px; }
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  background: #fff;
+  color: #000;
+  padding: 8px 12px;
+  border-radius: 6px;
+  z-index: 50;
+}
+.skip-link:focus { top: 8px; }
+
+/* Header and first run */
+.site-header { margin-bottom: 18px; }
+.tagline { margin: 0; color: var(--muted); max-width: 46rem; font-size: 1.05rem; }
+.start-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 4px 0 18px; }
+.hint { color: var(--muted); font-size: 0.9rem; margin: 0; }
+.privacy { color: var(--muted); font-size: 0.85rem; margin: 14px 0 0; }
+.slot-hint { color: var(--muted); font-weight: 400; font-size: 0.85rem; margin-left: 6px; }
+.sample-button { margin-top: 0; }
+
+/* Buttons: one size, a clear primary, and touch-sized targets. */
+button, input[type='file']::file-selector-button, .button-link {
+  min-height: 36px;
+  padding: 6px 14px;
+}
+button.primary {
+  background: #fff;
+  color: #0b1b33;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 8px 22px;
+  font-size: 1.05rem;
+}
+button.primary:disabled { background: var(--panel-border); color: var(--muted); }
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 6px;
+  text-decoration: none;
+}
+.button-link:hover { filter: brightness(1.1); }
+button:disabled { opacity: 0.6; }
+input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; accent-color: var(--accent); }
+input[type='number'], .tempo-panel input[type='text'], .tempo-panel select, select {
+  min-height: 36px;
+}
+select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font: inherit;
+}
+input[type='range'] { min-height: 28px; }
+label { cursor: pointer; }
+
+/* Groups: Load, Watch, Tempo, Sound, Share */
+.group { margin-bottom: 12px; }
+.group-title { font-size: 1.15rem; margin: 0 0 10px; }
+.jump-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.jump-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--panel);
+}
+.jump-nav a:hover { border-color: var(--info); }
+.panel h2, .group-title { border-bottom: 1px solid var(--panel-border); padding-bottom: 8px; }
+.view-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+.view-switch { display: inline-flex; gap: 6px; }
+.view-switch button[aria-pressed='true'] { outline: 2px solid var(--info); outline-offset: 1px; background: #1f4f93; }
+.view-switch button:focus-visible { outline-color: #fff; }
+.follow-camera { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.figure-note { color: var(--muted); font-size: 0.85rem; }
+.transport .playback-row { align-items: center; margin-bottom: 4px; }
+.transport .scrub-legend { display: block; margin: 2px 0 0; }
+#scrub { height: 18px; border-radius: 9px; }
+#scrub::-webkit-slider-thumb { width: 12px; height: 28px; }
+#scrub::-moz-range-thumb { width: 12px; height: 28px; }
+
+/* Advanced settings: collapsed, with a plain summary. */
+details.adv { margin: 12px 0 4px; border: 1px solid var(--panel-border); border-radius: 8px; padding: 0 12px; }
+details.adv > summary { cursor: pointer; padding: 10px 0; min-height: 40px; color: var(--text); font-weight: 600; }
+details.adv[open] > summary { border-bottom: 1px solid var(--panel-border); margin-bottom: 8px; }
+
+/* The plain pair warning repeats the longer explanation below it, so show only the explanation. */
+#tempo-pair-warning:has(+ #tempo-fallback:not([hidden])) { display: none; }
+.tempo-pair h3, .tempo-clip h3 { margin-top: 4px; }
+#cut-info { white-space: pre-line; }
+
+/* Messages stay visible and wrap long names. */
+.error, .warning, .clamp { overflow-wrap: anywhere; }
+
+/* Narrow screens */
+@media (max-width: 700px) {
+  .page { padding: 14px 12px 40px; }
+  h1 { font-size: 1.5rem; }
+  .panel { padding: 12px 12px; }
+  .start-row button.primary { width: 100%; }
+  .views { gap: 10px; }
+  .view { flex: 1 1 calc(50% - 5px); min-width: 0; padding: 8px; }
+  .view:last-child { flex-basis: 100%; }
+  .view canvas { width: 100% !important; height: auto !important; }
+  .view-options { gap: 8px; }
+  .view-switch { width: 100%; }
+  .view-switch button { flex: 1 1 0; }
+  .transport { padding: 6px 0 8px; }
+  .transport .playback-row { gap: 6px 10px; }
+  .tempo-facts { grid-template-columns: 1fr; }
+  .tempo-facts dd { margin-bottom: 4px; }
+  .tempo-row label { flex: 1 1 100%; flex-wrap: wrap; }
+  .tempo-panel input[type='text'], input[type='number'] { width: 100%; max-width: 100%; }
+  .tempo-live { flex-wrap: wrap; }
+  .settings-grid { flex-direction: column; align-items: stretch; }
+  .share-buttons button { flex: 1 1 40%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; transition: none !important; }
+}

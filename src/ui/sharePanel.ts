@@ -80,6 +80,7 @@ export interface SharePanel {
 export const SHARE_PANEL_MARKUP = `
 <section class="panel" id="share-panel" aria-labelledby="share-heading">
   <h2 id="share-heading">Share</h2>
+  <p class="hint">Record the blend with its sound (up to 20 seconds), then download the video.</p>
   <div id="share-support-message" class="clamp" role="status"></div>
   <div id="share-controls">
     <fieldset id="share-format" class="share-format" hidden>
@@ -90,7 +91,7 @@ export const SHARE_PANEL_MARKUP = `
     </fieldset>
     <div id="share-format-single" class="status"></div>
     <div class="share-buttons">
-      <button id="btn-record" type="button" title="Record up to 20 seconds of the blend around the cut, with sound">Record</button>
+      <button id="btn-record" type="button" class="primary" title="Record up to 20 seconds of the blend around the cut, with sound">Record</button>
       <button id="btn-record-here" type="button" title="Record up to 20 seconds from the current position, with sound">Record from here</button>
       <button id="btn-record-stop" type="button" title="Stop now and keep what was recorded" disabled>Stop</button>
       <button id="btn-record-cancel" type="button" title="Stop and throw the recording away" disabled>Cancel</button>
@@ -101,7 +102,7 @@ export const SHARE_PANEL_MARKUP = `
     <div id="share-progress" class="readout"></div>
     <div id="share-report" class="readout" role="status"></div>
     <div id="share-check" class="readout" role="status"></div>
-    <a id="lnk-share-download" class="share-download" hidden>Download</a>
+    <a id="lnk-share-download" class="share-download button-link" hidden>Download</a>
     <div id="share-error" class="error" role="alert"></div>
   </div>
 </section>

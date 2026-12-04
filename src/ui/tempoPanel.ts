@@ -398,6 +398,7 @@ interface ClipControls {
   low: HTMLElement;
   none: HTMLElement;
   manualRow: HTMLElement;
+  adv: HTMLDetailsElement;
   field: HTMLInputElement;
   select: HTMLSelectElement;
   slider: HTMLInputElement;
@@ -416,6 +417,7 @@ export function mountTempoPanel(root: HTMLElement, handlers: TempoPanelHandlers)
   root.textContent = '';
   const panel = el('section', { class: 'panel tempo-panel', 'aria-labelledby': 'tempo-heading' });
   panel.appendChild(el('h2', { id: 'tempo-heading' }, 'Tempo'));
+  panel.appendChild(el('p', { class: 'hint' }, "PoseCraft estimates each dancer's tempo from their movement and picks one beat for the mashup."));
 
   // One live region for failures (5.6).
   const live = el('div', { class: 'tempo-live', role: 'status', 'aria-live': 'polite', id: 'tempo-live' });
@@ -458,15 +460,15 @@ export function mountTempoPanel(root: HTMLElement, handlers: TempoPanelHandlers)
     const none = el('div', { class: 'clamp', id: `${p}-none` });
 
     const facts = el('dl', { class: 'tempo-facts' });
-    const fact = (term: string, ...vals: Node[]): void => {
-      facts.appendChild(el('dt', {}, term));
+    const fact = (term: string, tip: string, ...vals: Node[]): void => {
+      facts.appendChild(el('dt', { title: tip }, term));
       const dd = el('dd');
       for (const v of vals) dd.appendChild(v);
       facts.appendChild(dd);
     };
-    fact('Tempo source', source);
-    fact('Clip BPM', bpm);
-    fact('Confidence', confText, document.createTextNode(' '), meter);
+    fact('Found by', 'Tempo source', source);
+    fact('Tempo', 'Clip_BPM', bpm);
+    fact('How sure', 'Confidence', confText, document.createTextNode(' '), meter);
 
     const tapBtn = button(`${p}-tap`, 'Tap', `Tap tempo for ${clipName(id)}`);
     const field = el('input', { type: 'text', inputmode: 'decimal', id: `${p}-field`, autocomplete: 'off' });
@@ -481,7 +483,7 @@ export function mountTempoPanel(root: HTMLElement, handlers: TempoPanelHandlers)
     for (const v of ['auto', 'motion estimate', 'audio', 'manual']) {
       select.appendChild(el('option', { value: v }, v));
     }
-    const selectLabel = labelled(`${p}-source-select`, 'Source ', select);
+    const selectLabel = labelled(`${p}-source-select`, 'Use tempo from ', select);
 
     const slider = el('input', {
       type: 'range',
@@ -492,19 +494,22 @@ export function mountTempoPanel(root: HTMLElement, handlers: TempoPanelHandlers)
       value: '0',
     });
     const offsetOut = el('output', { for: `${p}-offset`, id: `${p}-offset-out` }, offsetText(0));
-    const sliderLabel = labelled(`${p}-offset`, `${clipName(id)} beat offset `, slider);
+    const sliderLabel = labelled(`${p}-offset`, `${clipName(id)} beat shift `, slider);
     const resetOffset = button(`${p}-offset-reset`, 'Reset offset', `Reset ${clipName(id)} beat offset to 0`);
 
     const audioInput = el('input', { type: 'file', accept: 'audio/*', id: `${p}-audio` });
-    const audioRow = row(labelled(`${p}-audio`, `${clipName(id)} audio file `, audioInput));
+    const audioRow = row(labelled(`${p}-audio`, `${clipName(id)} music file `, audioInput));
 
-    body.append(facts, low, none, manualRow, row(selectLabel), row(sliderLabel, offsetOut, resetOffset), audioRow);
+    const adv = el('details', { class: 'adv' });
+    adv.appendChild(el('summary', {}, 'Fix the tempo by hand (tap, BPM, shift, music file)'));
+    adv.append(manualRow, row(selectLabel), row(sliderLabel, offsetOut, resetOffset), audioRow);
+    body.append(facts, low, none, adv);
     section.append(notLoaded, body);
 
     const controls: HTMLElement[] = [tapBtn, field, setBtn, x2, half, select, slider, resetOffset];
 
     const c: ClipControls = {
-      section, notLoaded, body, source, bpm, confText, meter, low, none, manualRow,
+      section, notLoaded, body, source, bpm, confText, meter, low, none, manualRow, adv,
       field, select, slider, offsetOut, audioRow, controls, tap: INITIAL_TAP_STATE,
     };
 
@@ -572,7 +577,7 @@ export function mountTempoPanel(root: HTMLElement, handlers: TempoPanelHandlers)
 
   // Pair section.
   const pairSection = el('div', { class: 'tempo-pair', role: 'group', 'aria-label': 'Pair tempo' });
-  pairSection.appendChild(el('h3', {}, 'Pair'));
+  pairSection.appendChild(el('h3', {}, 'Beat for the whole mashup'));
   const pBpm = el('span', { id: 'tempo-working-bpm' });
   const pMode = el('span', { id: 'tempo-working-mode' });
   const pScaleA = el('span', { id: 'tempo-scale-a' });
@@ -580,31 +585,37 @@ export function mountTempoPanel(root: HTMLElement, handlers: TempoPanelHandlers)
   const pTotal = el('span', { id: 'tempo-total-scaling' });
   const pDerived = el('span', { id: 'tempo-derived' });
   const pFacts = el('dl', { class: 'tempo-facts' });
-  const pFact = (term: string, v: HTMLElement): void => {
-    pFacts.appendChild(el('dt', {}, term));
+  const pDetailFacts = el('dl', { class: 'tempo-facts' });
+  const addFact = (list: HTMLElement, term: string, tip: string, v: HTMLElement): void => {
+    list.appendChild(el('dt', { title: tip }, term));
     const dd = el('dd');
     dd.appendChild(v);
-    pFacts.appendChild(dd);
+    list.appendChild(dd);
   };
-  pFact('Working BPM', pBpm);
-  pFact('Chosen', pMode);
-  pFact('Speed scale A', pScaleA);
-  pFact('Speed scale B', pScaleB);
-  pFact('Total scaling', pTotal);
-  pFact('Derived from', pDerived);
+  const pFact = (term: string, tip: string, v: HTMLElement): void => addFact(pFacts, term, tip, v);
+  const pDetailFact = (term: string, tip: string, v: HTMLElement): void => addFact(pDetailFacts, term, tip, v);
+  pFact('Beat tempo', 'Working_BPM', pBpm);
+  pFact('Set by', 'Chosen', pMode);
+  pDetailFact('Clip A speed', 'Speed_Scale A', pScaleA);
+  pDetailFact('Clip B speed', 'Speed_Scale B', pScaleB);
+  pDetailFact('Total speed change', 'Total scaling', pTotal);
+  pDetailFact('Taken from', 'Derived from', pDerived);
   const pWarn = el('div', { class: 'warning', id: 'tempo-pair-warning' });
   const pExplain = el('div', { class: 'warning', id: 'tempo-fallback' });
   const barBtn = button('tempo-bar-cut', BAR_BOUNDARY_BUTTON_LABEL);
 
   const pTap = button('tempo-pair-tap', 'Tap', 'Tap tempo for the Working BPM');
   const pField = el('input', { type: 'text', inputmode: 'decimal', id: 'tempo-pair-field', autocomplete: 'off' });
-  const pFieldLabel = labelled('tempo-pair-field', 'Working BPM (40 to 240) ', pField);
+  const pFieldLabel = labelled('tempo-pair-field', 'Beat tempo in BPM (40 to 240) ', pField);
   const pSet = button('tempo-pair-set', 'Set', 'Set the Working BPM from the field');
   const pX2 = button('tempo-pair-x2', 'x2', 'Double the Working BPM');
   const pHalf = button('tempo-pair-half', '/2', 'Halve the Working BPM');
   const pReset = button('tempo-pair-reset', 'Reset to automatic');
   const pairRow = row(pTap, pFieldLabel, pSet, pX2, pHalf, pReset);
-  pairSection.append(pFacts, pWarn, pExplain, row(barBtn), pairRow);
+  const pairAdv = el('details', { class: 'adv' });
+  pairAdv.appendChild(el('summary', {}, 'Tempo details and hand controls'));
+  pairAdv.append(pDetailFacts, pairRow);
+  pairSection.append(pFacts, pWarn, pExplain, row(barBtn), pairAdv);
   const pairControls: HTMLElement[] = [pTap, pField, pSet, pX2, pHalf, pReset, barBtn];
 
   const setOverride = (r: OverrideResult): void => {
@@ -660,6 +671,7 @@ export function mountTempoPanel(root: HTMLElement, handlers: TempoPanelHandlers)
     setText(c.none, m.noBeatMessage ?? '');
     setHidden(c.none, m.noBeatMessage === null);
     c.manualRow.classList.toggle('highlight', m.highlightManual);
+    if (m.highlightManual) c.adv.open = true; // a low-confidence tempo points the user at the hand controls
     c.select.value = m.selectedSource;
     const opts = Array.from(c.select.options);
     for (const o of m.sourceOptions) {

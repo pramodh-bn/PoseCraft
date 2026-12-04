@@ -100,53 +100,68 @@ const VIEW_CHROME_W = 26;
 const VIEW_GAP = 20;
 
 const MARKUP = `
-<div class="views">
-  <div class="view"><div class="view-label" id="lbl-a">Clip A</div><canvas id="cv-a"></canvas></div>
-  <div class="view"><div class="view-label" id="lbl-b">Clip B</div><canvas id="cv-b"></canvas></div>
-  <div class="view"><div class="view-label" id="lbl-blend">Blend</div><canvas id="cv-blend"></canvas></div>
-</div>
-<div id="compare-note" class="clamp" role="status"></div>
-<div id="draw-budget-note" class="clamp" role="status"></div>
-<div class="transport" role="group" aria-label="Playback">
-  <div class="playback-row">
-    <button id="btn-play" type="button" title="Play (Space)">Play</button>
-    <button id="btn-pause" type="button" title="Pause (Space)">Pause</button>
+<nav class="jump-nav" aria-label="Jump to a section">
+  <a href="#watch-heading">Watch</a>
+  <a href="#tempo-heading">Tempo</a>
+  <a href="#audio-heading">Sound</a>
+  <a href="#share-heading">Share</a>
+</nav>
+<section class="group" aria-labelledby="watch-heading">
+  <h2 id="watch-heading" class="group-title">Watch</h2>
+  <div class="view-options" role="group" aria-label="What to show">
     <span class="view-switch" role="group" aria-label="View">
       <button id="btn-view-clips" type="button" aria-pressed="true" title="Show Clip A, Clip B and the blend">Clips and blend</button>
       <button id="btn-view-compare" type="button" aria-pressed="false" title="Show the pair as a hard cut, a plain interpolation and a beat-aware blend">Compare cuts</button>
     </span>
-    <span id="frame-readout"></span>
-    <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
     <button id="btn-figure" type="button" class="figure-style" data-figure-style="skeleton" title="Change the figure style: Skeleton, Frankenstein, Stick figure">Figure: Skeleton</button>
+    <label class="follow-camera"><input id="chk-follow" type="checkbox" checked /> Follow camera</label>
     <span id="figure-note" class="figure-note">Fingers and toes are drawn, not tracked. They do not move on their own.</span>
-    <span id="scrub-legend" class="scrub-legend">Blue band on the scrub bar marks the Transition_Window</span>
   </div>
-  <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub" />
-</div>
+  <div class="views">
+    <div class="view"><div class="view-label" id="lbl-a">Clip A</div><canvas id="cv-a" role="img" aria-label="Clip A dancer"></canvas></div>
+    <div class="view"><div class="view-label" id="lbl-b">Clip B</div><canvas id="cv-b" role="img" aria-label="Clip B dancer"></canvas></div>
+    <div class="view"><div class="view-label" id="lbl-blend">Blend</div><canvas id="cv-blend" role="img" aria-label="The blended dancer"></canvas></div>
+  </div>
+  <div id="compare-note" class="clamp" role="status"></div>
+  <div id="draw-budget-note" class="clamp" role="status"></div>
+  <div class="transport" role="group" aria-label="Playback">
+    <div class="playback-row">
+      <button id="btn-play" type="button" class="primary" title="Play (Space)">Play</button>
+      <button id="btn-pause" type="button" title="Pause (Space)">Pause</button>
+      <span id="frame-readout"></span>
+    </div>
+    <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Scrub through the video" />
+    <span id="scrub-legend" class="scrub-legend" title="Transition_Window">The blue band on the slider is where Clip A blends into Clip B</span>
+  </div>
+</section>
 <div id="tempo-root"></div>
 <div id="tempo-note" class="clamp" role="status"></div>
 ${AUDIO_PANEL_MARKUP}
 ${SHARE_PANEL_MARKUP}
-<section class="panel">
-  <h2>Transition settings</h2>
+<section class="panel" aria-labelledby="cut-heading">
+  <h2 id="cut-heading">Fine-tune the cut</h2>
+  <p class="hint">PoseCraft picks where to switch for you. Change it only if you want a different moment.</p>
   <div id="proposed" class="status"></div>
   <label>Cut style
     <select id="sel-cut-style">
-      <option value="beat">Beat-aware</option>
-      <option value="current">Current</option>
+      <option value="beat">Beat-aware (lands on a beat)</option>
+      <option value="current">Plain (best pose match only)</option>
     </select>
   </label>
   <div id="cut-status" class="status" role="status"></div>
-  <div id="cut-info" class="readout"></div>
   <div id="cut-message" class="clamp" role="status"></div>
   <div id="bar-cut-message" class="clamp" role="status"></div>
-  <div id="transition-controls" class="settings-grid">
-    <label>Transition_Start (frames) <input id="in-start" type="number" step="1" /></label>
-    <label>Transition_Length (frames) <input id="in-length" type="number" step="1" /></label>
-    <label>B_Start (frames) <input id="in-bstart" type="number" step="1" /></label>
-    <button id="btn-restore" type="button">Restore proposed</button>
-  </div>
-  <div id="settings-readout" class="readout"></div>
+  <details class="adv">
+    <summary>Cut numbers (frames)</summary>
+    <div id="cut-info" class="readout"></div>
+    <div id="transition-controls" class="settings-grid">
+      <label title="Transition_Start: where Clip A starts to blend out">Blend starts at frame <input id="in-start" type="number" step="1" /></label>
+      <label title="Transition_Length: how long the blend lasts">Blend lasts (frames) <input id="in-length" type="number" step="1" /></label>
+      <label title="B_Start: the frame of Clip B where the blend lands">Clip B picks up at frame <input id="in-bstart" type="number" step="1" /></label>
+      <button id="btn-restore" type="button" title="Restore the proposed cut">Restore suggested cut</button>
+    </div>
+    <div id="settings-readout" class="readout"></div>
+  </details>
   <div id="clamp-message" class="clamp"></div>
   <div id="blend-error" class="error" role="alert"></div>
   <div id="boundary-warnings"></div>
@@ -412,8 +427,8 @@ export function createBlendPage(
     q('lbl-b').textContent = names[1];
     q('lbl-blend').textContent = names[2];
     q('scrub-legend').textContent = compareMode
-      ? 'Compare cuts: the three views have different transition windows, so the scrub bar shows no band'
-      : 'Blue band on the scrub bar marks the Transition_Window';
+      ? 'Compare cuts: each view blends at a different spot, so the slider shows no blue band'
+      : 'The blue band on the slider is where Clip A blends into Clip B';
     q('scrub-legend').classList.toggle('compare', compareMode);
   }
 
@@ -664,8 +679,8 @@ export function createBlendPage(
 
   function reportLine(label: string, r: CutReport): string {
     const ms = (v: number): string => (Number.isFinite(v) ? `${v.toFixed(0)} ms` : 'n/a');
-    return `${label}: Pose_Terms ${r.poseTerms.toFixed(3)}, Beat_Phase_Term ${r.beatPhaseTerm.toFixed(3)}, ` +
-      `nearest beat: A ${ms(r.nearestBeatMsA)}, B ${ms(r.nearestBeatMsB)}`;
+    return `${label}: pose match ${r.poseTerms.toFixed(3)}, beat match ${r.beatPhaseTerm.toFixed(3)} (lower is better), ` +
+      `nearest beat is ${ms(r.nearestBeatMsA)} away in Clip A and ${ms(r.nearestBeatMsB)} away in Clip B`;
   }
 
   function showCutInfo(): void {
@@ -673,7 +688,7 @@ export function createBlendPage(
     const info = q('cut-info');
     info.textContent = '';
     if (r && r.currentReport && r.beatAwareReport) {
-      info.textContent = `${reportLine('Current cut', r.currentReport)}\n${reportLine('Beat-aware cut', r.beatAwareReport)}`;
+      info.textContent = `${reportLine('Plain cut', r.currentReport)}\n${reportLine('Beat-aware cut', r.beatAwareReport)}`;
     }
     q('cut-message').textContent = !r || !r.beatTermActive ? (r ? NO_BEAT_MESSAGE : '') : (r.message ?? '');
   }
@@ -715,7 +730,7 @@ export function createBlendPage(
   function scheduleCut(): void {
     if (!clipA || !clipB) return;
     cancelCutTimer();
-    q('cut-status').textContent = 'updating cut';
+    q('cut-status').textContent = 'Updating the cut...';
     cutTimer = setTimeout(() => {
       cutTimer = null;
       q('cut-status').textContent = '';
@@ -745,7 +760,7 @@ export function createBlendPage(
 
   function showProposed(): void {
     q('proposed').textContent = proposed
-      ? `Proposed: Transition_Start ${fmt(proposed.transitionStart)}, Transition_Length ${fmt(proposed.transitionLength)}, B_Start ${fmt(proposed.bStart)}`
+      ? `Suggested cut: Clip A blends out at ${fmt(proposed.transitionStart)}, the blend lasts ${fmt(proposed.transitionLength)}, and Clip B picks up at ${fmt(proposed.bStart)}.`
       : 'No valid transition found. Manual controls remain available.';
   }
 

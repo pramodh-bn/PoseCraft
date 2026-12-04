@@ -142,7 +142,7 @@ function processRawClip(slot: ClipSlot, raw: RawClip, size: { width: number; hei
   if (stats.missing === total) {
     // No Detected_Frame at all (Requirement 5.8).
     setStatus(slot, `Clip ${slot}: ${total} frames, Missing ${stats.missing}`);
-    setError(slot, `Clip ${slot}: no pose was detected in any frame ("${source}"). Blending is disabled.`);
+    setError(slot, `Clip ${slot}: no dancer was found in "${source}". Try a clip where the whole body is visible. Blending is disabled.`);
     return;
   }
 
@@ -184,7 +184,7 @@ async function handleFile(slot: ClipSlot, file: File): Promise<void> {
     const stale = beginSlot(slot);
     clipFiles[slot] = file;
     if (!video || !trim || 'rejected' in trim) {
-      setError(slot, `Clip ${slot}: could not decode video file "${file.name}".`);
+      setError(slot, `Clip ${slot}: "${file.name}" is not a video this browser can read. Choose an MP4 or WebM dance video.`);
       return;
     }
     setTrimNote(slot, trimNoteText(slot, trim));
@@ -203,7 +203,7 @@ async function handleFile(slot: ClipSlot, file: File): Promise<void> {
         video,
         (p) => {
           started = true;
-          if (!stale()) setStatus(slot, `Clip ${slot}${delegateText[slot]}: ${p.processed} / ${p.total} frames processed`);
+          if (!stale()) setStatus(slot, `Clip ${slot}${delegateText[slot]}: reading the dancer, ${p.processed} of ${p.total} frames`);
         },
         {
           ...(trim.trimmed ? { range: { startSeconds: trim.startSeconds, endSeconds: trim.endSeconds } } : {}),
@@ -222,7 +222,7 @@ async function handleFile(slot: ClipSlot, file: File): Promise<void> {
       if (!stale()) {
         setError(slot, started
           ? `Clip ${slot}: extraction failed for "${file.name}": ${text}`
-          : `Pose_Landmarker initialisation failed: ${text}`);
+          : `Clip ${slot}: the dancer-tracking model could not start (${text}). Reload the page and try again.`);
       }
     }
   } finally {

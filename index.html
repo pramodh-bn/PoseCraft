@@ -6,13 +6,21 @@
     <title>PoseCraft</title>
   </head>
   <body>
+    <a class="skip-link" href="#load-heading">Skip to the clip loader</a>
     <main class="page">
-      <h1>PoseCraft Blend Test Page</h1>
-      <section class="panel" id="load-panel">
-        <h2>Load clips</h2>
+      <header class="site-header">
+        <h1>PoseCraft</h1>
+        <p class="tagline">Try a transition between two dance routines in seconds. Load two clips and watch a dancing skeleton move from one into the other, cut on the beat.</p>
+      </header>
+      <section class="panel" id="load-panel" aria-labelledby="load-heading">
+        <h2 id="load-heading">Load your clips</h2>
+        <div class="start-row">
+          <button id="sample-button" type="button" class="sample-button primary">Try with sample dancers</button>
+          <span class="hint">New here? Start with the sample pair. Or choose two of your own dance videos below.</span>
+        </div>
         <div class="load-grid">
-          <section id="clip-a" class="clip-slot">
-            <h3>Clip A</h3>
+          <section id="clip-a" class="clip-slot" aria-label="Clip A">
+            <h3>Clip A <span class="slot-hint">the routine you start with</span></h3>
             <div class="file-row">
               <input id="file-a" type="file" accept="video/*" aria-label="Clip A video file" aria-describedby="sample-label-a" />
               <span id="sample-label-a" class="sample-label"></span>
@@ -21,8 +29,8 @@
             <div id="trim-note-a" class="status"></div>
             <div id="error-a" class="error" role="alert"></div>
           </section>
-          <section id="clip-b" class="clip-slot">
-            <h3>Clip B</h3>
+          <section id="clip-b" class="clip-slot" aria-label="Clip B">
+            <h3>Clip B <span class="slot-hint">the routine you move into</span></h3>
             <div class="file-row">
               <input id="file-b" type="file" accept="video/*" aria-label="Clip B video file" aria-describedby="sample-label-b" />
               <span id="sample-label-b" class="sample-label"></span>
@@ -32,8 +40,8 @@
             <div id="error-b" class="error" role="alert"></div>
           </section>
         </div>
-        <button id="sample-button" type="button" class="sample-button">Try with sample dancers</button>
-        <div id="global-status" class="error"></div>
+        <div id="global-status" class="error" role="alert"></div>
+        <p class="privacy">Your videos stay on your device. Nothing is uploaded.</p>
       </section>
       <div id="app"></div>
     </main>

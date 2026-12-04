@@ -91,9 +91,9 @@ export interface AudioPanel {
 
 export const AUDIO_PANEL_MARKUP = `
 <section class="panel" id="audio-panel" aria-labelledby="audio-heading">
-  <h2 id="audio-heading">Audio</h2>
+  <h2 id="audio-heading">Sound</h2>
   <div class="settings-grid">
-    <label>Audio source
+    <label>Sound to play
       <select id="sel-audio-source">
         <option value="generated beat">Generated beat</option>
         <option value="clip audio">Clip audio</option>
@@ -108,17 +108,20 @@ export const AUDIO_PANEL_MARKUP = `
       </select>
     </label>
     <label class="checkbox-row"><input id="chk-audio-mute" type="checkbox" /> Mute</label>
-    <label class="checkbox-row"><input id="chk-accents" type="checkbox" checked /> Accent kicks on the dancer's movement accents</label>
+    <label class="checkbox-row"><input id="chk-accents" type="checkbox" checked /> Extra kick on the dancer's big moves</label>
   </div>
   <div id="audio-active" class="readout"></div>
   <div id="audio-beat-line" class="readout"></div>
-  <div id="audio-beat-note" class="status">Spooky: a generated music-box tune with pizzicato bass, a soft beat and an eerie pad.</div>
+  <div id="audio-beat-note" class="status">Spooky: a generated gothic organ piece with pumping bass and heavy drums.</div>
   <div id="audio-clip-status" class="status"></div>
-  <div class="settings-grid">
-    <label>Uploaded track for Clip A <input id="in-audio-a" type="file" accept="audio/*" /></label>
-    <label>Uploaded track for Clip B <input id="in-audio-b" type="file" accept="audio/*" /></label>
-  </div>
-  <div id="audio-upload-status" class="status"></div>
+  <details class="adv">
+    <summary>Use your own music</summary>
+    <div class="settings-grid">
+      <label>Your track for Clip A <input id="in-audio-a" type="file" accept="audio/*" /></label>
+      <label>Your track for Clip B <input id="in-audio-b" type="file" accept="audio/*" /></label>
+    </div>
+    <div id="audio-upload-status" class="status"></div>
+  </details>
   <div id="audio-compare-note" class="status"></div>
   <div id="audio-message" class="clamp" role="status"></div>
   <div id="audio-error" class="error" role="alert"></div>
@@ -126,11 +129,11 @@ export const AUDIO_PANEL_MARKUP = `
 `;
 
 const NO_TEMPO_MESSAGE =
-  'Set a tempo for at least one Clip before the beat can play. Use the tempo controls above (tap, BPM field, or the Working BPM override).';
+  'Set a tempo for at least one Clip before the beat can play. Use the tempo controls above (tap, the BPM field, or the beat tempo box).';
 const COMPARE_NOTE =
-  'Compare cuts plays only the generated beat at the Working_BPM, whichever source is chosen. Switch back to Clips and blend to hear clip audio or an uploaded track.';
+  'Compare cuts plays only the generated beat at the beat tempo, whichever sound is chosen. Switch back to Clips and blend to hear clip audio or an uploaded track.';
 const BEAT_NOTE: Record<BeatStyle, string> = {
-  spooky: 'Spooky: a generated music-box tune with pizzicato bass, a soft beat and an eerie pad.',
+  spooky: 'Spooky: a generated gothic organ piece with pumping bass and heavy drums.',
   classic: 'The generated beat is a simple generated drum loop (kick, clap and hi-hat) made in your browser. It is not a song or a full mix.',
 };
 const BEAT_STYLE_NAME: Record<BeatStyle, string> = { spooky: 'Spooky', classic: 'Classic' };
@@ -461,12 +464,12 @@ export function mountAudioPanel(root: HTMLElement, host: AudioPanelHost): AudioP
     const plan = host.plan();
     const source = effectiveSource();
     q('audio-active').textContent = host.compare()
-      ? `Active audio source: generated beat (Compare cuts view; chosen source: ${sourceState.active}).`
-      : `Active audio source: ${sourceState.active}.`;
+      ? `Playing: generated beat (Compare cuts view; chosen sound: ${sourceState.active}).`
+      : `Playing: ${sourceState.active}.`;
     const bpm = plan?.workingBpm ?? null;
     const beatLine = q('audio-beat-line');
     if (source === 'generated beat') {
-      beatLine.textContent = bpm === null ? NO_TEMPO_MESSAGE : `Beat style: ${BEAT_STYLE_NAME[beatStyle]}. Generated beat plays at ${bpm.toFixed(1)} BPM (the Working_BPM).`;
+      beatLine.textContent = bpm === null ? NO_TEMPO_MESSAGE : `Beat style: ${BEAT_STYLE_NAME[beatStyle]}. Generated beat plays at ${bpm.toFixed(1)} BPM (the beat tempo of the pair).`;
     } else {
       beatLine.textContent = '';
     }

@@ -1,0 +1,185 @@
+{
+  "390": {
+    "scrollHeight": 4769,
+    "scrollWidth": 390,
+    "playTop": 619,
+    "smallTargets": 21,
+    "smallSample": [
+      {
+        "id": "file-a",
+        "w": 152,
+        "h": 27
+      },
+      {
+        "id": "file-b",
+        "w": 152,
+        "h": 27
+      },
+      {
+        "id": "btn-view-clips",
+        "w": 123,
+        "h": 27
+      },
+      {
+        "id": "btn-view-compare",
+        "w": 111,
+        "h": 27
+      },
+      {
+        "id": "chk-follow",
+        "w": 13,
+        "h": 13
+      },
+      {
+        "id": "btn-figure",
+        "w": 126,
+        "h": 27
+      },
+      {
+        "id": "scrub",
+        "w": 350,
+        "h": 14
+      },
+      {
+        "id": "tempo-a-offset",
+        "w": 129,
+        "h": 16
+      }
+    ],
+    "h2": [
+      "PoseCraft Blend Test Page",
+      "Load clips",
+      "Clip A",
+      "Clip B",
+      "Tempo",
+      "Clip A",
+      "Clip B",
+      "Pair",
+      "Audio",
+      "Share",
+      "Transition settings"
+    ]
+  },
+  "1366": {
+    "scrollHeight": 2909,
+    "scrollWidth": 1366,
+    "playTop": 680,
+    "smallTargets": 21,
+    "smallSample": [
+      {
+        "id": "file-a",
+        "w": 152,
+        "h": 27
+      },
+      {
+        "id": "file-b",
+        "w": 152,
+        "h": 27
+      },
+      {
+        "id": "btn-view-clips",
+        "w": 123,
+        "h": 27
+      },
+      {
+        "id": "btn-view-compare",
+        "w": 111,
+        "h": 27
+      },
+      {
+        "id": "chk-follow",
+        "w": 13,
+        "h": 13
+      },
+      {
+        "id": "btn-figure",
+        "w": 126,
+        "h": 27
+      },
+      {
+        "id": "scrub",
+        "w": 1326,
+        "h": 14
+      },
+      {
+        "id": "tempo-a-offset",
+        "w": 129,
+        "h": 16
+      }
+    ],
+    "h2": [
+      "PoseCraft Blend Test Page",
+      "Load clips",
+      "Clip A",
+      "Clip B",
+      "Tempo",
+      "Clip A",
+      "Clip B",
+      "Pair",
+      "Audio",
+      "Share",
+      "Transition settings"
+    ]
+  },
+  "1920": {
+    "scrollHeight": 2971,
+    "scrollWidth": 1920,
+    "playTop": 992,
+    "smallTargets": 21,
+    "smallSample": [
+      {
+        "id": "file-a",
+        "w": 152,
+        "h": 27
+      },
+      {
+        "id": "file-b",
+        "w": 152,
+        "h": 27
+      },
+      {
+        "id": "btn-view-clips",
+        "w": 123,
+        "h": 27
+      },
+      {
+        "id": "btn-view-compare",
+        "w": 111,
+        "h": 27
+      },
+      {
+        "id": "chk-follow",
+        "w": 13,
+        "h": 13
+      },
+      {
+        "id": "btn-figure",
+        "w": 126,
+        "h": 27
+      },
+      {
+        "id": "scrub",
+        "w": 1460,
+        "h": 14
+      },
+      {
+        "id": "tempo-a-offset",
+        "w": 129,
+        "h": 16
+      }
+    ],
+    "h2": [
+      "PoseCraft Blend Test Page",
+      "Load clips",
+      "Clip A",
+      "Clip B",
+      "Tempo",
+      "Clip A",
+      "Clip B",
+      "Pair",
+      "Audio",
+      "Share",
+      "Transition settings"
+    ]
+  }
+}
