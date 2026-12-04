@@ -75,14 +75,54 @@ export async function createPoseLandmarker(
   return done(await make('CPU'), { delegate: 'CPU', fallbackCause: cause });
 }
 
-function seekTo(video: HTMLVideoElement, time: number): Promise<void> {
+/** Longest wait for one seek, including the wait for a decoded frame (ms). */
+export const SEEK_TIMEOUT_MS = 8_000;
+const FRAME_POLL_MS = 25;
+/** HTMLMediaElement.HAVE_CURRENT_DATA, spelled out so a missing global cannot break the wait. */
+const HAVE_CURRENT_DATA = 2;
+
+/** Extraction failures the page turns into a plain message. */
+export class ExtractionError extends Error {
+  constructor(readonly kind: 'seek-timeout' | 'bad-duration', message: string) {
+    super(message);
+    this.name = 'ExtractionError';
+  }
+}
+
+/**
+ * Seeks and resolves once a frame for the new position is decoded. `seeked` alone is not
+ * enough on iOS Safari. If a frame is already present (readyState >= HAVE_CURRENT_DATA) the
+ * extra wait is skipped, so desktop timing is unchanged. Rejects after `timeoutMs`.
+ */
+function seekTo(video: HTMLVideoElement, time: number, timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
-    const onSeeked = () => { cleanup(); resolve(); };
-    const onError = () => { cleanup(); reject(new Error('Video seek failed')); };
+    let poll: ReturnType<typeof setTimeout> | undefined;
+    let done = false;
     const cleanup = () => {
+      done = true;
+      clearTimeout(timer);
+      clearTimeout(poll);
       video.removeEventListener('seeked', onSeeked);
       video.removeEventListener('error', onError);
     };
+    const finish = () => { if (!done) { cleanup(); resolve(); } };
+    const onError = () => { cleanup(); reject(new Error('Video seek failed')); };
+    const onSeeked = () => {
+      video.removeEventListener('seeked', onSeeked);
+      if (video.readyState >= HAVE_CURRENT_DATA) { finish(); return; }
+      if (typeof video.requestVideoFrameCallback === 'function') video.requestVideoFrameCallback(finish);
+      const check = () => {
+        if (done) return;
+        if (video.readyState >= HAVE_CURRENT_DATA) finish();
+        else poll = setTimeout(check, FRAME_POLL_MS);
+      };
+      check();
+    };
+    const timer = setTimeout(() => {
+      if (done) return;
+      cleanup();
+      reject(new ExtractionError('seek-timeout', `Video seek timed out at ${time.toFixed(2)} s`));
+    }, timeoutMs);
     video.addEventListener('seeked', onSeeked);
     video.addEventListener('error', onError);
     video.currentTime = time;
@@ -114,6 +154,7 @@ export class Pose_Extractor {
     video: HTMLVideoElement,
     onProgress: (p: ExtractionProgress) => void,
     range?: ExtractRange,
+    seekTimeoutMs: number = SEEK_TIMEOUT_MS,
   ): Promise<RawClip> {
     if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
       await new Promise<void>((resolve, reject) => {
@@ -123,6 +164,10 @@ export class Pose_Extractor {
     }
     video.pause();
 
+    if (!Number.isFinite(video.duration) || !(video.duration > 0)) {
+      throw new ExtractionError('bad-duration', `The video reports no usable length (duration ${video.duration}).`);
+    }
+
     const start = range ? Math.max(0, range.startSeconds) : 0;
     const end = range ? Math.min(range.endSeconds, video.duration) : video.duration;
     const total = Math.max(0, Math.floor((end - start) * SAMPLE_RATE));
@@ -131,7 +176,7 @@ export class Pose_Extractor {
 
     for (let i = 0; i < total; i++) {
       const tick = i / SAMPLE_RATE;
-      await seekTo(video, start + tick);
+      await seekTo(video, start + tick, seekTimeoutMs);
 
       const timestampMs = Math.max(this.lastTimestampMs + 1, Math.round(tick * 1000));
       this.lastTimestampMs = timestampMs;

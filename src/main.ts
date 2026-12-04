@@ -2,10 +2,10 @@ import './styles.css';
 import type { Clip } from './blend/types';
 import { MIN_TRANSITION_LENGTH } from './blend/constants';
 import { checkModel } from './extract/modelCheck';
-import { extractWithFallback, type DelegateInfo, type RawClip } from './extract/poseExtractor';
+import { ExtractionError, extractWithFallback, type DelegateInfo, type RawClip } from './extract/poseExtractor';
 import { MIN_CLIP_SECONDS, trimWindow, type TrimInfo } from './extract/trimWindow';
 import { EXPORT_COMMAND_HINT, parseSampleClip, SampleClipError } from './extract/sampleClip';
-import { loadVideo } from './extract/loadVideo';
+import { loadVideo, releaseVideo } from './extract/loadVideo';
 import { fillGaps, smoothClip } from './extract/smoothing';
 import { clipTooShortErrors } from './ui/transitionSettings';
 import { createBlendPage, type ClipFiles, type VideoSizes } from './ui/blendPage';
@@ -176,16 +176,26 @@ function processRawClip(slot: ClipSlot, raw: RawClip, size: { width: number; hei
 async function handleFile(slot: ClipSlot, file: File): Promise<void> {
   const ticket = ++loadTicket[slot];
   const url = URL.createObjectURL(file);
+  let video: HTMLVideoElement | null = null;
   try {
+    // Show something at once: iOS Safari can take a long time (or never) to open a video.
+    setError(slot, '');
+    setStatus(slot, `Clip ${slot}: opening the video...`);
     // Load the video first: a video under the minimum length is rejected before the previous Clip is
     // discarded, so that Clip stays (Requirement 48.7).
-    let video: HTMLVideoElement | null = null;
+    let timedOut = false;
     try {
       video = await loadVideo(url);
-    } catch {
+    } catch (e) {
       video = null;
+      timedOut = (e as { kind?: string } | null)?.kind === 'timeout';
     }
     if (ticket !== loadTicket[slot]) return;
+    if (timedOut) {
+      setStatus(slot, '');
+      setError(slot, `Clip ${slot}: "${file.name}" did not open in time on this browser. Try "Try with sample dancers", or use a desktop browser.`);
+      return;
+    }
     const trim = video ? trimWindow(slot, video.duration) : null;
     if (video && trim && 'rejected' in trim) {
       const length = Number.isFinite(video.duration) ? `${video.duration.toFixed(1)} s long` : 'of unknown length';
@@ -232,12 +242,21 @@ async function handleFile(slot: ClipSlot, file: File): Promise<void> {
     } catch (e) {
       const text = e instanceof Error ? e.message : String(e);
       if (!stale()) {
+        if (e instanceof ExtractionError) {
+          setStatus(slot, '');
+          setError(slot, e.kind === 'seek-timeout'
+            ? `Clip ${slot}: "${file.name}" stopped responding while reading frames (${text}). Try "Try with sample dancers", or use a desktop browser.`
+            : `Clip ${slot}: "${file.name}" reports no usable length. Try another file, "Try with sample dancers", or a desktop browser.`);
+          return;
+        }
+        setStatus(slot, '');
         setError(slot, started
           ? `Clip ${slot}: extraction failed for "${file.name}": ${text}`
           : `Clip ${slot}: the dancer-tracking model could not start (${text}). Reload the page and try again.`);
       }
     }
   } finally {
+    if (video) releaseVideo(video);
     URL.revokeObjectURL(url);
   }
 }

@@ -18,6 +18,7 @@ vi.mock('../src/ui/skeletonFigure', async (importOriginal) => {
 });
 vi.mock('../src/extract/loadVideo', () => ({
   loadVideo: vi.fn(async () => ({ duration: 2.1, videoWidth: 640, videoHeight: 360 })),
+  releaseVideo: vi.fn(),
 }));
 
 const nodeImport = (name: string): Promise<unknown> => import(/* @vite-ignore */ name);
