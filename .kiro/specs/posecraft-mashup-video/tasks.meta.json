@@ -1662,6 +1662,16 @@
         "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796355970941
+      },
+      {
+        "executionId": "2caa454f-cd4e-4c64-9cb0-ac87d2f968f5",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796414586572
+      },
+      {
+        "executionId": "2caa454f-cd4e-4c64-9cb0-ac87d2f968f5",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796414589321
       }
     ],
     "1. Shared setup: branch, tracking check, steering, hooks, network-test harness": [
@@ -2073,6 +2083,13 @@
         "executionId": "5535a2f9-0e62-44fa-b44c-57566d03a5cc",
         "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
         "timestamp": 1796356989248
+      }
+    ],
+    "6. Stage M5: packaging and release": [
+      {
+        "executionId": "2caa454f-cd4e-4c64-9cb0-ac87d2f968f5",
+        "chatSessionId": "sess_1f07ec9b-3e2c-4bfe-91a6-cd8699f33cde",
+        "timestamp": 1796414589517
       }
     ]
   }
