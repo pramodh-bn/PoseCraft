@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COMPRESSOR_LATENCY_SECONDS,
   ORGAN_STOPS,
+  PEDAL_RATIO,
   REVERB_SECONDS,
   SPOOKY_PEAK_CEILING,
   createLimiterCurve,
@@ -63,6 +64,10 @@ describe('Spooky sources', () => {
     expect(ORGAN_STOPS.filter((s) => s.name.startsWith('mixture')).length).toBeGreaterThanOrEqual(2);
     // The additive wave runs at half the note frequency, so every stop must be a whole harmonic of it.
     for (const s of ORGAN_STOPS) expect(Number.isInteger(s.ratio * 2)).toBe(true);
+  });
+
+  it('has a clean 32 foot pedal at 0.25 times the fundamental', () => {
+    expect(PEDAL_RATIO).toBe(0.25);
   });
 
   it('uses no Math.random, no network and no audio file', () => {

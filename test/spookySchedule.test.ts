@@ -14,6 +14,9 @@ import {
   buildSpookyLayer,
   buildStyledSchedule,
   chordMidi,
+  stabMidi,
+  HOLD_PITCH_CLASS,
+  DARK_PITCH_CLASSES,
   midiToHz,
   isLayerEvent,
   type BeatStyle,
@@ -112,7 +115,7 @@ describe('buildSpookyLayer', () => {
     expect(b).toEqual(a);
   });
 
-  it('holds a 2-bar chord and a crash on every even bar (Dm, Bb, Gm, A) and puts a one-beat stab on every bar start', () => {
+  it('holds a 2-bar chord and a crash on every even bar (Dm, Eb, G#dim, A7b9) and puts a one-beat stab on every bar start', () => {
     const layer = buildSpookyLayer(bpm, grid, TOTAL_SECONDS);
     const first = times(grid, 'kick')[0];
     const beat = 60 / bpm;
@@ -136,15 +139,28 @@ describe('buildSpookyLayer', () => {
     expect(layer.every((e) => e.timeSeconds < TOTAL_SECONDS)).toBe(true);
   });
 
-  it('chords: D minor, Bb, G minor, A major, all tones in D harmonic minor, roots in the bass register', () => {
-    expect(CHORD_ROOTS.map((r) => r % 12)).toEqual([2, 10, 7, 9]); // D Bb G A
-    expect(CHORD_INTERVALS.map((iv) => iv[1])).toEqual([3, 4, 3, 4]); // minor, major, minor, major
+  it('chords: Dm, Eb, G#dim, A7b9, all tones in the dark D Phrygian dominant / Hungarian set, roots in the bass register', () => {
+    expect(CHORD_ROOTS.map((r) => r % 12)).toEqual([2, 3, 8, 9]); // D Eb G# A
+    expect(CHORD_INTERVALS.map((iv) => iv[1])).toEqual([3, 4, 3, 4]); // minor, major, diminished, major third
+    expect(CHORD_INTERVALS[2]).toEqual([0, 3, 6]); // diminished: tritone from the root
     for (const chord of [0, 1, 2, 3] as const) {
       for (const m of chordMidi(chord)) expect(SCALE_PITCH_CLASSES).toContain(m % 12);
       for (const pc of RIFF_CHORD_PITCH_CLASSES[chord]) expect(chordMidi(chord).map((m) => m % 12)).toContain(pc);
     }
+    expect(SCALE_PITCH_CLASSES).toContain(3); // Eb, the flat second
+    expect(SCALE_PITCH_CLASSES).toContain(8); // G#, the raised fourth
     expect(midiToHz(CHORD_ROOTS[0])).toBeCloseTo(73.416, 2); // D2
     expect(CHORD_ROOTS.every((r) => r >= 30 && r <= 48)).toBe(true);
+  });
+
+  it('stabs are dissonant clusters: every stab holds a minor second or a tritone', () => {
+    for (const chord of [0, 1, 2, 3] as const) {
+      const notes = stabMidi(chord);
+      expect(notes.length).toBeGreaterThan(chordMidi(chord).length);
+      const intervals = new Set<number>();
+      for (const a of notes) for (const b of notes) intervals.add(Math.abs(a - b) % 12);
+      expect(intervals.has(1) || intervals.has(6), `chord ${chord}`).toBe(true);
+    }
   });
 
   it('returns nothing without a usable Working_BPM, kick or length', () => {
@@ -177,7 +193,7 @@ const riffOf = (layer: LayerEvent[]) => layer.filter((e): e is Riff => e.kind ==
 const bassOf = (layer: LayerEvent[]) => layer.filter((e): e is Bass => e.kind === 'bass');
 
 describe('organ riff and pumping bass', () => {
-  it('riff: every note is in D harmonic minor, in the middle and upper register, and on the sixteenth grid', () => {
+  it('riff: every note is in the dark D Phrygian dominant / Hungarian set, in the middle and upper register, and on the sixteenth grid', () => {
     const first = times(grid, 'kick')[0];
     const sixteenth = 15 / bpm;
     const notes = riffOf(buildSpookyLayer(bpm, grid, TOTAL_SECONDS));
@@ -194,7 +210,7 @@ describe('organ riff and pumping bass', () => {
     }
   });
 
-  it('riff: each phrase starts on a high chord tone and has wide leaps, octave drops and a four-note turn', () => {
+  it('riff: each phrase starts on a high chord tone, creeps chromatically, leaps onto Eb and G#, drops an octave and ends on a held dissonant note', () => {
     const first = times(grid, 'kick')[0];
     const phrase = 16 * (30 / bpm); // 2 bars
     const notes = riffOf(buildSpookyLayer(bpm, grid, 8 * phrase + first));
@@ -203,22 +219,20 @@ describe('organ riff and pumping bass', () => {
     );
     phrases.forEach((ph, p) => {
       const chord = p % 4;
-      expect(ph.length, `phrase ${p} notes`).toBe(15);
+      expect(ph.length, `phrase ${p} notes`).toBe(17);
       expect(ph[0].timeSeconds).toBeCloseTo(first + p * phrase, 9);
       expect(RIFF_CHORD_PITCH_CLASSES[chord]).toContain(ph[0].midi % 12);
       expect(ph[0].midi).toBeGreaterThanOrEqual(74);
-      const leaps = ph.slice(1).filter((n, i) => Math.abs(n.midi - ph[i].midi) >= 7).length;
-      const drops = ph.slice(1).filter((n, i) => n.midi - ph[i].midi === -12).length;
-      expect(leaps, `phrase ${p} wide leaps`).toBeGreaterThanOrEqual(3);
-      expect(drops, `phrase ${p} octave drops`).toBeGreaterThanOrEqual(3);
-      // The turn: upper neighbour, note, lower neighbour, note.
-      const [up, mid, low, back] = ph.slice(-4).map((n) => n.midi);
-      expect(back).toBe(mid);
-      expect(up).toBeGreaterThan(mid);
-      expect(low).toBeLessThan(mid);
-      expect(up - mid).toBeLessThanOrEqual(3);
-      expect(mid - low).toBeLessThanOrEqual(3);
-      expect(ph[ph.length - 4].timeSeconds).toBeCloseTo(first + (p + 14 / 16) * phrase, 9);
+      const steps = ph.slice(1).map((n, i) => n.midi - ph[i].midi);
+      expect(steps.filter((s) => s === -12).length, `phrase ${p} octave drops`).toBeGreaterThanOrEqual(2);
+      expect(steps.filter((s) => Math.abs(s) === 1).length, `phrase ${p} chromatic creeps`).toBeGreaterThanOrEqual(3);
+      const darkLeaps = ph.slice(1).filter((n, i) => Math.abs(n.midi - ph[i].midi) >= 5 && DARK_PITCH_CLASSES.includes(n.midi % 12)).length;
+      expect(darkLeaps, `phrase ${p} leaps onto Eb or G#`).toBeGreaterThanOrEqual(2);
+      // The dramatic held note: Eb or G#, three eighths long, ending at the next phrase start.
+      const last = ph[ph.length - 1];
+      expect(last.midi % 12).toBe(HOLD_PITCH_CLASS[chord]);
+      expect(last.timeSeconds).toBeCloseTo(first + (p + 13 / 16) * phrase, 9);
+      expect(last.durationSeconds).toBeGreaterThan(2.5 * (phrase / 16));
     });
   });
 
@@ -234,7 +248,7 @@ describe('organ riff and pumping bass', () => {
     const first = times(grid, 'kick')[0];
     const all = riffOf(buildSpookyLayer(bpm, grid, 24 * bar + first));
     const cycle = (c: number) => all.filter((n) => n.timeSeconds >= first + 8 * c * bar - 1e-9 && n.timeSeconds < first + 8 * (c + 1) * bar - 1e-9).map((n) => n.midi);
-    expect(cycle(0).length).toBe(60);
+    expect(cycle(0).length).toBe(68);
     expect(cycle(2)).toEqual(cycle(0));
     expect(cycle(1)).not.toEqual(cycle(0));
   });

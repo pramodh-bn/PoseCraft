@@ -4,7 +4,7 @@
 // no existing melody, no network.
 // Nothing here holds a BPM: durations come in from the schedule.
 import { mulberry32 } from './seededRandom';
-import { chordMidi, midiToHz, type ChordIndex } from './spookySchedule';
+import { CHORD_ROOTS, chordMidi, midiToHz, stabMidi, type ChordIndex } from './spookySchedule';
 
 export { mulberry32 };
 
@@ -209,7 +209,7 @@ export function spookyKick(ctx: BaseAudioContext, when: number, rig: SpookyRig, 
   osc.type = 'sine';
   osc.frequency.setValueAtTime(accent ? 190 : 160, t);
   osc.frequency.exponentialRampToValueAtTime(48, t + 0.07);
-  gain.gain.setValueAtTime(accent ? 0.75 : 0.65, t);
+  gain.gain.setValueAtTime(accent ? 0.9 : 0.8, t);
   gain.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.3);
   osc.connect(gain).connect(rig.input);
   start(rig, osc, t, t + 0.34);
@@ -233,15 +233,16 @@ export function spookySnare(ctx: BaseAudioContext, when: number, rig: SpookyRig)
   const t = spookyStart(ctx, when);
   const dry = ctx.createGain();
   const send = ctx.createGain();
-  dry.gain.value = 0.8;
-  send.gain.value = 0.9;
+  dry.gain.value = 1.25;
+  send.gain.value = 0.8;
   dry.connect(rig.input);
   dry.connect(send).connect(rig.reverbSend);
 
   const parts: [number, number, number, number][] = [
     // band-pass Hz, Q, level, decay seconds
-    [1800, 0.7, 0.8, 0.2],
-    [6000, 0.8, 0.7, 0.09],
+    [1800, 0.7, 0.9, 0.22],
+    [6000, 0.8, 0.85, 0.1],
+    [900, 0.9, 0.6, 0.12],
   ];
   for (const [hz, q, level, decay] of parts) {
     const src = noiseSource(ctx, rig, t, t + decay + 0.05);
@@ -259,7 +260,7 @@ export function spookySnare(ctx: BaseAudioContext, when: number, rig: SpookyRig)
   shell.type = 'triangle';
   shell.frequency.setValueAtTime(230, t);
   shell.frequency.exponentialRampToValueAtTime(160, t + 0.08);
-  shellEnv.gain.setValueAtTime(0.5, t);
+  shellEnv.gain.setValueAtTime(0.7, t);
   shellEnv.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.14);
   shell.connect(shellEnv).connect(dry);
   start(rig, shell, t, t + 0.18);
@@ -288,8 +289,8 @@ export function spookyCrash(ctx: BaseAudioContext, when: number, rig: SpookyRig)
   const send = ctx.createGain();
   hp.type = 'highpass';
   hp.frequency.value = 4500;
-  env.gain.setValueAtTime(0.4, t);
-  env.gain.exponentialRampToValueAtTime(0.08, t + 0.25);
+  env.gain.setValueAtTime(0.75, t);
+  env.gain.exponentialRampToValueAtTime(0.14, t + 0.25);
   env.gain.exponentialRampToValueAtTime(MIN_GAIN, t + decay);
   send.gain.value = 0.25;
   src.connect(hp).connect(env);
@@ -318,6 +319,31 @@ const ORGAN_ATTACK_SECONDS = 0.002;
 const ORGAN_RELEASE_SECONDS = 0.09;
 
 const waveCache = new WeakMap<BaseAudioContext, PeriodicWave>();
+const reedWaveCache = new WeakMap<BaseAudioContext, PeriodicWave>();
+
+/**
+ * Reed (trumpet-like) wave for the riff, at half the note frequency like the flue wave. The 16' and 8'
+ * stops carry the body, and the odd harmonics of the 8' (3rd, 5th, 7th ... 13th, which are harmonics 6, 10, 14 ...
+ * of this wave) are strong and fall slowly, so the tone is brassy and edgy. Pure additive sines, no sample.
+ */
+const REED_PARTIALS: readonly (readonly [number, number])[] = [
+  [1, 0.45], [2, 1], [4, 0.12], [6, 0.85], [10, 0.7], [14, 0.55], [18, 0.42], [22, 0.32], [26, 0.24],
+];
+function reedWave(ctx: BaseAudioContext): PeriodicWave {
+  let wave = reedWaveCache.get(ctx);
+  if (wave) return wave;
+  const real = new Float32Array(27);
+  const imag = new Float32Array(27);
+  for (const [h, level] of REED_PARTIALS) imag[h] = level;
+  wave = ctx.createPeriodicWave(real, imag);
+  reedWaveCache.set(ctx, wave);
+  return wave;
+}
+
+/** The 32' pedal stop: a sine at this multiple of the played fundamental (two octaves below the 8'). */
+export const PEDAL_RATIO = 0.25;
+/** The pedal is low-passed at this frequency so it stays a clean, soft rumble. */
+const PEDAL_LOWPASS_HZ = 160;
 
 /**
  * Additive organ wave: one oscillator at half the note frequency (the 16' pitch) whose harmonics
@@ -346,6 +372,7 @@ export function organNote(
   midi: number,
   durationSeconds: number,
   level: number,
+  reed = false,
 ): void {
   if (!(durationSeconds > 0)) return;
   const t = spookyStart(ctx, when);
@@ -357,7 +384,7 @@ export function organNote(
   env.gain.linearRampToValueAtTime(0, Math.max(end, t + ORGAN_ATTACK_SECONDS) + ORGAN_RELEASE_SECONDS);
   env.connect(rig.organ);
   const hz = midiToHz(midi) / 2;
-  const wave = organWave(ctx);
+  const wave = reed ? reedWave(ctx) : organWave(ctx);
   for (const cents of [-ORGAN_DETUNE_CENTS, ORGAN_DETUNE_CENTS]) {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -370,16 +397,41 @@ export function organNote(
   }
 }
 
-/** Notes of a chord voicing: the three chord tones and the root one octave higher. */
+/** Notes of a chord voicing: the chord tones and the root one octave higher. */
 function voicing(chord: ChordIndex): number[] {
-  const [root, third, fifth] = chordMidi(chord);
-  return [root, third, fifth, root + 12];
+  const tones = chordMidi(chord);
+  return [...tones, tones[0] + 12];
 }
 
 const CHORD_NOTE_LEVEL = 0.075;
-const STAB_NOTE_LEVEL = 0.12;
-const RIFF_LEVEL = 0.25;
+const STAB_NOTE_LEVEL = 0.11;
+const RIFF_LEVEL = 0.22;
 const BASS_LEVEL = 0.15;
+const PEDAL_LEVEL = 0.28;
+
+/**
+ * 32' pedal stop under a chord: a clean sine at 0.25 times the fundamental of the chord root (the root in
+ * the organ chord register), low-passed, with the same 2 ms attack and 90 ms release as the organ.
+ */
+function pedalNote(ctx: BaseAudioContext, when: number, rig: SpookyRig, chord: ChordIndex, durationSeconds: number): void {
+  if (!(durationSeconds > 0)) return;
+  const t = spookyStart(ctx, when);
+  const end = t + durationSeconds;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(PEDAL_LEVEL, t + ORGAN_ATTACK_SECONDS);
+  env.gain.setValueAtTime(PEDAL_LEVEL, Math.max(end, t + ORGAN_ATTACK_SECONDS));
+  env.gain.linearRampToValueAtTime(0, Math.max(end, t + ORGAN_ATTACK_SECONDS) + ORGAN_RELEASE_SECONDS);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = PEDAL_LOWPASS_HZ;
+  lp.Q.value = 0.5;
+  const o = ctx.createOscillator();
+  o.type = 'sine';
+  o.frequency.value = midiToHz(CHORD_ROOTS[chord] + 24) * PEDAL_RATIO;
+  o.connect(lp).connect(env).connect(rig.organ);
+  start(rig, o, t, end + ORGAN_RELEASE_SECONDS + 0.05);
+}
 
 /** Sustained organ chord: the voicing held for `durationSeconds` (2 bars) at full sustain, so it carries across the bars. */
 export function spookyChord(
@@ -390,14 +442,15 @@ export function spookyChord(
   durationSeconds: number,
 ): void {
   for (const midi of voicing(chord)) organNote(ctx, when, rig, midi, durationSeconds, CHORD_NOTE_LEVEL);
+  pedalNote(ctx, when, rig, chord, durationSeconds);
 }
 
-/** Chord stab on a bar start: the same voicing, louder and short. */
+/** Chord stab on a bar start: the chord plus a minor second and/or a tritone (a dissonant cluster), louder and short. */
 export function spookyStab(ctx: BaseAudioContext, when: number, rig: SpookyRig, chord: ChordIndex, durationSeconds: number): void {
-  for (const midi of voicing(chord)) organNote(ctx, when, rig, midi, durationSeconds, STAB_NOTE_LEVEL);
+  for (const midi of [...stabMidi(chord), chordMidi(chord)[0] + 12]) organNote(ctx, when, rig, midi, durationSeconds, STAB_NOTE_LEVEL);
 }
 
-/** Riff note on the organ. The note is doubled one octave up by the 4' stop, so no extra voice is needed. */
+/** Riff note on the reed stop: the brassy wave with strong odd harmonics. */
 export function spookyRiff(
   ctx: BaseAudioContext,
   when: number,
@@ -406,7 +459,7 @@ export function spookyRiff(
   velocity: number,
   durationSeconds: number,
 ): void {
-  organNote(ctx, when, rig, midi, durationSeconds, RIFF_LEVEL * Math.max(0, Math.min(1, velocity)));
+  organNote(ctx, when, rig, midi, durationSeconds, RIFF_LEVEL * Math.max(0, Math.min(1, velocity)), true);
 }
 
 /**

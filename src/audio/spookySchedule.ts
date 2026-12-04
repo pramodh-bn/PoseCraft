@@ -1,10 +1,11 @@
-// Spooky beat layer schedule (Requirement 44, task 9.2): an original gothic rock-organ piece in D minor.
+// Spooky beat layer schedule (Requirement 44, task 9.2): an original dark gothic rock-organ piece in D Phrygian dominant / Hungarian minor.
 // Pure and deterministic: no Web Audio, no DOM, no network, no random input. The tempo is always the
 // Working_BPM passed in. The drum grid (kick, clap, hi-hat) comes unchanged from `buildBeatSchedule`,
 // so both beat styles share one grid. This module only adds the organ, bass and crash events on top.
 //
 // Everything here is original. The chord pattern and the riff below are not taken from any existing
-// piece: the chords are a plain four-chord cycle and the riff is generated from a fixed seed.
+// piece: the chords are a dark four-chord cycle (Dm, Eb, G#dim, A7b9) and the riff is generated from a
+// fixed seed on a fixed template of chromatic creeps, leaps onto Eb and G#, and a held note.
 import type { BeatEvent } from './beatSchedule';
 import { mulberry32 } from './seededRandom';
 
@@ -29,17 +30,29 @@ export type LayerEvent =
 export type StyledEvent = BeatEvent | LayerEvent;
 
 /**
- * Chord_Pattern (original, 2 bars per chord, 8 bars per cycle), in D harmonic minor:
- *   Dm (D F A) | Bb (Bb D F) | Gm (G Bb D) | A (A C# E, the dominant of D minor, major).
+ * Chord_Pattern (original, 2 bars per chord, 8 bars per cycle), dark colour around D Phrygian dominant
+ * and D Hungarian minor (flat second Eb, raised fourth G#):
+ *   Dm (D F A) | Eb (Eb G Bb, the Neapolitan, a half step above) | G#dim (G# B D, the tritone chord)
+ *   | A7b9 (shell A C# G Bb: the flat ninth Bb rubs against the root A).
  * Each value is the chord root as a MIDI note in the bass register (38 is D2, 73.4 Hz).
  */
-export const CHORD_ROOTS: readonly [number, number, number, number] = [38, 34, 43, 45];
-/** Semitones above the root of the three chord tones, per chord: Dm, Bb, Gm minor or major, A major. */
-export const CHORD_INTERVALS: readonly (readonly [number, number, number])[] = [
+export const CHORD_ROOTS: readonly [number, number, number, number] = [38, 39, 44, 45];
+/** Semitones above the chord root (in the organ chord register) of the chord tones, per chord. */
+export const CHORD_INTERVALS: readonly (readonly number[])[] = [
   [0, 3, 7],
   [0, 4, 7],
-  [0, 3, 7],
-  [0, 4, 7],
+  [0, 3, 6],
+  [0, 4, -2, 1],
+];
+/**
+ * Extra semitones above the chord root that the bar-start stab adds to the chord: a minor second
+ * and/or a tritone, so the stab is a dissonant cluster.
+ */
+export const STAB_EXTRAS: readonly (readonly number[])[] = [
+  [1, 6], // Dm + Eb + G#
+  [1, 6], // Eb + E + A
+  [1, 11], // G#dim + A + G
+  [6], // A7b9 + Eb
 ];
 /** Beats per bar. The grid is 4 beats to the bar (clap on beats 2 and 4). */
 export const BEATS_PER_BAR = 4;
@@ -50,11 +63,16 @@ export function midiToHz(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
-/** Chord tones of one chord as MIDI notes: root, third, fifth, two octaves above the bass root (the organ chord register). */
-export function chordMidi(chord: ChordIndex): [number, number, number] {
+/** Chord tones of one chord as MIDI notes, two octaves above the bass root (the organ chord register). */
+export function chordMidi(chord: ChordIndex): number[] {
   const root = CHORD_ROOTS[chord] + 24;
-  const iv = CHORD_INTERVALS[chord];
-  return [root + iv[0], root + iv[1], root + iv[2]];
+  return CHORD_INTERVALS[chord].map((i) => root + i);
+}
+
+/** The chord of a stab: the chord tones plus the dissonant extras (minor second, tritone). */
+export function stabMidi(chord: ChordIndex): number[] {
+  const root = CHORD_ROOTS[chord] + 24;
+  return [...chordMidi(chord), ...STAB_EXTRAS[chord].map((i) => root + i)];
 }
 
 /** The MIDI note of the chord root in the bass register. */
@@ -87,8 +105,13 @@ export function bpmFromGrid(grid: BeatEvent[]): number | null {
 
 /** Fixed seed of the organ riff. The same seed gives the same notes on every run (44.16). */
 export const RIFF_SEED = 0x0b5e55ed;
-/** D harmonic minor as pitch classes (0 is C): D E F G A Bb C#. */
-export const SCALE_PITCH_CLASSES: readonly number[] = [2, 4, 5, 7, 9, 10, 1];
+/**
+ * The dark pitch set as pitch classes (0 is C): D Eb F G G# A Bb B C#. It is D Phrygian dominant and
+ * D Hungarian minor together: the flat second Eb and the raised fourth G#, with G, B and C# as chord tones.
+ */
+export const SCALE_PITCH_CLASSES: readonly number[] = [2, 3, 5, 7, 8, 9, 10, 11, 1];
+/** The two dissonant targets of the riff: Eb (the flat second) and G# (the raised fourth). */
+export const DARK_PITCH_CLASSES: readonly number[] = [3, 8];
 /** The riff plays between D4 (62) and E6 (88): middle and upper register. */
 export const RIFF_LOW = 62;
 export const RIFF_HIGH = 88;
@@ -99,43 +122,53 @@ const SCALE_NOTES: readonly number[] = (() => {
   for (let m = RIFF_LOW; m <= RIFF_HIGH; m++) if (SCALE_PITCH_CLASSES.includes(m % 12)) notes.push(m);
   return notes;
 })();
-/** Pitch classes of the chord tones per chord (Dm, Bb, Gm, A). The riff anchors land on these. */
+const DARK_NOTES: readonly number[] = SCALE_NOTES.filter((m) => DARK_PITCH_CLASSES.includes(m % 12));
+/** Pitch classes of the chord tones per chord (Dm, Eb, G#dim, A7b9). The riff anchors land on these. */
 export const RIFF_CHORD_PITCH_CLASSES: readonly (readonly number[])[] = [
   [2, 5, 9],
-  [10, 2, 5],
-  [7, 10, 2],
-  [9, 1, 4],
+  [3, 7, 10],
+  [8, 11, 2],
+  [9, 1, 7, 10],
 ];
+/** Pitch class of the held note at the end of each phrase: a dissonance against the chord (Eb or G#). */
+export const HOLD_PITCH_CLASS: readonly number[] = [3, 8, 3, 8];
 
 /** Eighth notes in one 2-bar phrase. */
 const EIGHTHS_PER_PHRASE = 16;
 
-type Role = 'high' | 'anchor' | 'leap' | 'drop' | 'step';
+type Role = 'high' | 'anchor' | 'drop' | 'creepUp' | 'creepDown' | 'dark' | 'hold';
 /**
  * One phrase of the riff, on the sixteenth grid: [start in eighths, length in eighths, role, velocity].
- * 'high' and 'anchor' are chord tones (high is D5 or above), 'leap' is a scale tone at least a fifth
- * away, 'drop' is the previous note one octave down, 'step' moves down one scale step. Positions
- * 14 to 15.5 are the turn: upper neighbour, note, lower neighbour, note.
+ * 'high' and 'anchor' are chord tones (high is D5 or above), 'drop' is the previous note one octave
+ * down, 'creepUp' and 'creepDown' move one semitone (two when the semitone is outside the dark set),
+ * 'dark' is a sudden leap (5 to 19 semitones) onto Eb or G#, and 'hold' is the long dissonant note
+ * that ends the phrase (3 eighths, up to the next phrase start).
  */
 const RIFF_TEMPLATE: readonly (readonly [number, number, Role, number])[] = [
   [0, 1.5, 'high', 1],
   [2, 0.5, 'drop', 0.85],
-  [3, 1, 'leap', 0.8],
-  [4, 1.5, 'anchor', 0.95],
-  [6, 0.5, 'leap', 0.75],
-  [7, 0.5, 'step', 0.7],
-  [8, 2, 'high', 1],
-  [10, 1, 'drop', 0.85],
-  [11, 0.5, 'leap', 0.75],
-  [12, 1, 'high', 0.95],
-  [13, 0.5, 'drop', 0.85],
+  [2.5, 0.5, 'creepUp', 0.7],
+  [3, 0.5, 'creepUp', 0.75],
+  [3.5, 1, 'dark', 0.95],
+  [4.5, 1.5, 'anchor', 0.9],
+  [6, 0.5, 'creepDown', 0.7],
+  [6.5, 0.5, 'creepDown', 0.75],
+  [7, 1, 'creepDown', 0.8],
+  [8, 1.5, 'high', 1],
+  [9.5, 0.5, 'drop', 0.85],
+  [10, 0.5, 'creepUp', 0.7],
+  [10.5, 0.5, 'creepUp', 0.75],
+  [11, 1, 'dark', 0.95],
+  [12, 0.5, 'creepDown', 0.7],
+  [12.5, 0.5, 'creepDown', 0.75],
+  [13, 3, 'hold', 1],
 ];
 
 /**
  * Organ riff. One phrase is 2 bars and sits on one chord. Eight bars (four phrases, the whole chord
  * cycle) come from one seed, and the seed alternates between two values every cycle, so the riff
- * comes back after 8 bars and varies after 16. Wide leaps, octave drops and the turn at the end
- * of the phrase (the leading tone C# next to D gives the menacing step) come from RIFF_TEMPLATE.
+ * comes back after 8 bars and varies after 16. Each phrase has octave drops, chromatic creeps
+ * toward the dissonant notes, sudden leaps onto Eb and G#, and ends on a long held dissonant note.
  */
 function buildRiff(first: number, bar: number, totalLengthSeconds: number): LayerEvent[] {
   const eighth = bar / 8;
@@ -154,16 +187,28 @@ function buildRiff(first: number, bar: number, totalLengthSeconds: number): Laye
     const push = (at: number, length: number, midi: number, velocity: number) => {
       out.push({ timeSeconds: start + at * eighth, kind: 'riff', chord, midi, velocity, durationSeconds: length * eighth * 0.92 });
     };
-    const pick = (candidates: number[], far: number): number => {
+    const pick = (candidates: readonly number[], far: number): number => {
       const wide = candidates.filter((m) => Math.abs(m - prev) >= far && Math.abs(m - prev) <= 19);
       const pool = wide.length > 0 ? wide : candidates.filter((m) => m !== prev);
       return pool[Math.floor(rng() * pool.length)];
     };
+    /** One semitone in `dir`, one more when that lands outside the dark set. Reverses at the register edge. */
+    const creep = (dir: 1 | -1): number => {
+      const step = (d: number) => {
+        let m = prev + d;
+        if (!SCALE_PITCH_CLASSES.includes(m % 12)) m += d;
+        return m;
+      };
+      const m = step(dir);
+      return m >= RIFF_LOW && m <= RIFF_HIGH ? m : step(-dir);
+    };
     for (const [at, length, role, velocity] of RIFF_TEMPLATE) {
       let midi: number;
       if (role === 'drop') midi = prev - 12;
-      else if (role === 'step') midi = SCALE_NOTES[Math.max(0, SCALE_NOTES.indexOf(prev) - 1)];
-      else if (role === 'leap') midi = pick(SCALE_NOTES.slice(), 7);
+      else if (role === 'creepUp') midi = creep(1);
+      else if (role === 'creepDown') midi = creep(-1);
+      else if (role === 'dark') midi = pick(DARK_NOTES, 5);
+      else if (role === 'hold') midi = pick(DARK_NOTES.filter((m) => m % 12 === HOLD_PITCH_CLASS[chord] && m >= RIFF_HIGH_ANCHOR), 3);
       else {
         const tones = SCALE_NOTES.filter((m) => pcs.includes(m % 12) && (role !== 'high' || m >= RIFF_HIGH_ANCHOR));
         midi = pick(tones, 5);
@@ -171,10 +216,6 @@ function buildRiff(first: number, bar: number, totalLengthSeconds: number): Laye
       prev = midi;
       push(at, length, midi, velocity);
     }
-    // The turn on the last four sixteenths.
-    const i = Math.max(1, Math.min(SCALE_NOTES.length - 2, SCALE_NOTES.indexOf(prev)));
-    const turn = [SCALE_NOTES[i + 1], SCALE_NOTES[i], SCALE_NOTES[i - 1], SCALE_NOTES[i]];
-    turn.forEach((m, k) => push(14 + k * 0.5, 0.5, m, k === 0 ? 0.9 : 0.8));
   }
   return out.filter((e) => e.timeSeconds < totalLengthSeconds);
 }
