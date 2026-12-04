@@ -622,7 +622,7 @@ Rules that apply to every stage:
     - Confirm the A-with-A identity and constant-bone-length tests of task 2.19 still pass
     - _Requirements: 49.1, 49.2, 49.3, 49.4, 49.5, 49.6, 49.7, 49.8, 49.9, 49.10, 49.13, 49.14, 49.15, 49.16, 49.17, 49.18_
 
-  - [-] 9.2 Implement the Spooky beat layer, voices and limiter, with timing tests for both styles (G1)
+  - [ ] 9.2 Implement the Spooky beat layer, voices and limiter, with timing tests for both styles (G1)
     - Create `src/audio/spookySchedule.ts` with `buildSpookyLayer` and `buildStyledSchedule` (pure, no random input, chord tones only, Drone_Chord_Pattern from the design). Leave `buildBeatSchedule` unchanged so both styles share one grid
     - Create `src/audio/spookyVoices.ts` with the seeded noise (`mulberry32`), the reverb impulse, the Spooky kick, clap with repeat, hi-hat, drone and bell voices, and `createSpookyRig` (compressor, `0.891 * tanh` shaper, `dispose`) using only oscillators and generated noise
     - Edit `src/audio/generatedBeat.ts`: add the `style` option (default `'classic'`, Classic sound unchanged), route `chord` and `bell` events through the lookahead loop, start the current chord on `place()` and `seekTo`, silence drone, reverb tail and repeat within 100 ms of `stop()`, and add the `style` argument to `renderBeatSchedule`
