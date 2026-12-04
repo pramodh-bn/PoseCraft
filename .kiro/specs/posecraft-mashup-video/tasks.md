@@ -489,7 +489,7 @@ Rules that apply to every stage:
   - [x] 5.10 Checkpoint - the owner reviews the M4 show-me check
     - Ask the owner to play the recording, read `show-me/M4.md` and merge the M4 pull request into `dev` before M5 starts. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Stage M5: packaging and release
+- [x] 6. Stage M5: packaging and release
   - [x] 6.1 Create the M5 branch from `dev`
     - Create `feature/mashup-m5-packaging` from the current `dev`, after the M4 pull request is merged
     - _Requirements: 8.4_
@@ -550,7 +550,7 @@ Rules that apply to every stage:
     - Make no further change to `main` after the tag or after the official close. Keep any later work on another branch or repository at a different URL
     - _Requirements: 39.2, 39.3, 39.4, 6.2, 6.4_
 
-  - [ ] 6.13 Final checkpoint - confirm the submission
+  - [x] 6.13 Final checkpoint - confirm the submission
     - Ask the owner to confirm the public app URL, the repository URL, the tag, the write-up location and the demo video location listed in `show-me/M5.md`. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 41.1, 41.2, 41.3_
 
