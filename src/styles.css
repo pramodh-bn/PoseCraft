@@ -215,3 +215,12 @@ input[type='file'].sample-loaded { color: transparent; width: 9.5rem; }
 #share-panel button:focus-visible,
 #share-panel input:focus-visible,
 #share-panel a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+
+/* Final release controls: visible focus rings and the notes next to them. */
+#audio-panel select:focus-visible,
+#share-panel select:focus-visible,
+#share-panel button:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.transport .figure-note { font-size: 0.85em; opacity: 0.85; }
+.transport .figure-note[hidden] { display: none; }
+.clip-slot [id^='trim-note-']:empty { display: none; }
+#share-window-readout:empty, #share-fps:empty { display: none; }

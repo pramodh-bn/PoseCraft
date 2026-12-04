@@ -44,18 +44,20 @@ export interface DecodedAudio {
 }
 
 /** Decodes the bytes of an audio or video file. Rejects when the browser cannot decode them. */
-export type AudioDecoder = (bytes: ArrayBuffer) => Promise<DecodedAudio>;
+export type AudioDecoder = (bytes: ArrayBuffer, offsetSeconds?: number) => Promise<DecodedAudio>;
 
 /** Browser decoder: `decodeAudioData` on a context that does not start any audio output. */
-export const browserDecoder: AudioDecoder = async (bytes) => {
+export const browserDecoder: AudioDecoder = async (bytes, offsetSeconds = 0) => {
   const ctx = new OfflineAudioContext(1, 1, DECODE_SAMPLE_RATE);
   const buffer = await ctx.decodeAudioData(bytes);
+  // A trimmed Clip analyses only the audio from its trim start on (48.5), so beat times are in Trimmed_Clip time.
+  const skip = Math.min(buffer.length, Math.max(0, Math.floor(offsetSeconds * buffer.sampleRate)));
   const channels: Float32Array[] = [];
-  for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c));
+  for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c).subarray(skip));
   return {
     samples: mixToMono(channels, Math.floor(MAX_ANALYSIS_SECONDS * buffer.sampleRate)),
     sampleRate: buffer.sampleRate,
-    durationSeconds: buffer.length / buffer.sampleRate,
+    durationSeconds: (buffer.length - skip) / buffer.sampleRate,
   };
 };
 
@@ -75,6 +77,8 @@ export type AudioOutcome =
 export interface AudioDeps {
   decoder?: AudioDecoder;
   detector: AudioBeatDetector;
+  /** Seconds of the file to skip (the trim start of a trimmed Clip, 48.5). Default 0. */
+  offsetSeconds?: number;
 }
 
 function failure(kind: AudioFailureKind, message: string, offerSeparateFile = false): AudioOutcome {
@@ -98,9 +102,9 @@ export function looksLikeAudioFile(file: Pick<File, 'name' | 'type'>): boolean {
   return file.type === '' && AUDIO_EXTENSIONS.includes(ext);
 }
 
-async function decodeFile(file: File, decoder: AudioDecoder): Promise<DecodedAudio> {
+async function decodeFile(file: File, decoder: AudioDecoder, offsetSeconds = 0): Promise<DecodedAudio> {
   const bytes = await file.arrayBuffer(); // local read, no network
-  return decoder(bytes);
+  return offsetSeconds > 0 ? decoder(bytes, offsetSeconds) : decoder(bytes);
 }
 
 async function runDetector(
@@ -133,7 +137,7 @@ export async function decodeClipAudio(
 ): Promise<AudioOutcome> {
   let audio: DecodedAudio;
   try {
-    audio = await decodeFile(file, deps.decoder ?? browserDecoder);
+    audio = await decodeFile(file, deps.decoder ?? browserDecoder, deps.offsetSeconds ?? 0);
   } catch (err) {
     return failure(
       'decode-failed',

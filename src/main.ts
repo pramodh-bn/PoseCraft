@@ -2,7 +2,8 @@ import './styles.css';
 import type { Clip } from './blend/types';
 import { MIN_TRANSITION_LENGTH } from './blend/constants';
 import { checkModel } from './extract/modelCheck';
-import { createPoseLandmarker, Pose_Extractor, type RawClip } from './extract/poseExtractor';
+import { extractWithFallback, type DelegateInfo, type RawClip } from './extract/poseExtractor';
+import { MIN_CLIP_SECONDS, trimWindow, type TrimInfo } from './extract/trimWindow';
 import { EXPORT_COMMAND_HINT, parseSampleClip, SampleClipError } from './extract/sampleClip';
 import { loadVideo } from './extract/loadVideo';
 import { fillGaps, smoothClip } from './extract/smoothing';
@@ -38,7 +39,33 @@ export function setClipsClearedHook(hook: ClipsClearedHook): void { onClipsClear
 /** Uploaded video File per slot, kept for audio decoding. Null for samples (no audio). */
 const clipFiles: ClipFiles = { A: null, B: null };
 
+/** Seconds of the source video where each Clip starts (the trim start). 0 for untrimmed videos and samples. */
+const clipOffsets: Record<ClipSlot, number> = { A: 0, B: 0 };
+
+/** Delegate text shown in the slot status, for example " (GPU)". Empty for samples. */
+const delegateText: Record<ClipSlot, string> = { A: '', B: '' };
+
 const generation: Record<ClipSlot, number> = { A: 0, B: 0 };
+/** Numbers the file loads of a slot, so a slower earlier load cannot replace a later one. */
+const loadTicket: Record<ClipSlot, number> = { A: 0, B: 0 };
+
+/** The delegate in use (Requirement 47.3): GPU, or CPU with the reason the GPU was not used. */
+export function delegateLabel(info: DelegateInfo): string {
+  if (info.delegate === 'GPU') return ' (GPU)';
+  return info.fallbackCause ? ` (CPU, GPU unavailable: ${info.fallbackCause})` : ' (CPU)';
+}
+
+/** The trim note of a slot (Requirement 48.6). */
+export function trimNoteText(slot: ClipSlot, trim: TrimInfo): string {
+  const s = (n: number) => n.toFixed(1);
+  return trim.trimmed
+    ? `Clip ${slot} trimmed: using ${s(trim.startSeconds)} s to ${s(trim.endSeconds)} s of a ${s(trim.sourceSeconds)} s video`
+    : `Clip ${slot}: whole video used (${s(trim.sourceSeconds)} s, not trimmed)`;
+}
+
+function setTrimNote(slot: ClipSlot, text: string): void {
+  el(`trim-note-${slot.toLowerCase()}`).textContent = text;
+}
 
 function el(id: string): HTMLElement {
   const e = document.getElementById(id);
@@ -77,7 +104,7 @@ function refreshBlendingState(): void {
     }
     el('global-status').textContent = '';
     state.blendingEnabled = true;
-    onBothReady(clipA, clipB, { A: clipFiles.A, B: clipFiles.B });
+    onBothReady(clipA, clipB, { A: clipFiles.A, B: clipFiles.B, offsets: { A: clipOffsets.A, B: clipOffsets.B } });
   } else if (wasEnabled) {
     onClipsCleared();
   }
@@ -88,6 +115,9 @@ function beginSlot(slot: ClipSlot): () => boolean {
   const gen = ++generation[slot];
   const stale = () => gen !== generation[slot];
   clipFiles[slot] = null;
+  clipOffsets[slot] = 0;
+  delegateText[slot] = '';
+  setTrimNote(slot, '');
 
   // Discard the previous clip (Requirement 3.5).
   const hadClip = (slot === 'A' ? state.clipA : state.clipB) !== null;
@@ -122,7 +152,7 @@ function processRawClip(slot: ClipSlot, raw: RawClip, size: { width: number; hei
   };
   setStatus(
     slot,
-    `Clip ${slot}: ${total} / ${total} frames processed. Missing ${stats.missing}, filled ${stats.filled}, unfilled ${stats.unfilled}`,
+    `Clip ${slot}${delegateText[slot]}: ${total} / ${total} frames processed. Missing ${stats.missing}, filled ${stats.filled}, unfilled ${stats.unfilled}`,
   );
   if (clip.frames.length < MIN_TRANSITION_LENGTH) {
     setError(slot, `Clip ${slot} has ${clip.frames.length} frames; at least ${MIN_TRANSITION_LENGTH} are required. Blending is disabled.`);
@@ -132,46 +162,68 @@ function processRawClip(slot: ClipSlot, raw: RawClip, size: { width: number; hei
 }
 
 async function handleFile(slot: ClipSlot, file: File): Promise<void> {
-  const stale = beginSlot(slot);
-  clipFiles[slot] = file;
-
+  const ticket = ++loadTicket[slot];
   const url = URL.createObjectURL(file);
   try {
+    // Load the video first: a video under the minimum length is rejected before the previous Clip is
+    // discarded, so that Clip stays (Requirement 48.7).
+    let video: HTMLVideoElement | null = null;
+    try {
+      video = await loadVideo(url);
+    } catch {
+      video = null;
+    }
+    if (ticket !== loadTicket[slot]) return;
+    const trim = video ? trimWindow(slot, video.duration) : null;
+    if (video && trim && 'rejected' in trim) {
+      const length = Number.isFinite(video.duration) ? `${video.duration.toFixed(1)} s long` : 'of unknown length';
+      setError(slot, `Clip ${slot}: ${file.name} is ${length}. The minimum is ${MIN_CLIP_SECONDS} s.`);
+      return;
+    }
+
+    const stale = beginSlot(slot);
+    clipFiles[slot] = file;
+    if (!video || !trim || 'rejected' in trim) {
+      setError(slot, `Clip ${slot}: could not decode video file "${file.name}".`);
+      return;
+    }
+    setTrimNote(slot, trimNoteText(slot, trim));
+
     const modelError = await checkModel();
     if (stale()) return;
     if (modelError) { setError(slot, modelError); return; }
 
-    let video: HTMLVideoElement;
-    try {
-      video = await loadVideo(url);
-    } catch {
-      if (!stale()) setError(slot, `Clip ${slot}: could not decode video file "${file.name}".`);
-      return;
-    }
-    if (stale()) return;
     const size = { width: video.videoWidth, height: video.videoHeight };
     if (slot === 'A') videoSizes.a = size; else videoSizes.b = size;
 
-    let landmarker;
+    let started = false;
     try {
-      landmarker = await createPoseLandmarker();
-    } catch (e) {
-      if (!stale()) setError(slot, `Pose_Landmarker initialisation failed: ${e instanceof Error ? e.message : String(e)}`);
-      return;
-    }
-
-    try {
+      setStatus(slot, `Clip ${slot}: starting...`);
+      const { raw } = await extractWithFallback(
+        video,
+        (p) => {
+          started = true;
+          if (!stale()) setStatus(slot, `Clip ${slot}${delegateText[slot]}: ${p.processed} / ${p.total} frames processed`);
+        },
+        {
+          ...(trim.trimmed ? { range: { startSeconds: trim.startSeconds, endSeconds: trim.endSeconds } } : {}),
+          onDelegate: (info) => {
+            if (stale()) return;
+            delegateText[slot] = delegateLabel(info);
+            setStatus(slot, `Clip ${slot}${delegateText[slot]}: extracting...`);
+          },
+        },
+      );
       if (stale()) return;
-      setStatus(slot, `Clip ${slot}: extracting...`);
-      const raw = await new Pose_Extractor(landmarker).extract(video, (p) => {
-        if (!stale()) setStatus(slot, `Clip ${slot}: ${p.processed} / ${p.total} frames processed`);
-      });
-      if (stale()) return;
+      clipOffsets[slot] = raw.startSeconds ?? 0; // the clip audio starts here (48.5)
       processRawClip(slot, raw, size, file.name);
     } catch (e) {
-      if (!stale()) setError(slot, `Clip ${slot}: extraction failed for "${file.name}": ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      landmarker.close();
+      const text = e instanceof Error ? e.message : String(e);
+      if (!stale()) {
+        setError(slot, started
+          ? `Clip ${slot}: extraction failed for "${file.name}": ${text}`
+          : `Pose_Landmarker initialisation failed: ${text}`);
+      }
     }
   } finally {
     URL.revokeObjectURL(url);
@@ -207,6 +259,7 @@ async function loadSample(slot: ClipSlot): Promise<void> {
     if (stale()) return;
     try {
       const { raw, meta } = parseSampleClip(text, name);
+      setTrimNote(slot, 'Sample clip, not trimmed');
       processRawClip(slot, raw, { width: meta.videoWidth, height: meta.videoHeight }, name);
       if (!stale() && (slot === 'A' ? state.clipA : state.clipB)) setSampleLabel(slot, true);
     } catch (e) {

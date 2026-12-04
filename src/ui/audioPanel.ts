@@ -29,6 +29,7 @@ import {
   type CrossfadePlayer,
 } from '../audio/crossfade';
 import { startGeneratedBeat, type GeneratedBeatHandle } from '../audio/generatedBeat';
+import type { BeatStyle } from '../audio/spookySchedule';
 import type { WorkingTempo } from '../tempo/tempoTypes';
 
 export type ClipSlot = 'A' | 'B';
@@ -68,7 +69,7 @@ export interface AudioPanel {
   /** New pair loaded (or cleared): stops sound and resets sources and uploads. */
   reset(info: { isSamplePair: boolean }): void;
   /** Decode the video's own audio for playback. Sample Clips have no File and pass null. */
-  setClipFile(id: ClipSlot, file: Blob | null): void;
+  setClipFile(id: ClipSlot, file: Blob | null, offsetSeconds?: number): void;
   /** Call inside the Play click or key handler. Creates or resumes the AudioContext, starts sound. */
   play(seconds: number): void;
   pause(): void;
@@ -100,12 +101,18 @@ export const AUDIO_PANEL_MARKUP = `
       </select>
     </label>
     <label>Volume <input id="rng-audio-volume" type="range" min="0" max="100" step="1" value="80" /></label>
+    <label>Beat style
+      <select id="sel-beat-style">
+        <option value="spooky" selected>Spooky</option>
+        <option value="classic">Classic</option>
+      </select>
+    </label>
     <label class="checkbox-row"><input id="chk-audio-mute" type="checkbox" /> Mute</label>
     <label class="checkbox-row"><input id="chk-accents" type="checkbox" checked /> Accent kicks on the dancer's movement accents</label>
   </div>
   <div id="audio-active" class="readout"></div>
   <div id="audio-beat-line" class="readout"></div>
-  <div id="audio-beat-note" class="status">The generated beat is a simple generated drum loop (kick, clap and hi-hat) made in your browser. It is not a song or a full mix.</div>
+  <div id="audio-beat-note" class="status">Spooky: a generated music-box tune with pizzicato bass, a soft beat and an eerie pad.</div>
   <div id="audio-clip-status" class="status"></div>
   <div class="settings-grid">
     <label>Uploaded track for Clip A <input id="in-audio-a" type="file" accept="audio/*" /></label>
@@ -122,6 +129,11 @@ const NO_TEMPO_MESSAGE =
   'Set a tempo for at least one Clip before the beat can play. Use the tempo controls above (tap, BPM field, or the Working BPM override).';
 const COMPARE_NOTE =
   'Compare cuts plays only the generated beat at the Working_BPM, whichever source is chosen. Switch back to Clips and blend to hear clip audio or an uploaded track.';
+const BEAT_NOTE: Record<BeatStyle, string> = {
+  spooky: 'Spooky: a generated music-box tune with pizzicato bass, a soft beat and an eerie pad.',
+  classic: 'The generated beat is a simple generated drum loop (kick, clap and hi-hat) made in your browser. It is not a song or a full mix.',
+};
+const BEAT_STYLE_NAME: Record<BeatStyle, string> = { spooky: 'Spooky', classic: 'Classic' };
 const NO_WEB_AUDIO = 'Audio is not available in this browser, so the pair plays without sound.';
 
 type Ctor = new () => AudioContext;
@@ -141,6 +153,22 @@ function messageOf(e: unknown): string {
   return e instanceof Error && e.message ? e.message : String(e) || 'unknown error';
 }
 
+/**
+ * The buffer from `offsetSeconds` on, so a trimmed clip's audio starts at the trim start (48.5). The whole
+ * file is decoded as before; the copy stays in memory. Unchanged for a zero offset or when the copy fails.
+ */
+function trimBufferStart(dc: OfflineAudioContext, buf: AudioBuffer, offsetSeconds: number): AudioBuffer {
+  const skip = Math.floor(Math.max(0, offsetSeconds) * buf.sampleRate);
+  if (skip <= 0 || skip >= buf.length) return buf;
+  try {
+    const out = dc.createBuffer(buf.numberOfChannels, buf.length - skip, buf.sampleRate);
+    for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(skip), c);
+    return out;
+  } catch {
+    return buf;
+  }
+}
+
 /** Decoded buffers keyed by slot. */
 type Buffers = Record<ClipSlot, AudioBuffer | null>;
 
@@ -150,6 +178,8 @@ export function mountAudioPanel(root: HTMLElement, host: AudioPanelHost): AudioP
   const volumeEl = q<HTMLInputElement>('rng-audio-volume');
   const muteEl = q<HTMLInputElement>('chk-audio-mute');
   const accentEl = q<HTMLInputElement>('chk-accents');
+  const styleEl = q<HTMLSelectElement>('sel-beat-style');
+  let beatStyle: BeatStyle = 'spooky';
   const uploadEls: Record<ClipSlot, HTMLInputElement> = { A: q('in-audio-a'), B: q('in-audio-b') };
 
   const clipBuffers: Buffers = { A: null, B: null };
@@ -378,6 +408,8 @@ export function mountAudioPanel(root: HTMLElement, host: AudioPanelHost): AudioP
       const mine = ++playerToken;
       let failed = false;
       const handle = startGeneratedBeat(c, schedule(plan), position, {
+        style: beatStyle,
+        ...(plan.workingBpm !== null ? { workingBpm: plan.workingBpm } : {}),
         destination: master,
         onError: (m) => {
           fail(`Audio could not start: ${m}`);
@@ -434,10 +466,11 @@ export function mountAudioPanel(root: HTMLElement, host: AudioPanelHost): AudioP
     const bpm = plan?.workingBpm ?? null;
     const beatLine = q('audio-beat-line');
     if (source === 'generated beat') {
-      beatLine.textContent = bpm === null ? NO_TEMPO_MESSAGE : `Generated beat plays at ${bpm.toFixed(1)} BPM (the Working_BPM).`;
+      beatLine.textContent = bpm === null ? NO_TEMPO_MESSAGE : `Beat style: ${BEAT_STYLE_NAME[beatStyle]}. Generated beat plays at ${bpm.toFixed(1)} BPM (the Working_BPM).`;
     } else {
       beatLine.textContent = '';
     }
+    q('audio-beat-note').textContent = BEAT_NOTE[beatStyle];
     q('audio-compare-note').textContent = host.compare() ? COMPARE_NOTE : '';
     if (!audioContextCtor()) q('audio-error').textContent = NO_WEB_AUDIO;
   }
@@ -456,7 +489,7 @@ export function mountAudioPanel(root: HTMLElement, host: AudioPanelHost): AudioP
     }
     if (beat) {
       if (plan.workingBpm === null) { stopSound(); note(NO_TEMPO_MESSAGE); return; }
-      beat.setSchedule(schedule(plan)); // the next beat is at the new tempo, in phase with the position
+      beat.setSchedule(schedule(plan), plan.workingBpm); // the next beat is at the new tempo, in phase with the position
     } else if (xfade && xfadeSignature !== crossfadeSignature(plan)) {
       startSound(clockSeconds() ?? host.frameSeconds());
     }
@@ -509,6 +542,13 @@ export function mountAudioPanel(root: HTMLElement, host: AudioPanelHost): AudioP
   volumeEl.addEventListener('input', applyLevel);
   muteEl.addEventListener('change', applyLevel);
   accentEl.addEventListener('change', refresh);
+  // Beat style change (44.15): stop and start again at the same position. The schedule is a function of
+  // output time, so the new style comes in in phase.
+  styleEl.addEventListener('change', () => {
+    beatStyle = styleEl.value === 'classic' ? 'classic' : 'spooky';
+    updateTexts();
+    if (playing && sounding === 'generated beat' && ctx) startSound(clockSeconds() ?? host.frameSeconds());
+  });
   uploadEls.A.addEventListener('change', () => { void onUpload('A'); });
   uploadEls.B.addEventListener('change', () => { void onUpload('B'); });
 
@@ -529,14 +569,14 @@ export function mountAudioPanel(root: HTMLElement, host: AudioPanelHost): AudioP
       updateAvailability();
       updateTexts();
     },
-    setClipFile(id, file): void {
+    setClipFile(id, file, offsetSeconds = 0): void {
       if (!file) return;
       const dc = decoder();
       if (!dc) return;
       const mine = token;
       void decodeLocalAudio(dc, file).then((buf) => {
         if (mine !== token) return;
-        clipBuffers[id] = buf && buf.duration >= 1 ? buf : null;
+        clipBuffers[id] = buf && buf.duration >= 1 ? trimBufferStart(dc, buf, offsetSeconds) : null;
         updateAvailability();
         refresh();
       });

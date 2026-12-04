@@ -18,6 +18,14 @@ import {
   type RecordingResult,
   type RecordingSupport,
 } from '../share/recorder';
+import { CAPTURE_RATES, canvasCaptureProbe, chooseCaptureRate } from '../share/captureRate';
+import {
+  centredRecordWindow,
+  fromHereRecordWindow,
+  MAX_RECORDING_SECONDS,
+  MIN_RECORDING_SECONDS,
+  type RecordWindow,
+} from '../share/recordWindow';
 
 /** The audio side of a recording: a node fed by the audio panel's master gain. */
 export interface AudioTap {
@@ -36,8 +44,16 @@ export interface SharePanelHost {
   openAudioTap(): AudioTap | { error: string };
   /** Audio clock in milliseconds, for the progress text. */
   audioClockMs(): number;
-  /** Rewinds the Output_Timeline to frame 0 and plays it with sound. */
-  restartPlayback(): void;
+  /** Seeks the Output_Timeline to `startSeconds` (the window start) and plays it with sound. */
+  restartPlayback(startSeconds: number): void;
+  /** Transition_Start in seconds on the Output_Timeline. Default 0. */
+  transitionStartSeconds?(): number;
+  /** End of the Transition_Window in seconds. Default: the Transition_Start. */
+  transitionEndSeconds?(): number;
+  /** Current playback position in seconds, for Record from here. Default 0. */
+  positionSeconds?(): number;
+  /** The window that Record would capture changed (null: nothing to record). The page paints it on the scrub bar. */
+  onWindowChange?(w: RecordWindow | null): void;
   /** Disables (true) or re-enables (false) the controls that change the cut, and playback controls. */
   lockControls(locked: boolean): void;
 }
@@ -74,11 +90,14 @@ export const SHARE_PANEL_MARKUP = `
     </fieldset>
     <div id="share-format-single" class="status"></div>
     <div class="share-buttons">
-      <button id="btn-record" type="button" title="Record the blend from the start, with sound">Record</button>
+      <button id="btn-record" type="button" title="Record up to 20 seconds of the blend around the cut, with sound">Record</button>
+      <button id="btn-record-here" type="button" title="Record up to 20 seconds from the current position, with sound">Record from here</button>
       <button id="btn-record-stop" type="button" title="Stop now and keep what was recorded" disabled>Stop</button>
       <button id="btn-record-cancel" type="button" title="Stop and throw the recording away" disabled>Cancel</button>
     </div>
     <div id="share-record-note" class="status"></div>
+    <div id="share-window-readout" class="readout" role="status"></div>
+    <div id="share-fps" class="status" role="status"></div>
     <div id="share-progress" class="readout"></div>
     <div id="share-report" class="readout" role="status"></div>
     <div id="share-check" class="readout" role="status"></div>
@@ -108,6 +127,9 @@ export function mountSharePanel(root: HTMLElement, host: SharePanelHost, deps: S
   const formatSet = q('share-format');
   const radios: Record<Container, HTMLInputElement> = { WebM: q('rad-format-webm'), MP4: q('rad-format-mp4') };
   const recordBtn = q<HTMLButtonElement>('btn-record');
+  const hereBtn = q<HTMLButtonElement>('btn-record-here');
+  const windowReadout = q('share-window-readout');
+  const fpsEl = q('share-fps');
   const stopBtn = q<HTMLButtonElement>('btn-record-stop');
   const cancelBtn = q<HTMLButtonElement>('btn-record-cancel');
   const recordNote = q('share-record-note');
@@ -161,6 +183,46 @@ export function mountSharePanel(root: HTMLElement, host: SharePanelHost, deps: S
     checkEl.textContent = '';
   }
 
+  // ---- record windows (45, 46) ----
+  const FRAME_RATE = 30;
+  /** Snaps the window start to a frame, so the recording starts on a Pose_Frame (45.6). */
+  function snapped(w: RecordWindow, outputSeconds: number): RecordWindow {
+    const start = Math.round(w.startSeconds * FRAME_RATE) / FRAME_RATE;
+    const end = Math.min(outputSeconds, w.endSeconds + (start - w.startSeconds));
+    return { ...w, startSeconds: start, endSeconds: Math.max(start, end) };
+  }
+
+  function windows(): { out: number; centred: RecordWindow; here: RecordWindow; tooShort: boolean } {
+    const out = host.outputLengthSeconds();
+    const ts = host.transitionStartSeconds?.() ?? 0;
+    const te = host.transitionEndSeconds?.() ?? ts;
+    const centred = snapped(centredRecordWindow(out, ts, te, MAX_RECORDING_SECONDS), out);
+    const h = fromHereRecordWindow(out, host.positionSeconds?.() ?? 0, MAX_RECORDING_SECONDS, MIN_RECORDING_SECONDS, ts, te);
+    return { out, centred, here: snapped(h.window, out), tooShort: h.tooShort };
+  }
+
+  const s1 = (n: number): string => n.toFixed(1);
+  function windowText(w: RecordWindow): string {
+    return `${s1(w.startSeconds)} s to ${s1(w.endSeconds)} s (${s1(w.endSeconds - w.startSeconds)} s)`;
+  }
+
+  // ---- capture rate (49.11, 49.12): probed once for the canvas size, shown before recording ----
+  let captureRate: number | null | undefined;
+  let captureProbeSize = '';
+  function probeCaptureRate(): void {
+    const size = `${host.canvas.width}x${host.canvas.height}`;
+    if (captureRate !== undefined && size === captureProbeSize) return;
+    captureProbeSize = size;
+    try {
+      captureRate = chooseCaptureRate(canvasCaptureProbe(host.canvas as unknown as Parameters<typeof canvasCaptureProbe>[0]), CAPTURE_RATES);
+    } catch {
+      captureRate = null;
+    }
+    fpsEl.textContent = captureRate === null
+      ? 'This browser accepts none of the capture rates 60, 30, 25, 20 or 15 frames per second.'
+      : `Recording at ${captureRate} frames per second`;
+  }
+
   function setBusy(busy: boolean): void {
     recording = busy;
     radios.WebM.disabled = busy;
@@ -173,8 +235,22 @@ export function mountSharePanel(root: HTMLElement, host: SharePanelHost, deps: S
 
   function refresh(): void {
     const reason = recording ? null : host.blocker();
-    recordBtn.disabled = recording || reason !== null;
-    recordNote.textContent = reason ?? '';
+    const w = windows();
+    recordBtn.disabled = recording || reason !== null || !(w.out > 0);
+    hereBtn.disabled = recording || reason !== null || !(w.out > 0) || w.tooShort;
+    recordNote.textContent = reason ?? (!recording && w.out > 0 && w.tooShort
+      ? `Record from here needs at least ${MIN_RECORDING_SECONDS} second left after the current position.`
+      : '');
+    if (w.out > 0) {
+      windowReadout.textContent =
+        `Record window ${windowText(w.centred)}: ${s1(w.centred.beforeCutSeconds)} s before the cut, ` +
+        `${s1(w.centred.afterTransitionSeconds)} s after the transition. ` +
+        `Record from here: ${w.tooShort ? 'too short' : windowText(w.here)}.`;
+      probeCaptureRate();
+    } else {
+      windowReadout.textContent = '';
+    }
+    host.onWindowChange?.(w.out > 0 ? w.centred : null);
   }
 
   function endSession(): void {
@@ -212,7 +288,8 @@ export function mountSharePanel(root: HTMLElement, host: SharePanelHost, deps: S
     if (!link.hidden && typeof link.focus === 'function') link.focus();
   }
 
-  function onRecordClick(): void {
+  /** Starts a recording of `win`. Shared by Record (the centred window) and Record from here (46.1). */
+  function startRecording(win: RecordWindow): void {
     if (recording) return;
     errorEl.textContent = '';
     const reason = host.blocker();
@@ -241,7 +318,9 @@ export function mountSharePanel(root: HTMLElement, host: SharePanelHost, deps: S
       rec = makeRecorder(host.canvas, opened.destination, chosen.mimeType, {
         outputLengthSeconds: host.outputLengthSeconds(),
         chosen: chosen.container,
-        restartPlayback: () => host.restartPlayback(),
+        window: { startSeconds: win.startSeconds, endSeconds: win.endSeconds },
+        ...(typeof captureRate === 'number' ? { captureFps: captureRate } : {}),
+        restartPlayback: (startSeconds: number) => host.restartPlayback(startSeconds),
         now: () => host.audioClockMs(),
       });
     } catch (e) {
@@ -270,10 +349,18 @@ export function mountSharePanel(root: HTMLElement, host: SharePanelHost, deps: S
     });
     setBusy(true);
     rec.start(); // rewinds to frame 0 and plays; a failure arrives through onError
-    if (mine === session && recording) progressEl.textContent = 'Recording 0 / ' + seconds(Math.min(host.outputLengthSeconds() * 1000, MAX_RECORDING_MS)) + ' s';
+    if (mine === session && recording) {
+      const lengthMs = Math.min((win.endSeconds - win.startSeconds) * 1000, MAX_RECORDING_MS);
+      progressEl.textContent = 'Recording 0 / ' + seconds(lengthMs) + ' s';
+    }
   }
 
-  recordBtn.addEventListener('click', onRecordClick);
+  recordBtn.addEventListener('click', () => startRecording(windows().centred));
+  hereBtn.addEventListener('click', () => {
+    const w = windows();
+    if (w.tooShort) { refresh(); return; }
+    startRecording(w.here);
+  });
   stopBtn.addEventListener('click', () => {
     if (!recording || finishing || !recorder) return;
     finishing = true;
