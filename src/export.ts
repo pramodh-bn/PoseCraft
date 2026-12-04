@@ -2,7 +2,7 @@
 // video per file input and stores the Sample_Clip_File text on window.__export.
 import { checkModel } from './extract/modelCheck';
 import { createPoseLandmarker, Pose_Extractor } from './extract/poseExtractor';
-import { loadVideo } from './extract/loadVideo';
+import { loadVideo, releaseVideo } from './extract/loadVideo';
 import { serializeSampleClip } from './extract/sampleClip';
 
 type Slot = 'a' | 'b';
@@ -30,11 +30,11 @@ function report(text: string): void {
 async function exportClip(slot: Slot, file: File): Promise<ExportResult> {
   const name = `Clip ${slot.toUpperCase()}`;
   const url = URL.createObjectURL(file);
+  let video: HTMLVideoElement | null = null;
   try {
     const modelError = await checkModel();
     if (modelError) return { ok: false, error: modelError };
 
-    let video: HTMLVideoElement;
     try {
       video = await loadVideo(url);
     } catch {
@@ -65,6 +65,7 @@ async function exportClip(slot: Slot, file: File): Promise<ExportResult> {
       landmarker.close();
     }
   } finally {
+    if (video) releaseVideo(video);
     URL.revokeObjectURL(url);
   }
 }
